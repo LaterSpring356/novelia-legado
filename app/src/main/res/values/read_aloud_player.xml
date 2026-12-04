@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="read_aloud_player_inherit_engine">Not specified (inherit global / fallback slot)</string>
+    <string name="read_aloud_player_selected">Selected</string>
+    <string name="read_aloud_player_title">Read aloud</string>
+    <string name="read_aloud_player_collapse">Collapse player</string>
+    <string name="read_aloud_player_empty">No read-aloud session. Start reading aloud from a book first.</string>
+    <string name="read_aloud_player_preparing">Preparing chapter…</string>
+    <string name="read_aloud_player_no_text">No spoken paragraphs in this chapter</string>
+    <string name="read_aloud_player_position">%1$d characters</string>
+    <string name="read_aloud_player_rate">%1$.1f×</string>
+    <string name="read_aloud_player_engine">Engine / voice</string>
+    <string name="read_aloud_player_engine_note">Uses installed system engines and existing HTTP TTS configurations. No separate cloud voice library.</string>
+    <string name="read_aloud_player_book_engine">Override for this book</string>
+    <string name="read_aloud_player_http_engines">HTTP TTS</string>
+    <string name="read_aloud_player_classic">Classic controls</string>
+    <string name="read_aloud_player_background">Player background</string>
+    <string name="read_aloud_player_by_minutes">Minutes</string>
+    <string name="read_aloud_player_by_chapters">Chapters</string>
+    <string name="read_aloud_player_finish_chapter">Finish the current chapter when time is up</string>
+    <string name="read_aloud_player_cancel_timer">Turn off timer</string>
+    <string name="read_aloud_timer_chapters">%1$d chapters remaining</string>
+    <string name="read_aloud_timer_finishing">Stopping at chapter end</string>
+    <string name="read_aloud_player_zh">Chinese</string>
+    <string name="read_aloud_player_jp">Japanese</string>
+</resources>

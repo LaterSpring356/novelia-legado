@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="welcome_app_title">歡迎使用 Novelia</string>
+
+    <string name="welcome_step">第 %1$d / %2$d 步</string>
+
+    <string name="welcome_theme_title">主題樣式</string>
+
+    <string name="welcome_theme_summary">選擇喜歡的外觀和配色，讓閱讀更舒適。</string>
+
+    <string name="welcome_reading_title">閱讀偏好</string>
+
+    <string name="welcome_reading_summary">為尚未單獨設定的書籍選擇預設語言。雙語模式會同時顯示譯文與日文原文。</string>
+
+    <string name="welcome_language">閱讀語言</string>
+
+    <string name="welcome_language_jp">日文</string>
+
+    <string name="welcome_language_zh">中文</string>
+
+    <string name="welcome_language_zh_jp">中日</string>
+
+    <string name="welcome_language_jp_zh">日中</string>
+
+    <string name="welcome_text_size">主文字號 · %1$d sp</string>
+
+    <string name="welcome_secondary_text_size">輔文字號 · %1$d sp</string>
+
+    <string name="welcome_preview">閱讀預覽</string>
+
+    <string name="welcome_reading_later">譯文以書籍實際提供的內容為準。之後可在閱讀選單中調整語言和排版。</string>
+
+    <string name="welcome_tutorial_title">閱讀操作</string>
+
+    <string name="welcome_tutorial_summary">點選下方練習區，試試翻頁和撥出選單。</string>
+
+    <string name="welcome_practice_page">操作練習 · 第 %1$d / 3 頁</string>
+
+    <string name="welcome_practice_previous">上一頁</string>
+
+    <string name="welcome_practice_menu">點選中央</string>
+
+    <string name="welcome_practice_next">下一頁</string>
+
+    <string name="welcome_practice_menu_open">已撥出選單，再點中央即可收起。</string>
+
+    <string name="welcome_turn_title">翻頁</string>
+
+    <string name="welcome_turn_summary">預設點選頁面左側回到上一頁，點選右側進入下一頁；也可以滑動翻頁。</string>
+
+    <string name="welcome_menu_title">撥出閱讀選單</string>
+
+    <string name="welcome_menu_summary">點選頁面中央開啟或收起選單，可進入目錄、調整排版或開始朗讀。</string>
+
+    <string name="welcome_selection_title">選中文字</string>
+
+    <string name="welcome_selection_summary">長按正文後拖動選擇手柄，可在彈出的選單中複製或查詞。</string>
+
+    <string name="welcome_display_title">切換閱讀語言</string>
+
+    <string name="welcome_display_summary">在閱讀選單的“Novelia 顯示”中，可切換中文、日文、雙語模式和翻譯引擎。</string>
+
+    <string name="welcome_previous">上一步</string>
+
+    <string name="welcome_next">下一步</string>
+
+    <string name="welcome_finish">開始閱讀</string>
+
+    <string name="welcome_saving">正在儲存…</string>
+
+    <string name="welcome_loading">正在載入偏好…</string>
+
+    <string name="welcome_load_failed">載入偏好失敗，請重試。</string>
+
+    <string name="welcome_save_failed">儲存偏好失敗，請重試。</string>
+
+    <string name="welcome_retry">重試</string>
+
+    <string name="welcome_sample_zh">翻開新的一頁，故事就從這裡開始。</string>
+
+    <string name="welcome_sample_jp">新しいページを開くと、物語はここから始まる。</string>
+
+</resources>

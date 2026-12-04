@@ -1,0 +1,48 @@
+*.iml
+local.properties
+.DS_Store
+/build
+build/
+/captures
+.externalNativeBuild
+/release
+/tmp
+node_modules/
+/app/app
+/app/google
+/app/gradle.properties
+/package-lock.json
+
+# Local agent, IDE, and tool state
+/.agents/
+/.claude/
+/.codex/
+/.codex-temp/
+/.gradle/
+/.idea/
+/.kilo/
+/.kotlin/
+.mimosa/
+/.vscode/
+.workbuddy/
+.zcode/
+
+.mimocode/
+.tmp-*/
+.tmp-*.txt
+/commonMain/
+
+# Tool artifacts
+.tmp/
+tree.json
+
+# 设备 UI 配置备份（含凭据，勿入库）
+.local-backup/
+
+# 本地架构图与网络工具（不入库）
+docs/
+tools/
+
+# Python caches
+__pycache__/
+*.pyc

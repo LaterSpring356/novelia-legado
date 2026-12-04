@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="novelia_translation_segments"> segments</string>
+    <string name="novelia_translation_chapters"> ch.</string>
+    <string name="novelia_translation_original">Original</string>
+    <string name="novelia_translation_youdao">Youdao</string>
+    <string name="novelia_translation_baidu">Baidu</string>
+    <string name="novelia_translation_uploaded_volumes">Chinese uploads: %1$d volumes</string>
+    <string name="novelia_translation_unknown">Translation status unavailable</string>
+    <string name="novelia_reading_shortcuts">Reading tools</string>
+    <string name="novelia_read_history_hint">Continue from your recent books</string>
+    <string name="novelia_cache_hint">View downloads and manage offline reading</string>
+    <string name="novelia_export_organized">Organize by author and title</string>
+    <string name="novelia_tag_dict_availability">Tag suggestions use enabled dictionaries. The built-in dictionary provides about 20,000 common tag translations; you can also import more from a file or URL. You can still enter original tags without suggestions.</string>
+    <string name="novelia_tag_dict_updates">URL dictionaries update when you tap Update on that source. Files can be imported again to replace the same source.</string>
+    <string name="novelia_tag_dict_update_source">Update this dictionary</string>
+    <string name="novelia_tag_dict_reimport_source">Reimport into this dictionary</string>
+</resources>

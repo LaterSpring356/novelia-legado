@@ -1,0 +1,618 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <string-array name="book_type">
+        <item>文本</item>
+        <item>音頻</item>
+        <item>图片</item>
+        <item>文件</item>
+    </string-array>
+
+    <string-array name="group_style">
+        <item>標籤</item>
+        <item>隐藏標籤</item>
+        <item>文件夾</item>
+    </string-array>
+
+    <string-array name="theme_mode">
+        <item>跟隨系統</item>
+        <item>亮色主題</item>
+        <item>暗色主題</item>
+    </string-array>
+
+    <string-array name="NavBarColors">
+        <item>自動</item>
+        <item>黑色</item>
+        <item>白色</item>
+        <item>跟隨背景</item>
+    </string-array>
+
+    <string-array name="screen_time_out">
+        <item>默認</item>
+        <item>1分鐘</item>
+        <item>5分鐘</item>
+        <item>10分鐘</item>
+        <item>常亮</item>
+    </string-array>
+
+    <string-array name="chinese_mode">
+        <item>關閉</item>
+        <item>繁體轉簡體</item>
+        <item>簡體轉繁體</item>
+    </string-array>
+
+    <string-array name="system_typefaces">
+        <item>系統默認字體</item>
+        <item>系統襯線字體</item>
+        <item>系統等寬字體</item>
+    </string-array>
+
+    <string-array name="read_tip">
+        <item>無</item>
+        <item>書名</item>
+        <item>標題</item>
+        <item>標題+箭頭(使用系統字體)</item>
+        <item>標題+箭頭</item>
+        <item>時間</item>
+        <item>電量</item>
+        <item>經典電量</item>
+        <item>電量內顯</item>
+        <item>僅電量圖標</item>
+        <item>電量%</item>
+        <item>頁數</item>
+        <item>進度(%)</item>
+        <item>進度(xx/yyy)</item>
+        <item>頁數同埋進度</item>
+        <item>時間同埋電量</item>
+        <item>時間同埋電量經典</item>
+        <item>時間同埋電量%</item>
+        <item>全書頁數</item>
+        <item>全書頁數及進度</item>
+        <item>自訂</item>
+    </string-array>
+
+    <string-array name="text_font_weight">
+        <item>正常</item>
+        <item>粗體</item>
+        <item>細體</item>
+    </string-array>
+
+    <string-array name="language">
+        <item>跟隨系統</item>
+        <item>簡體中文</item>
+        <item>繁體中文</item>
+        <item>英文</item>
+    </string-array>
+
+    <string-array name="rule_type">
+        <item>書源</item>
+        <item>訂閲源</item>
+        <item>替換規則</item>
+        <item>自動識別</item>
+    </string-array>
+
+    <string-array name="bookshelf_grid_layout">
+        <item>标准</item>
+        <item>紧凑</item>
+        <item>仅封面</item>
+    </string-array>
+
+    <string-array name="layout_type">
+        <item>列表</item>
+        <item>單列</item>
+        <item>雙列</item>
+        <item>瀑布</item>
+        <item>三列</item>
+    </string-array>
+
+
+    <string-array name="text_suffix">
+        <item>.txt</item>
+        <item>.json</item>
+        <item>.xml</item>
+    </string-array>
+
+
+    <string-array name="double_page_title">
+        <item>全局單頁</item>
+        <item>全局雙頁</item>
+        <item>橫屏雙頁</item>
+        <item>平板/橫屏雙頁</item>
+    </string-array>
+
+
+    <string-array name="icon_names">
+        <item>iconMain</item>
+        <item>iconWhite</item>
+        <item>icon0</item>
+        <item>icon1</item>
+        <item>icon2</item>
+        <item>icon3</item>
+        <item>icon4</item>
+        <item>icon5</item>
+        <item>icon6</item>
+    </string-array>
+
+
+    <string-array name="tip_color">
+        <item>跟隨正文字體顏色</item>
+        <item>自定義</item>
+    </string-array>
+
+
+    <string-array name="tip_divider_color">
+        <item>默認</item>
+        <item>跟隨內容</item>
+        <item>自定義</item>
+    </string-array>
+
+
+    <string-array name="bookshelf_px_array">
+        <item>@string/bookshelf_px_0</item>
+        <item>@string/bookshelf_px_1</item>
+        <item>@string/bookshelf_px_2</item>
+        <item>@string/bookshelf_px_3</item>
+    </string-array>
+
+
+    <string-array name="bookshelf_layout">
+        <item>@string/list</item>
+        <item>@string/compact_list</item>
+        <item>@string/grid</item>
+        <item>@string/compact_grid</item>
+        <item>@string/cover_grid</item>
+    </string-array>
+
+
+    <string-array name="themes_item">
+        <item>動態取色</item>
+        <item>草野</item>
+        <item>檸檬</item>
+        <item>黑白</item>
+        <item>電子書</item>
+        <item>晴空</item>
+        <item>八月</item>
+        <item>新浪潮</item>
+        <item>春</item>
+        <item>千禧年</item>
+        <item>隱海修會</item>
+        <item>樂隊</item>
+        <item>自定義</item>
+        <item>透明</item>
+    </string-array>
+
+
+    <string-array name="tabletInterface">
+        <item>自動</item>
+        <item>總是</item>
+        <item>橫屏時</item>
+        <item>關閉</item>
+    </string-array>
+
+
+    <string-array name="paletteStyle">
+        <item>柔和</item>
+        <item>中性</item>
+        <item>鮮豔</item>
+        <item>表現力</item>
+        <item>彩虹</item>
+        <item>水果拼盤</item>
+        <item>單色</item>
+        <item>仿真</item>
+        <item>內容取色</item>
+    </string-array>
+
+
+    <string-array name="composeEngine">
+        <item>Material Design</item>
+        <item>Miuix</item>
+        <item>Mochi</item>
+        <item>COUI</item>
+        <item>OxygenX</item>
+    </string-array>
+
+
+    <string-array name="customMode">
+        <item>全局</item>
+        <item>僅強調色</item>
+    </string-array>
+
+
+    <string-array name="label_vis_mode">
+        <item>自動</item>
+        <item>選中時顯示</item>
+        <item>常駐</item>
+        <item>不顯示</item>
+    </string-array>
+
+
+    <string-array name="read_slider_mode">
+        <item>常駐</item>
+        <item>不顯示</item>
+    </string-array>
+
+
+    <string-array name="title_bar_mode">
+        <item>在應用欄上顯示</item>
+        <item>在獨立行上顯示</item>
+        <item>僅顯示標題</item>
+        <item>不顯示</item>
+    </string-array>
+
+
+    <string-array name="customContrast">
+        <item>默認</item>
+        <item>較強</item>
+        <item>最強</item>
+    </string-array>
+
+
+    <string name="all_version">所有版本</string>
+
+    <string-array name="book_sort">
+		<item>@string/text_default</item>
+		<item>@string/bookshelf_px_0</item>
+		<item>@string/bookshelf_px_1</item>
+		<item>@string/bookshelf_px_2</item>
+		<item>@string/bookshelf_px_3</item>
+	</string-array>
+
+
+    <string-array name="indent">
+		<item>@string/indent_0</item>
+		<item>@string/indent_1</item>
+		<item>@string/indent_2</item>
+		<item>@string/indent_3</item>
+		<item>@string/indent_4</item>
+	</string-array>
+
+
+    <string-array name="convert_s">
+		<item>@string/jf_convert_o</item>
+		<item>@string/jf_convert_j</item>
+		<item>@string/jf_convert_f</item>
+	</string-array>
+
+
+    <string-array name="title_chapter_mode">
+		<item>不顯示標題</item>
+		<item>不顯示章節名</item>
+		<item>不顯示標題和章節名</item>
+	</string-array>
+
+
+    <string-array name="screen_direction_title">
+		<item>@string/screen_unspecified</item>
+		<item>@string/screen_portrait</item>
+		<item>@string/screen_landscape</item>
+		<item>@string/screen_sensor</item>
+		<item>@string/screen_portrait_reversed</item>
+		<item>@string/screen_landscape_reversed</item>
+	</string-array>
+
+
+    <string-array name="click_image_way_title">
+        <item>新打包行為</item>
+        <item>預覽圖片</item>
+        <item>經典</item>
+        <item>禁止點擊</item>
+        <item>雙擊</item>
+    </string-array>
+
+
+    <string-array name="progress_bar_behavior_title">
+		<item>@string/adjust_chapter_page</item>
+		<item>@string/adjust_chapter_index</item>
+	</string-array>
+
+
+    <string-array name="brightness_bar_mode_title">
+		<item>@string/brightness_bar_off</item>
+		<item>@string/brightness_bar_horizontal</item>
+		<item>@string/brightness_bar_vertical</item>
+	</string-array>
+
+
+    <string-array name="brightness_bar_position_title">
+		<item>@string/brightness_bar_left</item>
+		<item>@string/brightness_bar_right</item>
+	</string-array>
+
+
+    <string-array name="materialVersion">
+		<item>Material 3 (2021)</item>
+		<item>Material 3 Expressive (2025)</item>
+	</string-array>
+
+
+    <string-array name="default_home_page">
+		<item>@string/home</item>
+		<item>@string/bookshelf</item>
+        <item>@string/discovery</item>
+		<item>@string/rss</item>
+		<item>@string/my</item>
+	</string-array>
+
+
+
+    <string-array name="default_app_variant">
+		<item>@string/official_version</item>
+		<item>@string/beta_release_version</item>
+		<item>@string/all_version</item>
+		<item>@string/beta_releaseA_version</item>
+	</string-array>
+
+
+    <string-array name="default_home_page_value">
+		<item>home</item>
+		<item>bookshelf</item>
+		<item>explore</item>
+		<item>rss</item>
+		<item>my</item>
+	</string-array>
+
+
+    <string-array name="default_app_variant_value">
+		<item>official_version</item>
+		<item>beta_release_version</item>
+		<item>all_version</item>
+		<item>beta_releaseA_version</item>
+	</string-array>
+
+
+    <string-array name="icons">
+        <item>ic_launcher</item>
+        <item>launcherw</item>
+        <item>launcher0</item>
+        <item>launcher1</item>
+        <item>launcher2</item>
+        <item>launcher3</item>
+        <item>launcher4</item>
+        <item>launcher5</item>
+        <item>launcher6</item>
+    </string-array>
+
+
+    <string-array name="screen_time_out_value">
+        <item>0</item>
+        <item>60</item>
+        <item>300</item>
+        <item>600</item>
+        <item>-1</item>
+    </string-array>
+
+
+    <string-array name="theme_mode_v">
+        <item>0</item>
+        <item>1</item>
+        <item>2</item>
+    </string-array>
+
+
+    <string-array name="themes_value">
+        <item>0</item>
+        <item>1</item>
+        <item>2</item>
+        <item>3</item>
+        <item>4</item>
+        <item>5</item>
+        <item>6</item>
+        <item>7</item>
+        <item>8</item>
+        <item>9</item>
+        <item>10</item>
+        <item>11</item>
+        <item>12</item>
+        <item>13</item>
+    </string-array>
+
+
+    <string-array name="screen_direction_value">
+        <item>0</item>
+        <item>1</item>
+        <item>2</item>
+        <item>3</item>
+        <item>4</item>
+        <item>5</item>
+    </string-array>
+
+
+    <string-array name="click_image_way_value">
+        <item>0</item>
+        <item>1</item>
+        <item>2</item>
+        <item>3</item>
+        <item>4</item>
+    </string-array>
+
+
+    <string-array name="double_page_value">
+        <item>0</item>
+        <item>1</item>
+        <item>2</item>
+        <item>3</item>
+    </string-array>
+
+
+    <string-array name="progress_bar_behavior_value">
+        <item>page</item>
+        <item>chapter</item>
+    </string-array>
+
+
+    <string-array name="brightness_bar_mode_value">
+        <item>0</item>
+        <item>1</item>
+        <item>2</item>
+    </string-array>
+
+
+    <string-array name="brightness_bar_position_value">
+        <item>0</item>
+        <item>1</item>
+    </string-array>
+
+
+    <string-array name="language_value">
+        <item>auto</item>
+        <item>zh</item>
+        <item>tw</item>
+        <item>en</item>
+    </string-array>
+
+
+    <string-array name="tabletInterface_value">
+        <item>auto</item>
+        <item>always</item>
+        <item>landscape</item>
+        <item>off</item>
+    </string-array>
+
+
+    <string-array name="paletteStyle_value">
+        <item>tonalSpot</item>
+        <item>neutral</item>
+        <item>vibrant</item>
+        <item>expressive</item>
+        <item>rainbow</item>
+        <item>fruitSalad</item>
+        <item>monochrome</item>
+        <item>fidelity</item>
+        <item>content</item>
+    </string-array>
+
+
+    <string-array name="materialVersion_value">
+        <item>material3</item>
+        <item>material3Expressive</item>
+    </string-array>
+
+
+    <string-array name="composeEngine_value">
+        <item>material</item>
+        <item>miuix</item>
+        <item>mochi</item>
+        <item>coui</item>
+        <item>oxygen</item>
+    </string-array>
+
+
+    <string-array name="customMode_value">
+        <item>global</item>
+        <item>accent</item>
+    </string-array>
+
+
+    <string-array name="label_vis_mode_value">
+        <item>auto</item>
+        <item>selected</item>
+        <item>labeled</item>
+        <item>unlabeled</item>
+    </string-array>
+
+
+    <string-array name="read_slider_mode_value">
+        <item>0</item>
+        <item>1</item>
+    </string-array>
+
+
+    <string-array name="title_bar_mode_value">
+        <item>0</item>
+        <item>1</item>
+        <item>2</item>
+        <item>3</item>
+    </string-array>
+
+
+    <string-array name="customContrast_value">
+        <item>預設</item>
+        <item>中</item>
+        <item>高</item>
+    </string-array>
+
+
+
+    <string-array name="weekday_short">
+        <item>日</item>
+        <item>一</item>
+        <item>二</item>
+        <item>三</item>
+        <item>四</item>
+        <item>五</item>
+        <item>六</item>
+    </string-array>
+
+    <string-array name="forum_feed_columns">
+        <item>自動</item>
+        <item>固定雙欄</item>
+        <item>固定三欄</item>
+    </string-array>
+    <string-array name="forum_feed_columns_value">
+        <item>auto</item>
+        <item>2</item>
+        <item>3</item>
+    </string-array>
+    <string-array name="forum_feed_title_lines">
+        <item>2 行</item>
+        <item>3 行</item>
+        <item>4 行</item>
+        <item>5 行</item>
+        <item>6 行</item>
+    </string-array>
+    <string-array name="forum_feed_title_lines_value">
+        <item>2</item>
+        <item>3</item>
+        <item>4</item>
+        <item>5</item>
+        <item>6</item>
+    </string-array>
+    <string-array name="forum_detail_split_widths">
+        <item>較窄（720dp）</item>
+        <item>標準（840dp）</item>
+        <item>較寬（1000dp）</item>
+    </string-array>
+    <string-array name="forum_detail_split_widths_value">
+        <item>720</item>
+        <item>840</item>
+        <item>1000</item>
+    </string-array>
+    <string-array name="forum_comment_pane_widths">
+        <item>緊湊（320dp）</item>
+        <item>標準（360dp）</item>
+        <item>寬敞（400dp）</item>
+    </string-array>
+    <string-array name="forum_comment_pane_widths_value">
+        <item>320</item>
+        <item>360</item>
+        <item>400</item>
+    </string-array>
+    <string-array name="forum_article_max_widths">
+        <item>720dp</item>
+        <item>840dp</item>
+        <item>960dp</item>
+        <item>1080dp</item>
+    </string-array>
+    <string-array name="forum_article_max_widths_value">
+        <item>720</item>
+        <item>840</item>
+        <item>960</item>
+        <item>1080</item>
+    </string-array>
+
+    <string-array name="top_bar_button_style">
+        <item>普通</item>
+        <item>填充</item>
+        <item>描邊</item>
+        <item>半透明</item>
+        <item>液態玻璃</item>
+    </string-array>
+
+    <string-array name="top_bar_button_style_value">
+        <item>plain</item>
+        <item>tonal</item>
+        <item>outlined</item>
+        <item>glass</item>
+        <item>liquid</item>
+    </string-array>
+</resources>

@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="read_aloud_player_inherit_engine">不指定（沿用全局／另一语言槽）</string>
+    <string name="read_aloud_player_selected">已选中</string>
+    <string name="read_aloud_player_title">听书页</string>
+    <string name="read_aloud_player_collapse">收起听书页</string>
+    <string name="read_aloud_player_empty">暂无朗读会话，请先在书籍中开始朗读。</string>
+    <string name="read_aloud_player_preparing">正在准备章节…</string>
+    <string name="read_aloud_player_no_text">本章没有可朗读的段落</string>
+    <string name="read_aloud_player_position">%1$d 字</string>
+    <string name="read_aloud_player_rate">%1$.1f×</string>
+    <string name="read_aloud_player_engine">引擎／音色</string>
+    <string name="read_aloud_player_engine_note">使用已安装的系统引擎和现有 HTTP TTS 配置，不含独立云音色库。</string>
+    <string name="read_aloud_player_book_engine">仅为本书覆盖引擎</string>
+    <string name="read_aloud_player_http_engines">HTTP TTS</string>
+    <string name="read_aloud_player_classic">经典控制</string>
+    <string name="read_aloud_player_background">听书背景</string>
+    <string name="read_aloud_player_by_minutes">按分钟</string>
+    <string name="read_aloud_player_by_chapters">按章节</string>
+    <string name="read_aloud_player_finish_chapter">到时读完本章再停止</string>
+    <string name="read_aloud_player_cancel_timer">关闭定时</string>
+    <string name="read_aloud_timer_chapters">剩余 %1$d 章</string>
+    <string name="read_aloud_timer_finishing">读完本章后停止</string>
+    <string name="read_aloud_player_zh">中文</string>
+    <string name="read_aloud_player_jp">日文</string>
+</resources>

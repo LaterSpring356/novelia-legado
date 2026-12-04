@@ -1,0 +1,119 @@
+package io.novelia.app.ui.widget.components.bookmark
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import io.novelia.app.R
+import io.novelia.app.data.entities.Bookmark
+import io.novelia.app.ui.widget.components.AppTextFieldSurface
+import io.novelia.app.ui.widget.components.alert.AppAlertDialog
+import io.novelia.app.ui.widget.components.icon.AppIcons
+import io.novelia.app.ui.widget.components.modalBottomSheet.AppModalBottomSheet
+import io.novelia.app.ui.widget.components.modalBottomSheet.SheetAction
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun BookmarkEditSheet(
+    show: Boolean,
+    bookmark: Bookmark,
+    onDismiss: () -> Unit,
+    onSave: (Bookmark) -> Unit,
+    onDelete: (Bookmark) -> Unit
+) {
+    var showDeleteConfirmDialog by remember { mutableStateOf(false) }
+    var bookText by remember(bookmark) { mutableStateOf(bookmark.bookText) }
+    var content by remember(bookmark) { mutableStateOf(bookmark.content) }
+
+    AppModalBottomSheet(
+        show = show,
+        onDismissRequest = onDismiss,
+        title = bookmark.chapterName,
+        startSheetAction = SheetAction(
+            onClick = { showDeleteConfirmDialog = true },
+            icon = AppIcons.Delete,
+            contentDescription = stringResource(R.string.delete),
+            compact = true,
+        ),
+        endSheetAction = SheetAction(
+            onClick = {
+                val newBookmark = bookmark.apply {
+                    this.bookText = bookText
+                    this.content = content
+                }
+                onSave(newBookmark)
+            },
+            icon = AppIcons.Check,
+            contentDescription = stringResource(R.string.action_save),
+            compact = true,
+        ),
+    ) {
+        BookmarkEditContent(
+            bookmark = bookmark,
+            bookText = bookText,
+            onBookTextChange = { bookText = it },
+            content = content,
+            onContentChange = { content = it },
+        )
+    }
+
+    AppAlertDialog(
+        show = showDeleteConfirmDialog,
+        onDismissRequest = { showDeleteConfirmDialog = false },
+        title = stringResource(R.string.confirm_delete),
+        text = stringResource(R.string.bookmark_delete_confirm),
+        confirmText = stringResource(R.string.delete),
+        onConfirm = {
+            showDeleteConfirmDialog = false
+            onDelete(bookmark)
+        },
+        dismissText = stringResource(R.string.cancel),
+        onDismiss = { showDeleteConfirmDialog = false }
+    )
+}
+
+@Composable
+fun BookmarkEditContent(
+    bookmark: Bookmark,
+    bookText: String,
+    onBookTextChange: (String) -> Unit,
+    content: String,
+    onContentChange: (String) -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+    ) {
+        AppTextFieldSurface(
+            value = bookText,
+            onValueChange = onBookTextChange,
+            label = stringResource(R.string.novelia_translation_original),
+            modifier = Modifier.fillMaxWidth(),
+            maxLines = 10
+        )
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        AppTextFieldSurface(
+            value = content,
+            onValueChange = onContentChange,
+            label = stringResource(R.string.bookmark_summary_note),
+            modifier = Modifier.fillMaxWidth(),
+            maxLines = 5
+        )
+
+        Spacer(modifier = Modifier.height(16.dp))
+    }
+}
+
