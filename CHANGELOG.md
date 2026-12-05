@@ -2,6 +2,11 @@
 
 所有用户可见变化记录在此文件。发布时以对应 Git tag 和 GitHub Release 为准。
 
+## 0.1.0-beta.2
+
+- 修复 GitHub Actions 发行构建在默认 15 分钟限制内被取消的问题；Release job 现在显式允许 60 分钟构建时间。
+- 应用功能与 `0.1.0-beta.1` 相同。
+
 ## 0.1.0-beta.1
 
 计划中的首个公开 Beta。日期、tag 和最终文件在 Release 创建时确定。

@@ -182,6 +182,7 @@ jobs:
           } >> "$GITHUB_OUTPUT"
 
   build:
+    timeout-minutes: 60
     needs: prepare
     strategy:
       matrix:
