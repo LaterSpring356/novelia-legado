@@ -199,8 +199,8 @@ jobs:
           free -h || true
           : > app/src/main/assets/18PlusList.txt
           sed -i '/maven.aliyun.com/d' settings.gradle
-          sed -i 's/^org.gradle.jvmargs=.*/org.gradle.jvmargs=-Xmx6g -Xms1g -XX:MaxMetaspaceSize=1024m -XX:+HeapDumpOnOutOfMemoryError -Dfile.encoding=UTF-8 -XX:+UseG1GC/' gradle.properties
-          sed -i 's/^kotlin.daemon.jvmargs=.*/kotlin.daemon.jvmargs=-Xmx3g -Xms1g -XX:+UseG1GC -XX:MaxMetaspaceSize=512m/' gradle.properties
+          sed -i 's/^org.gradle.jvmargs=.*/org.gradle.jvmargs=-Xmx5g -Xms512m -XX:MaxMetaspaceSize=768m -XX:+HeapDumpOnOutOfMemoryError -Dfile.encoding=UTF-8 -XX:+UseG1GC/' gradle.properties
+          sed -i 's/^kotlin.daemon.jvmargs=.*/kotlin.daemon.jvmargs=-Xmx1g -Xms512m -XX:+UseG1GC -XX:MaxMetaspaceSize=384m/' gradle.properties
           sed -i 's/^org.gradle.parallel=.*/org.gradle.parallel=true/' gradle.properties
 
       - name: Build release
@@ -214,6 +214,7 @@ jobs:
             --no-daemon \
             --no-configuration-cache \
             --max-workers=2 \
+            -Pkotlin.compiler.execution.strategy=in-process \
             -Pandroid.r8.maxWorkers=1 \
             -x lintVitalAnalyzeAppRelease \
             -x lintVitalAppRelease
