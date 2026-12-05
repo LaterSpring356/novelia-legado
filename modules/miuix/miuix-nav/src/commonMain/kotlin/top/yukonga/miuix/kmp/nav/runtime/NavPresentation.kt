@@ -7,7 +7,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.computedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateListOf
@@ -153,7 +153,7 @@ internal class NavPresentation(initialTopIndex: Float) : NavSettleSink {
      * event (a fresh [NavGesture] each move), so composition-time readers must subscribe to this
      * derived flag instead: it flips only at gesture start and at gesture resolution.
      */
-    val gestureActive: Boolean by derivedStateOf { gesture != null }
+    val gestureActive: Boolean by computedStateOf { gesture != null }
 
     /**
      * Published settle context (see [NavSettle]); written by [trackSettle] around every
@@ -186,6 +186,13 @@ internal class NavPresentation(initialTopIndex: Float) : NavSettleSink {
      */
     fun reconcile(currentEntries: List<NavEntry<*>>, change: NavChange) {
         if (change != NavChange.None) this.change = change
+        if (change == NavChange.Push || change is NavChange.MultiPush || change == NavChange.Replace || change == NavChange.ReplaceAll) {
+            // Forward navigation supersedes a committed back gesture, including revival of the
+            // very entry that was leaving. It now targets the current top from the same float;
+            // keeping the old gesture would leave isRunning/lifecycle stuck after it settles.
+            gesture = null
+            pendingSettleVelocity = 0f
+        }
         val currentKeys = currentEntries.mapTo(HashSet(currentEntries.size)) { it.contentKey }
         // Entries that fell off the back stack become "leaving" but stay rendered.
         _presented.forEach { e ->

@@ -30,6 +30,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.novelia.app.R
 import io.novelia.app.help.config.ThemeExportData
+import io.novelia.app.ui.theme.LegadoTheme
 import io.novelia.app.ui.widget.components.AppTextField
 import io.novelia.app.ui.widget.components.button.series.MediumPlainButton
 import io.novelia.app.ui.widget.components.dialog.ColorPickerSheet
@@ -365,7 +366,7 @@ private fun SectionTitle(text: String) {
     AppText(
         text = text,
         style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        color = LegadoTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
     )
 }
@@ -389,7 +390,7 @@ private fun ColorItem(title: String, colorValue: Int, onClick: () -> Unit) {
                         .background(Color(colorValue))
                         .border(
                             1.dp,
-                            MaterialTheme.colorScheme.outlineVariant,
+                            LegadoTheme.colorScheme.outlineVariant,
                             CircleShape
                         )
                 )

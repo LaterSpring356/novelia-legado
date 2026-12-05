@@ -17,7 +17,7 @@ FORKS = (
 )
 # Miuix 直接内嵌在主仓库中，走 settings.gradle 的 includeBuild（composite build 源码替换），
 # 不发布 Maven 产物。源码随主仓库提交，因此这里只校验目录与版本标记。
-VENDORED_MIUIX_COMMIT = "9cb5ec54c1dee1eea75442a2ed4f26195e335d32"
+VENDORED_MIUIX_COMMIT = "1254dcf9c641c91e0d9690b61c7b4941df64cd47"
 
 
 def android_environment() -> dict[str, str]:

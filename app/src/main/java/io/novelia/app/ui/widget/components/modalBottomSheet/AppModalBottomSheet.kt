@@ -314,7 +314,7 @@ fun AppModalBottomSheet(
                     containerColor = sheetContainerColor,
                     dragHandleColor = sheetDragHandleColor,
                     enableWindowDim = true,
-                    content = sheetBody,
+                    content = { sheetBody() },
                 )
             } else {
                 WindowBottomSheet(

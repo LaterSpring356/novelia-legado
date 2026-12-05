@@ -13,7 +13,7 @@ popupHost: MiuixPopupHost
 
 `GlassBottomSheet` is a glass sheet that slides up from the screen edge. It supports a header, dismissal gestures, predictive Back, and nested scrolling.
 
-<div style="position: relative; height: 480px; border-radius: 10px; overflow: hidden; border: 1px solid #777;">
+<div style="position: relative; height: 320px; border-radius: 10px; overflow: hidden; border: 1px solid #777;">
     <iframe id="demoIframe" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; border: none;" src="../../compose/index.html?id=glassBottomSheet" title="Demo" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin"></iframe>
 </div>
 
@@ -58,10 +58,11 @@ Scaffold { padding ->
         onDismissRequest = { showSheet = false },
         backdrop = backdrop,
         title = "Details",
-    ) {
+    ) { innerPadding ->
         Column(
             modifier = Modifier
                 .verticalScroll(rememberScrollState())
+                .padding(innerPadding)
                 .navigationBarsPadding()
                 .padding(bottom = 16.dp),
         ) {
@@ -76,6 +77,10 @@ When closing, keep the component call in composition until the exit animation fi
 Include any page bars that the overlay can cover in `backdrop`, but exclude the popup host and scrim. A null backdrop uses `containerColor`; provide an opaque fill color.
 
 The caller supplies scrolling and extra body spacing. Place navigation-bar padding inside scrollable content when that spacing should scroll with it.
+
+::: tip `innerPadding`
+With `progressiveBlur = false` (default), `innerPadding` is `0.dp`. With `progressiveBlur = true`, the header overlays the body, so apply `innerPadding` to `content` or its scrollable container (e.g. `LazyColumn(contentPadding = innerPadding)`).
+:::
 
 ## Properties
 
@@ -92,20 +97,23 @@ The caller supplies scrolling and extra body spacing. Place navigation-bar paddi
 | allowDismiss | Boolean | Allow dismissal by outside tap, drag or Back | true | No |
 | enableNestedScroll | Boolean | Hand motion between child scrolling and sheet dragging | true | No |
 | renderInRootScaffold | Boolean | Use the outermost Scaffold; false uses the current Scaffold | true | No |
-| title | String? | Header title | null | No |
+| progressiveBlur | Boolean | Overlay the header with a progressive blur band while scrolling; when `true`, apply `innerPadding` to `content` | false | No |
+| title | String? | Optional title; header shows if any of `title`, `startAction`, or `endAction` is non-null | null | No |
 | startAction | (@Composable () -> Unit)? | Leading header action | null | No |
 | endAction | (@Composable () -> Unit)? | Trailing header action | null | No |
+| headerBottomContent | @Composable () -> Unit | Content pinned below the title inside the header | {} | No |
 | cornerRadius | Dp | Top-corner radius; bottom corners remain square | BottomSheetDefaults.cornerRadius | No |
 | sheetMaxWidth | Dp | Maximum sheet width | BottomSheetDefaults.maxWidth | No |
 | outsideMargin | DpSize | Horizontal external margins use `width`; `height` is not applied | BottomSheetDefaults.outsideMargin | No |
-| insideMargin | DpSize | Horizontal content padding uses `width`; bottom padding uses `height` | BottomSheetDefaults.insideMargin | No |
+| insideMargin | DpSize | Horizontal content padding uses `width`; bottom padding uses `height` | GlassBottomSheetDefaults.InsideMargin | No |
 | dragHandleColor | Color | Handle color before press opacity is applied | BottomSheetDefaults.dragHandleColor() | No |
 | material | GlassMaterial | Blur and ordered color layers | GlassBottomSheetDefaults.material() | No |
 | stroke | EdgeStroke? | Edge stroke; null removes it | GlassBottomSheetDefaults.stroke() | No |
 | containerColor | Color | Opaque fallback fill | GlassBottomSheetDefaults.containerColor() | No |
 | dimColor | Color | Scrim color before animation progress is applied | GlassBottomSheetDefaults.ScrimColor | No |
 | onDismissFinished | (() -> Unit)? | Called after the hide animation completes, unless hiding is cancelled | null | No |
-| content | @Composable () -> Unit | Sheet body | - | Yes |
+| scrollOffset | (() -> Float)? | External scroll offset in pixels; `null` tracks nested scroll | null | No |
+| content | @Composable (PaddingValues) -> Unit | Sheet body receiving top header padding (`0.dp` when `progressiveBlur` is `false`) | - | Yes |
 
 ### glassBottomSheetSurface Properties {#glassbottomsheetsurface}
 
@@ -125,6 +133,11 @@ The caller supplies scrolling and extra body spacing. Place navigation-bar paddi
 | Constant Name | Type | Description | Value |
 | --- | --- | --- | --- |
 | ScrimColor | Color | Scrim color before host animation | GlassDialogDefaults.ScrimColor (`Color(0x33000000)`) |
+| InsideMargin | DpSize | Default panel content padding | `DpSize(12.dp, 0.dp)` |
+| ProgressiveBlurRadius | Dp | Maximum blur radius of the progressive header band | `32.dp` |
+| ProgressiveBlurOverhang | Dp | Extension of the progressive header band below the title row | `24.dp` |
+| ProgressiveBlurRampDistance | Dp | Scroll distance over which the progressive header band fades in | `32.dp` |
+| ButtonSize | Dp | Diameter of header action buttons | `44.dp` |
 
 #### Methods
 
@@ -133,6 +146,9 @@ The caller supplies scrolling and extra body spacing. Place navigation-bar paddi
 | material() | GlassMaterial | Theme-aware `GlassMaterials.dialogGlass`, shared with GlassDialog |
 | stroke() | EdgeStroke | Theme-aware `GlassEdgeStrokes.MiddleLight` or `MiddleDark` edge stroke |
 | containerColor() | Color | Theme background color for the opaque fallback |
+| buttonFill() | Color | Fallback fill for header action buttons |
+| buttonMaterial() | GlassMaterial | Theme-aware `GlassMaterials.puredThinGlass` for header buttons |
+| buttonStroke() | EdgeStroke | Small bloom stroke for header buttons |
 
 ## Advanced Usage
 
@@ -146,6 +162,7 @@ OverlayBottomSheet(
     onDismissRequest = { showSheet = false },
     title = "Details",
     dimColor = GlassBottomSheetDefaults.ScrimColor,
+    motion = SheetMotion.Glass,
     surface = glassBottomSheetSurface(backdrop = backdrop),
 ) {
     Column(

@@ -61,7 +61,6 @@ import io.novelia.app.model.ImageProvider
 import io.novelia.app.model.ReadBook
 import io.novelia.app.model.ReadAloud
 import io.novelia.app.model.ReaderBookmarkState
-import io.novelia.app.ui.association.OpenUrlConfirmActivity
 import io.novelia.app.ui.book.read.ReadBookIntent
 import io.novelia.app.ui.book.read.ReaderContentAvoidancePolicy
 import io.novelia.app.ui.book.read.ReaderBackgroundState
@@ -776,7 +775,7 @@ fun NoveliaComposeReaderScreen(
             autoPageActive = autoPageActive,
             autoPagePaused = autoPagePaused,
             autoReadSpeedSeconds = context.getPrefInt(PreferKey.autoReadSpeed, 10),
-            isEInkMode = ThemeConfig.appTheme == "4",
+            isEInkMode = ThemeConfig.isEInkMode,
             onAutoPageStop = { onIntent(ReadBookIntent.StopAutoPage) },
             onShowSelectionMenu = { selection, text, anchor ->
                 selectionMenu = ComposeSelectionMenuState(
@@ -794,7 +793,7 @@ fun NoveliaComposeReaderScreen(
                     is ReaderElement.Text -> {
                         val link = element.link
                         if (link != null) {
-                            context.startActivity<OpenUrlConfirmActivity> { putExtra("uri", link) }
+                            onIntent(ReadBookIntent.OpenReaderLink(link))
                             true
                         } else {
                             false

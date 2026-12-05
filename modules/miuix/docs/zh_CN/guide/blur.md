@@ -37,14 +37,12 @@ dependencies {
 import top.yukonga.miuix.kmp.material.isRenderEffectSupported
 import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 
-// API 32+（以及所有非 Android 目标）为 true。仅需要背景采样支架时（例如
-// 通过 `colorFilter(...)` 链一个 ColorFilter）适用。
-val backdropScaffoldSupported = isRenderEffectSupported()
+// API 31+（以及所有非 Android 目标）为 true。
+val renderEffectSupported = isRenderEffectSupported()
 
-// API 33+（以及所有非 Android 目标）为 true。任何调用 `blur(...)`、
-// `blendColors(...)`、`noiseDither(...)`、`Modifier.textureBlur(...)`、
-// 或自行构造 `RuntimeShader` 的路径都应被它门控。
-val blurAndBlendSupported = isRuntimeShaderSupported()
+// API 33+（以及所有非 Android 目标）为 true。
+// drawBackdrop 和所有纹理模糊修饰符均需要此能力。
+val blurSupported = isRuntimeShaderSupported()
 ```
 
 ## 基本用法
@@ -81,19 +79,20 @@ Box(
 }
 ```
 
+在搭载联发科芯片的小米设备上，`rememberLayerBackdrop()` 会在恢复前台时重建默认捕获图层。它优先使用 Activity 的生命周期，嵌入式 Compose 无法取得该生命周期时则使用宿主 View 树的生命周期。每次重建都会返回新的 `LayerBackdrop`，因此由它派生的对象应以该 backdrop 作为 key，不要缓存在无 key 的 `remember` 中。如果传入自定义的 `graphicsLayer`，其生命周期由调用方管理。
+
 ::: tip 背景色
 `layerBackdrop` 仅捕获其所在 composable 绘制的内容，**不包含**父级 composable 的背景（例如 Scaffold 的 Surface）。如果捕获的内容存在透明区域（如无背景的文字），模糊时颜色会扩散到透明像素中，产生明显的色块。
 
-为避免此问题，请在 `onDraw` lambda 中绘制不透明背景：
+为避免此问题，请直接向 `rememberLayerBackdrop` 传入 `backgroundColor`，这样不透明背景会在同一次单次录制中绘制，避免重复录制内容：
 
 ```kotlin
-val backgroundColor = MaterialTheme.colorScheme.surface
-val backdrop = rememberLayerBackdrop {
-    drawRect(backgroundColor) // 确保捕获到不透明背景
-    drawContent()
-}
+val backdrop = rememberLayerBackdrop(
+    backgroundColor = MiuixTheme.colorScheme.surface,
+)
 ```
 
+如果需要在捕获内容下方额外合成另一层背景仅供模糊采样（不直接绘制到屏幕上），可使用 `onDrawUnderlay`——内容仍只录制一次，并复用于屏幕显示与背景层合成。
 :::
 
 ```kotlin
@@ -353,6 +352,14 @@ Box(
 }
 ```
 
+#### BackdropPipeline 合成
+
+`drawBackdrop(backdrop, pipeline)` 默认在离屏图层中合成背景、内容和 `drawFront`，避免 `BlendMode.Clear`、`BlendMode.DstIn` 等混合模式影响父级像素。
+
+当直接绘制安全时（例如 `drawFront` 为空且内容使用 `BlendMode.SrcOver`），可覆写 `BackdropPipeline.requiresOffscreenCompositing` 返回 `false`；其中读取的 Compose 状态会自动触发更新。非 `SrcOver` 的 `contentBlendMode` 仍会强制使用离屏合成。
+
+`textureBlur`、`textureEffect` 和 `progressiveTextureBlur` 默认保留离屏隔离。如需直接绘制，可在自定义 `BackdropPipeline` 中配合 `textureBlurEffect` 或 `progressiveTextureBlurEffect` 使用。
+
 #### BackdropEffectScope 扩展函数
 
 | 扩展函数 | 说明 |
@@ -440,7 +447,7 @@ Box(
 | --- | --- | --- | --- |
 | BlurRadius | Float | 默认模糊半径（dp） | 20f |
 | NoiseCoefficient | Float | 默认噪声抖动系数 | 0.0045f |
-| MaxBlurRadius | Float | 最大允许模糊半径（dp） | 150f |
+| MaxBlurRadius | Float | 最大允许模糊半径（dp） | 100f |
 
 | 方法 | 返回类型 | 说明 |
 | --- | --- | --- |

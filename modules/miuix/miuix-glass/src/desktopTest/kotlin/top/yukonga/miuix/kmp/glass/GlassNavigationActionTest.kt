@@ -37,7 +37,8 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.basic.Search
+import top.yukonga.miuix.kmp.icon.symbol.Search
+import top.yukonga.miuix.kmp.symbol.toImageVector
 import kotlin.math.roundToInt
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -56,8 +57,8 @@ class GlassNavigationActionTest {
                     Box(Modifier.fillMaxSize().layerBackdrop(backdrop).background(Color.White))
                     GlassNavigationBar(
                         items = listOf(
-                            GlassNavigationItem(MiuixIcons.Basic.Search, "Home"),
-                            GlassNavigationItem(MiuixIcons.Basic.Search, "Gallery"),
+                            GlassNavigationItem(MiuixIcons.Symbol.Search.toImageVector(), "Home"),
+                            GlassNavigationItem(MiuixIcons.Symbol.Search.toImageVector(), "Gallery"),
                         ),
                         selectedIndex = 0,
                         onSelect = {},
@@ -69,7 +70,7 @@ class GlassNavigationActionTest {
                                     onClick = {},
                                     backdrop = backdrop,
                                     size = GlassNavigationBarDefaults.Height,
-                                ) { Icon(MiuixIcons.Basic.Search, contentDescription = "Search") }
+                                ) { Icon(MiuixIcons.Symbol.Search.toImageVector(), contentDescription = "Search") }
                             }
                         } else {
                             null
@@ -80,6 +81,7 @@ class GlassNavigationActionTest {
         }
         fun width() = onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.SelectableGroup))
             .fetchSemanticsNode().boundsInRoot.width
+
         val initial = width()
         mainClock.autoAdvance = false
         runOnIdle { showSearch.value = false }
@@ -133,7 +135,7 @@ class GlassNavigationActionTest {
                 Box(Modifier.size(410.dp, 180.dp).testTag("scene")) {
                     Box(Modifier.fillMaxSize().layerBackdrop(backdrop).background(Color.White))
                     GlassNavigationBar(
-                        items = listOf(GlassNavigationItem(MiuixIcons.Basic.Search, "Home")),
+                        items = listOf(GlassNavigationItem(MiuixIcons.Symbol.Search.toImageVector(), "Home")),
                         selectedIndex = 0,
                         onSelect = {},
                         backdrop = backdrop,
@@ -145,7 +147,7 @@ class GlassNavigationActionTest {
                                 backdrop = backdrop,
                                 size = GlassNavigationBarDefaults.Height,
                                 modifier = Modifier.testTag("action"),
-                            ) { Icon(MiuixIcons.Basic.Search, contentDescription = "Search") }
+                            ) { Icon(MiuixIcons.Symbol.Search.toImageVector(), contentDescription = "Search") }
                         },
                     )
                 }
@@ -156,7 +158,6 @@ class GlassNavigationActionTest {
             .fetchSemanticsNode().boundsInRoot
         val insetAction = onNodeWithTag("action").fetchSemanticsNode().boundsInRoot
         assertEquals(insetBar.center.y, insetAction.center.y, 1f)
-        saveImage("navigation-insets-enabled", onRoot().captureToImage())
 
         runOnIdle { applyInsets.value = false }
         val bareBar = onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.SelectableGroup))
@@ -167,7 +168,6 @@ class GlassNavigationActionTest {
         assertEquals(bareBar.center.y, bareAction.center.y, 1f)
         assertEquals(insetBar.size, bareBar.size)
         assertEquals(insetAction.size, bareAction.size)
-        saveImage("navigation-insets-disabled", onRoot().captureToImage())
     }
 
     @Test
@@ -185,7 +185,7 @@ class GlassNavigationActionTest {
                     Box(Modifier.size(800.dp, 180.dp).testTag("scene")) {
                         Box(Modifier.fillMaxSize().layerBackdrop(backdrop).background(Color.White))
                         GlassNavigationBar(
-                            items = List(3) { GlassNavigationItem(MiuixIcons.Basic.Search, "Tab $it") },
+                            items = List(3) { GlassNavigationItem(MiuixIcons.Symbol.Search.toImageVector(), "Tab $it") },
                             selectedIndex = 0,
                             onSelect = {},
                             backdrop = backdrop,
@@ -197,7 +197,7 @@ class GlassNavigationActionTest {
                                     backdrop = backdrop,
                                     size = GlassNavigationBarDefaults.Height,
                                     modifier = Modifier.testTag("action"),
-                                ) { Icon(MiuixIcons.Basic.Search, contentDescription = "Search") }
+                                ) { Icon(MiuixIcons.Symbol.Search.toImageVector(), contentDescription = "Search") }
                             },
                         )
                     }
@@ -233,8 +233,8 @@ class GlassNavigationActionTest {
                     Box(Modifier.fillMaxSize().layerBackdrop(backdrop).background(Color.White))
                     GlassNavigationBar(
                         items = listOf(
-                            GlassNavigationItem(MiuixIcons.Basic.Search, "Home"),
-                            GlassNavigationItem(MiuixIcons.Basic.Search, "Files"),
+                            GlassNavigationItem(MiuixIcons.Symbol.Search.toImageVector(), "Home"),
+                            GlassNavigationItem(MiuixIcons.Symbol.Search.toImageVector(), "Files"),
                         ),
                         selectedIndex = selected.intValue,
                         onSelect = {
@@ -251,7 +251,7 @@ class GlassNavigationActionTest {
                                     backdrop = backdrop,
                                     size = GlassNavigationBarDefaults.Height,
                                     modifier = Modifier.testTag("action"),
-                                ) { Icon(MiuixIcons.Basic.Search, contentDescription = "Search") }
+                                ) { Icon(MiuixIcons.Symbol.Search.toImageVector(), contentDescription = "Search") }
                             }
                         } else {
                             null
@@ -266,7 +266,6 @@ class GlassNavigationActionTest {
         assertEquals(1, searches)
         assertEquals(0, selections, "The action must be outside the destination gesture detector")
         onNodeWithContentDescription("Files").assertIsSelected()
-        saveImage("navigation-action", onRoot().captureToImage())
 
         runOnIdle { showAction.value = false }
         onNodeWithTag("action").assertDoesNotExist()
@@ -302,7 +301,7 @@ class GlassNavigationActionTest {
                 CompositionLocalProvider(LocalLayoutDirection provides direction) {
                     Box(Modifier.size(410.dp, 150.dp).background(Color.White)) {
                         GlassNavigationBar(
-                            items = labels.map { GlassNavigationItem(MiuixIcons.Basic.Search, it) },
+                            items = labels.map { GlassNavigationItem(MiuixIcons.Symbol.Search.toImageVector(), it) },
                             selectedIndex = selected.intValue,
                             onSelect = { selected.intValue = it },
                             backdrop = null,
@@ -368,7 +367,7 @@ class GlassNavigationActionTest {
                 CompositionLocalProvider(LocalLayoutDirection provides direction) {
                     Box(Modifier.size(410.dp, 150.dp)) {
                         GlassNavigationBar(
-                            items = labels.map { GlassNavigationItem(MiuixIcons.Basic.Search, it) },
+                            items = labels.map { GlassNavigationItem(MiuixIcons.Symbol.Search.toImageVector(), it) },
                             selectedIndex = selected.intValue,
                             onSelect = {
                                 selected.intValue = it
@@ -430,7 +429,7 @@ class GlassNavigationActionTest {
                     },
                 ) {
                     GlassNavigationBar(
-                        items = listOf("Home", "Files", "Profile").map { GlassNavigationItem(MiuixIcons.Basic.Search, it) },
+                        items = listOf("Home", "Files", "Profile").map { GlassNavigationItem(MiuixIcons.Symbol.Search.toImageVector(), it) },
                         selectedIndex = 0,
                         onSelect = { selections.add(it) },
                         backdrop = null,
@@ -478,7 +477,7 @@ class GlassNavigationActionTest {
                 Box(Modifier.size(400.dp, 100.dp)) {
                     GlassNavigationBar(
                         items = listOf("Home", "Files", "Profile").map {
-                            GlassNavigationItem(MiuixIcons.Basic.Search, it)
+                            GlassNavigationItem(MiuixIcons.Symbol.Search.toImageVector(), it)
                         },
                         selectedIndex = selected.intValue,
                         onSelect = {
@@ -521,7 +520,7 @@ class GlassNavigationActionTest {
             DialogTestHost {
                 Box(Modifier.size(400.dp, 100.dp)) {
                     GlassNavigationBar(
-                        items = labels.map { GlassNavigationItem(MiuixIcons.Basic.Search, it) },
+                        items = labels.map { GlassNavigationItem(MiuixIcons.Symbol.Search.toImageVector(), it) },
                         selectedIndex = selected.intValue,
                         onSelect = {
                             selected.intValue = it
@@ -560,9 +559,13 @@ class GlassNavigationActionTest {
                 color.red > 0.9f && color.blue > 0.9f && color.green < 0.1f
             }
             assertTrue(indicatorPixels.isNotEmpty(), "The released indicator must remain visible")
-            assertEquals(destination.center.x, (indicatorPixels.first() + indicatorPixels.last()) / 2f, 2f, "Release must not pull the indicator toward the old selection")
+            assertEquals(
+                destination.center.x,
+                (indicatorPixels.first() + indicatorPixels.last()) / 2f,
+                2f,
+                "Release must not pull the indicator toward the old selection",
+            )
         }
-        saveImage("navigation-release", onRoot().captureToImage())
     }
 
     @Test
@@ -585,7 +588,7 @@ class GlassNavigationActionTest {
                 ) {
                     GlassNavigationBar(
                         items = listOf("Home", "Files", "Profile").map {
-                            GlassNavigationItem(MiuixIcons.Basic.Search, it)
+                            GlassNavigationItem(MiuixIcons.Symbol.Search.toImageVector(), it)
                         },
                         selectedIndex = selected.intValue,
                         onSelect = {
@@ -648,7 +651,7 @@ class GlassNavigationActionTest {
                 Box(Modifier.size(280.dp, 180.dp).background(Color.White)) {
                     Box(Modifier.fillMaxSize().layerBackdrop(backdrop).background(Color.White))
                     GlassNavigationBar(
-                        items = List(4) { GlassNavigationItem(MiuixIcons.Basic.Search, "Long destination $it") },
+                        items = List(4) { GlassNavigationItem(MiuixIcons.Symbol.Search.toImageVector(), "Long destination $it") },
                         selectedIndex = 0,
                         onSelect = {},
                         backdrop = backdrop,
@@ -660,7 +663,7 @@ class GlassNavigationActionTest {
                                 backdrop = backdrop,
                                 size = GlassNavigationBarDefaults.Height,
                                 modifier = Modifier.testTag("action"),
-                            ) { Icon(MiuixIcons.Basic.Search, contentDescription = "Search") }
+                            ) { Icon(MiuixIcons.Symbol.Search.toImageVector(), contentDescription = "Search") }
                         },
                     )
                 }
@@ -672,6 +675,5 @@ class GlassNavigationActionTest {
         assertTrue(lastTab.right <= action.left - with(density) { 12.dp.toPx() })
         assertTrue(action.right <= group.right)
         assertEquals(group.center.y, action.center.y, 1f)
-        saveImage("navigation-action-narrow", onRoot().captureToImage())
     }
 }

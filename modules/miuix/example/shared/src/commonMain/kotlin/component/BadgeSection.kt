@@ -5,7 +5,9 @@ package component
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.FlexBox
+import androidx.compose.foundation.layout.FlexJustifyContent
+import androidx.compose.foundation.layout.FlexWrap
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -19,10 +21,11 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Email
-import top.yukonga.miuix.kmp.icon.extended.Favorites
-import top.yukonga.miuix.kmp.icon.extended.Messages
-import top.yukonga.miuix.kmp.icon.extended.Settings
+import top.yukonga.miuix.kmp.icon.symbol.Email
+import top.yukonga.miuix.kmp.icon.symbol.Favorites
+import top.yukonga.miuix.kmp.icon.symbol.Messages
+import top.yukonga.miuix.kmp.icon.symbol.Settings
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 
 fun LazyListScope.badgeSection() {
     item(key = "badge") {
@@ -36,35 +39,38 @@ fun LazyListScope.badgeSection() {
                 modifier = Modifier.padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                FlowRow(
+                FlexBox(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                    config = {
+                        wrap(FlexWrap.Wrap)
+                        justifyContent(FlexJustifyContent.SpaceEvenly)
+                        rowGap(16.dp)
+                    },
                 ) {
                     BadgedBox(badge = { Badge() }) {
                         Icon(
-                            imageVector = MiuixIcons.Messages,
+                            painter = rememberSymbolPainter(MiuixIcons.Symbol.Messages),
                             contentDescription = "Messages",
                             modifier = Modifier.size(28.dp),
                         )
                     }
                     BadgedBox(badge = { Badge { Text("8") } }) {
                         Icon(
-                            imageVector = MiuixIcons.Email,
+                            painter = rememberSymbolPainter(MiuixIcons.Symbol.Email),
                             contentDescription = "Email",
                             modifier = Modifier.size(28.dp),
                         )
                     }
                     BadgedBox(badge = { Badge { Text("99+") } }) {
                         Icon(
-                            imageVector = MiuixIcons.Settings,
+                            painter = rememberSymbolPainter(MiuixIcons.Symbol.Settings),
                             contentDescription = "Settings",
                             modifier = Modifier.size(28.dp),
                         )
                     }
                     BadgedBox(badge = { Badge { Text("5") } }) {
                         Icon(
-                            imageVector = MiuixIcons.Favorites,
+                            painter = rememberSymbolPainter(MiuixIcons.Symbol.Favorites),
                             contentDescription = "Favorites",
                             modifier = Modifier.size(28.dp),
                         )

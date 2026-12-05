@@ -80,6 +80,11 @@ object ThemeConfig {
 
     var appTheme by prefDelegate(PreferKey.appTheme, "0")
 
+    var eInkGlobalMode by prefDelegate(PreferKey.eInkGlobalMode, false)
+
+    val isEInkMode: Boolean
+        get() = eInkGlobalMode || appTheme == "4"
+
     var themeMode by prefDelegate(PreferKey.themeMode, "0") {
         Handler(Looper.getMainLooper()).post { initNightMode() }
     }

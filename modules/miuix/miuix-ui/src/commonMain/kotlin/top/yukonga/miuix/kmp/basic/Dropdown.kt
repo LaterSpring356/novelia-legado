@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -35,9 +36,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.basic.ArrowRight
-import top.yukonga.miuix.kmp.icon.basic.ArrowUpDown
-import top.yukonga.miuix.kmp.icon.basic.Check
+import top.yukonga.miuix.kmp.icon.symbol.CallOutMenu
+import top.yukonga.miuix.kmp.icon.symbol.Next
+import top.yukonga.miuix.kmp.icon.symbol.Ok
+import top.yukonga.miuix.kmp.symbol.SymbolWeights
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
@@ -50,8 +53,10 @@ fun RowScope.DropdownArrowEndAction(
     Image(
         modifier = modifier
             .size(width = DropdownDefaults.ArrowSize.width, height = DropdownDefaults.ArrowSize.height)
-            .align(Alignment.CenterVertically),
-        imageVector = MiuixIcons.Basic.ArrowUpDown,
+            .align(Alignment.CenterVertically)
+            .wrapContentSize(unbounded = true)
+            .size(width = 14.dp, height = 32.dp),
+        painter = rememberSymbolPainter(MiuixIcons.Symbol.CallOutMenu, weight = SymbolWeights.Light),
         colorFilter = colorFilter,
         contentDescription = null,
     )
@@ -197,7 +202,7 @@ fun DropdownImpl(
             }
             Image(
                 modifier = ChevronIconBaseModifier,
-                imageVector = MiuixIcons.Basic.ArrowRight,
+                painter = rememberSymbolPainter(MiuixIcons.Symbol.Next),
                 colorFilter = chevronColorFilter,
                 contentDescription = null,
             )
@@ -207,7 +212,7 @@ fun DropdownImpl(
             }
             Image(
                 modifier = CheckIconBaseModifier,
-                imageVector = MiuixIcons.Basic.Check,
+                painter = rememberSymbolPainter(MiuixIcons.Symbol.Ok, weight = SymbolWeights.Max),
                 colorFilter = checkColorFilter,
                 contentDescription = null,
             )
@@ -316,10 +321,37 @@ data class DropdownColors(
  * when true, each item's [DropdownItem.enabled] value is still respected.
  */
 @Stable
-data class DropdownEntry(
-    val items: List<DropdownItem>,
+class DropdownEntry(
+    items: List<DropdownItem>,
     val enabled: Boolean = true,
-)
+) {
+    val items: List<DropdownItem> = if (items.isEmpty()) emptyList() else items.toList()
+
+    fun copy(
+        items: List<DropdownItem> = this.items,
+        enabled: Boolean = this.enabled,
+    ): DropdownEntry = DropdownEntry(
+        items = items,
+        enabled = enabled,
+    )
+
+    operator fun component1(): List<DropdownItem> = items
+    operator fun component2(): Boolean = enabled
+
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is DropdownEntry) return false
+        return items == other.items && enabled == other.enabled
+    }
+
+    override fun hashCode(): Int {
+        var result = items.hashCode()
+        result = 31 * result + enabled.hashCode()
+        return result
+    }
+
+    override fun toString(): String = "DropdownEntry(items=$items, enabled=$enabled)"
+}
 
 /**
  * An item shown inside a dropdown, spinner, or dropdown menu.
@@ -336,15 +368,17 @@ data class DropdownEntry(
  *   recursively. Stabilize this list (e.g. via `remember`) to avoid unnecessary recomposition.
  */
 @Stable
-data class DropdownItem(
+class DropdownItem(
     val text: String,
     val enabled: Boolean = true,
     val selected: Boolean = false,
     val onClick: (() -> Unit)? = null,
     val icon: @Composable ((Modifier) -> Unit)? = null,
     val summary: String? = null,
-    val children: List<DropdownItem>? = null,
+    children: List<DropdownItem>? = null,
 ) {
+    val children: List<DropdownItem>? = children?.let { if (it.isEmpty()) emptyList() else it.toList() }
+
     /**
      * [SpinnerEntry] compatibility
      */
@@ -357,6 +391,57 @@ data class DropdownItem(
         icon = icon,
         summary = summary,
     )
+
+    fun copy(
+        text: String = this.text,
+        enabled: Boolean = this.enabled,
+        selected: Boolean = this.selected,
+        onClick: (() -> Unit)? = this.onClick,
+        icon: @Composable ((Modifier) -> Unit)? = this.icon,
+        summary: String? = this.summary,
+        children: List<DropdownItem>? = this.children,
+    ): DropdownItem = DropdownItem(
+        text = text,
+        enabled = enabled,
+        selected = selected,
+        onClick = onClick,
+        icon = icon,
+        summary = summary,
+        children = children,
+    )
+
+    operator fun component1(): String = text
+    operator fun component2(): Boolean = enabled
+    operator fun component3(): Boolean = selected
+    operator fun component4(): (() -> Unit)? = onClick
+    operator fun component5(): @Composable ((Modifier) -> Unit)? = icon
+    operator fun component6(): String? = summary
+    operator fun component7(): List<DropdownItem>? = children
+
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is DropdownItem) return false
+        return text == other.text &&
+            enabled == other.enabled &&
+            selected == other.selected &&
+            onClick == other.onClick &&
+            icon == other.icon &&
+            summary == other.summary &&
+            children == other.children
+    }
+
+    override fun hashCode(): Int {
+        var result = text.hashCode()
+        result = 31 * result + enabled.hashCode()
+        result = 31 * result + selected.hashCode()
+        result = 31 * result + (onClick?.hashCode() ?: 0)
+        result = 31 * result + (icon?.hashCode() ?: 0)
+        result = 31 * result + (summary?.hashCode() ?: 0)
+        result = 31 * result + (children?.hashCode() ?: 0)
+        return result
+    }
+
+    override fun toString(): String = "DropdownItem(text=$text, enabled=$enabled, selected=$selected, onClick=$onClick, icon=$icon, summary=$summary, children=$children)"
 }
 
 object DropdownDefaults {
@@ -367,13 +452,13 @@ object DropdownDefaults {
     val MinWidth: Dp = 200.dp
 
     /** Size of the trailing check icon shown on the selected option. */
-    val CheckIconSize: Dp = 20.dp
+    val CheckIconSize: Dp = 16.dp
 
     /** Size of the up-down arrow rendered by [DropdownArrowEndAction]. */
     val ArrowSize: DpSize = DpSize(width = 10.dp, height = 16.dp)
 
     /** Size of the trailing chevron shown on rows that own a submenu. */
-    val ChevronSize: DpSize = DpSize(width = 10.dp, height = 16.dp)
+    val ChevronSize: DpSize = DpSize(width = 16.dp, height = 32.dp)
 
     /** Minimum size of the leading icon cell. */
     val IconMinSize: Dp = 26.dp

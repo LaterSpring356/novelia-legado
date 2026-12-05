@@ -35,11 +35,10 @@ import io.novelia.app.ui.theme.ComposeEngine
 import io.novelia.app.ui.theme.LegadoTheme
 import io.novelia.app.ui.theme.ThemeResolver
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.basic.Search
+import top.yukonga.miuix.kmp.icon.extended.Search
 import top.yukonga.miuix.kmp.icon.extended.Album
-import top.yukonga.miuix.kmp.icon.extended.Back
+import top.yukonga.miuix.kmp.icon.extended.ChevronBackward
 import top.yukonga.miuix.kmp.icon.extended.Close
-import top.yukonga.miuix.kmp.icon.extended.Community
 import top.yukonga.miuix.kmp.icon.extended.Delete
 import top.yukonga.miuix.kmp.icon.extended.Edit
 import top.yukonga.miuix.kmp.icon.extended.Filter
@@ -65,7 +64,7 @@ object AppIcons {
     val Search: ImageVector
         @Composable
         get() = when (engine) {
-            ComposeEngine.Miuix -> MiuixIcons.Basic.Search
+            ComposeEngine.Miuix -> MiuixIcons.Search
             ComposeEngine.Coui -> CouiIcons.Outlined.Search
             else -> Icons.Default.Search
         }
@@ -97,7 +96,7 @@ object AppIcons {
     val Back: ImageVector
         @Composable
         get() = when (engine) {
-            ComposeEngine.Miuix -> MiuixIcons.Back
+            ComposeEngine.Miuix -> MiuixIcons.ChevronBackward
             ComposeEngine.Coui -> CouiIcons.Filled.Back
             else -> Icons.AutoMirrored.Filled.ArrowBack
         }
@@ -188,7 +187,7 @@ object AppIcons {
             MainDestination.Rank -> Icons.Default.Leaderboard
 
             MainDestination.Forum -> if (isMiuix) {
-                MiuixIcons.Regular.Community
+                Icons.Default.Forum
             } else {
                 if (selected) Icons.Default.Forum else Icons.Outlined.Forum
             }

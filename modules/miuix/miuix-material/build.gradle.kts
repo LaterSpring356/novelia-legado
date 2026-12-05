@@ -52,7 +52,11 @@ kotlin {
 
     sourceSets {
         commonMain.dependencies {
+            api(libs.jetbrains.lifecycle.runtime)
             implementation(libs.jetbrains.compose.foundation)
+        }
+        commonTest.dependencies {
+            implementation(kotlin("test"))
         }
     }
 }

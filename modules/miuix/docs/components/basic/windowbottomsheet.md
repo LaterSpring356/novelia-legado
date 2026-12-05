@@ -62,7 +62,7 @@ WindowBottomSheet(
 | -------------------------- | ------------------------- |----------------------------------------------------------------|----------------------------------------------| -------- |
 | show                       | Boolean                   | Whether to show the bottom sheet                               | -                                            | Yes      |
 | modifier                   | Modifier                  | Modifier applied to the bottom sheet                           | Modifier                                     | No       |
-| title                      | String?                   | Bottom sheet title                                             | null                                         | No       |
+| title | String? | Optional title. The header takes up space if any of `title`, `startAction`, or `endAction` is non-null (including `title = ""`). The drag handle is unaffected. | null | No |
 | startAction                | @Composable (() -> Unit)? | Optional composable for start action (e.g., close button)      | null                                         | No       |
 | endAction                  | @Composable (() -> Unit)? | Optional composable for end action (e.g., submit button)       | null                                         | No       |
 | backgroundColor            | Color                     | Bottom sheet background color                                  | BottomSheetDefaults.backgroundColor()  | No       |
@@ -77,6 +77,7 @@ WindowBottomSheet(
 | dragHandleColor            | Color                     | Drag indicator color                                           | BottomSheetDefaults.dragHandleColor()  | No       |
 | allowDismiss               | Boolean                   | Whether to allow dismissing the sheet via drag or back gesture | true                                         | No       |
 | enableNestedScroll         | Boolean                   | Whether to enable nested scrolling for the content             | true                                         | No       |
+| motion                     | SheetMotion              | Enter, exit and drag-settle motion; see SheetMotion           | SheetMotion.Default                       | No       |
 | content                    | @Composable () -> Unit    | Bottom sheet content                                           | -                                            | Yes      |
 
 ### BottomSheetDefaults Object
@@ -98,6 +99,15 @@ The BottomSheetDefaults object provides default settings for the bottom sheet co
 | ----------------- | ----------- | -------------------------------- |
 | backgroundColor() | Color       | Get default background color     |
 | dragHandleColor() | Color       | Get default drag indicator color |
+
+### SheetMotion
+
+Presets for how the sheet opens, closes and settles after a drag.
+
+| Preset  | Description |
+| ------- | ----------- |
+| Default | Standard system sheet motion |
+| Glass   | Glass sheet motion, used by `GlassBottomSheet` |
 
 ## Advanced Usage
 

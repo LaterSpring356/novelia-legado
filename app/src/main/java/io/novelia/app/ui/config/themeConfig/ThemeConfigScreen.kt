@@ -327,7 +327,7 @@ fun ThemeConfigScreen(
 
                         if (!useBuiltInPaletteEngine || miuixMonetEnabled) {
                             val visibleThemes = themes.filter { (_, value) ->
-                                value != "4" || (LabConfig.labEnabled && LabConfig.eInkDisplay)
+                                value != "4" || ThemeConfig.isEInkMode
                             }
                             DropdownListSettingItem(
                                 title = stringResource(R.string.theme),
@@ -350,7 +350,7 @@ fun ThemeConfigScreen(
                         Spacer(modifier = Modifier.height(16.dp))
 
                         val visibleThemes = themes.filter { (_, value) ->
-                            value != "4" || (LabConfig.labEnabled && LabConfig.eInkDisplay)
+                            value != "4" || ThemeConfig.isEInkMode
                         }
                         ThemeColorSelector(
                             context = context,
@@ -367,6 +367,12 @@ fun ThemeConfigScreen(
                 }
 
                 SplicedColumnGroup {
+                    SwitchSettingItem(
+                        title = stringResource(R.string.lab_eink_display_title),
+                        description = stringResource(R.string.lab_eink_display_summary),
+                        checked = ThemeConfig.eInkGlobalMode,
+                        onCheckedChange = { ThemeConfig.eInkGlobalMode = it },
+                    )
                     if (!isMiuixEngine) {
                         SwitchSettingItem(
                             title = stringResource(R.string.pure_black),
@@ -824,7 +830,7 @@ fun ThemeConfigScreen(
                                             .background(Color(ThemeConfig.itemDividerColor))
                                             .border(
                                                 1.dp,
-                                                MaterialTheme.colorScheme.outlineVariant,
+                                                LegadoTheme.colorScheme.outlineVariant,
                                                 CircleShape
                                             )
                                     )
@@ -863,7 +869,7 @@ fun ThemeConfigScreen(
                                                 .background(Color(ThemeConfig.baseCardBorderColor))
                                                 .border(
                                                     1.dp,
-                                                    MaterialTheme.colorScheme.outlineVariant,
+                                                    LegadoTheme.colorScheme.outlineVariant,
                                                     CircleShape
                                                 )
                                         )
@@ -1186,7 +1192,7 @@ fun ThemeColorButton(
                         Icon(
                             imageVector = Icons.Default.Check,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onPrimary,
+                            tint = LegadoTheme.colorScheme.onPrimary,
                             modifier = Modifier.size(24.dp)
                         )
                     }

@@ -13,7 +13,7 @@ popupHost: MiuixPopupHost
 
 `GlassBottomSheet` 是从屏幕边缘滑入的玻璃底部抽屉。它支持标题栏、关闭手势、预测性返回和嵌套滚动。
 
-<div style="position: relative; height: 480px; border-radius: 10px; overflow: hidden; border: 1px solid #777;">
+<div style="position: relative; height: 320px; border-radius: 10px; overflow: hidden; border: 1px solid #777;">
     <iframe id="demoIframe" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; border: none;" src="../../../compose/index.html?id=glassBottomSheet" title="Demo" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin"></iframe>
 </div>
 
@@ -58,10 +58,11 @@ Scaffold { padding ->
         onDismissRequest = { showSheet = false },
         backdrop = backdrop,
         title = "详细信息",
-    ) {
+    ) { innerPadding ->
         Column(
             modifier = Modifier
                 .verticalScroll(rememberScrollState())
+                .padding(innerPadding)
                 .navigationBarsPadding()
                 .padding(bottom = 16.dp),
         ) {
@@ -76,6 +77,10 @@ Scaffold { padding ->
 浮层可能覆盖页面栏时，应将这些栏包含在 `backdrop` 中，但排除弹窗宿主及遮罩。backdrop 为 null 时使用 `containerColor`，应提供不透明填充色。
 
 内容滚动与额外间距由调用方提供。若底部留白应随内容滚动，应将导航栏内边距放在可滚动内容内部。
+
+::: tip `innerPadding`
+默认（`progressiveBlur = false`）时 `innerPadding` 为 `0.dp`；开启 `progressiveBlur = true` 后标题栏悬浮覆盖内容，需为 `content` 或滚动容器应用 `innerPadding`（如 `LazyColumn(contentPadding = innerPadding)`）。
+:::
 
 ## 属性
 
@@ -92,20 +97,23 @@ Scaffold { padding ->
 | allowDismiss | Boolean | 允许外部点击、拖动或返回关闭 | true | 否 |
 | enableNestedScroll | Boolean | 在子内容滚动与抽屉拖动之间传递位移 | true | 否 |
 | renderInRootScaffold | Boolean | 使用最外层 Scaffold；false 使用当前 Scaffold | true | 否 |
-| title | String? | 标题栏标题 | null | 否 |
+| progressiveBlur | Boolean | 标题栏覆盖于内容之上并在滚动时绘制渐进模糊带；开启时需为 `content` 应用 `innerPadding` | false | 否 |
+| title | String? | 可选标题；与 `startAction` / `endAction` 任一非 `null` 时显示标题栏 | null | 否 |
 | startAction | (@Composable () -> Unit)? | 标题栏前侧操作 | null | 否 |
 | endAction | (@Composable () -> Unit)? | 标题栏后侧操作 | null | 否 |
+| headerBottomContent | @Composable () -> Unit | 固定在标题下方、标题栏内部的内容 | {} | 否 |
 | cornerRadius | Dp | 顶角半径；底角保持直角 | BottomSheetDefaults.cornerRadius | 否 |
 | sheetMaxWidth | Dp | 抽屉最大宽度 | BottomSheetDefaults.maxWidth | 否 |
 | outsideMargin | DpSize | `width` 用作水平外边距；不应用 `height` | BottomSheetDefaults.outsideMargin | 否 |
-| insideMargin | DpSize | `width` 用作水平内容内边距，`height` 用作底部内边距 | BottomSheetDefaults.insideMargin | 否 |
+| insideMargin | DpSize | `width` 用作水平内容内边距，`height` 用作底部内边距 | GlassBottomSheetDefaults.InsideMargin | 否 |
 | dragHandleColor | Color | 应用按压透明度之前的拖动手柄颜色 | BottomSheetDefaults.dragHandleColor() | 否 |
 | material | GlassMaterial | 模糊及有序颜色层 | GlassBottomSheetDefaults.material() | 否 |
 | stroke | EdgeStroke? | 辉光描边；null 移除描边 | GlassBottomSheetDefaults.stroke() | 否 |
 | containerColor | Color | 不透明回退填充色 | GlassBottomSheetDefaults.containerColor() | 否 |
 | dimColor | Color | 应用动画进度之前的遮罩颜色 | GlassBottomSheetDefaults.ScrimColor | 否 |
 | onDismissFinished | (() -> Unit)? | 隐藏动画完成后调用；隐藏被取消时不调用 | null | 否 |
-| content | @Composable () -> Unit | 抽屉主体内容 | - | 是 |
+| scrollOffset | (() -> Float)? | 外部滚动偏移（像素）；`null` 时自动跟踪嵌套滚动 | null | 否 |
+| content | @Composable (PaddingValues) -> Unit | 接收顶部标题栏内边距的抽屉主体内容（`progressiveBlur` 为 `false` 时为 `0.dp`） | - | 是 |
 
 ### glassBottomSheetSurface 属性 {#glassbottomsheetsurface}
 
@@ -125,6 +133,11 @@ Scaffold { padding ->
 | 常量名 | 类型 | 说明 | 值 |
 | --- | --- | --- | --- |
 | ScrimColor | Color | 宿主应用动画之前的遮罩颜色 | GlassDialogDefaults.ScrimColor（`Color(0x33000000)`） |
+| InsideMargin | DpSize | 默认面板内容内边距 | `DpSize(12.dp, 0.dp)` |
+| ProgressiveBlurRadius | Dp | 渐进模糊标题带的最大模糊半径 | `32.dp` |
+| ProgressiveBlurOverhang | Dp | 渐进模糊标题带向标题栏下方延伸的距离 | `24.dp` |
+| ProgressiveBlurRampDistance | Dp | 渐进模糊标题带随滚动渐显的距离阈值 | `32.dp` |
+| ButtonSize | Dp | 标题栏操作按钮直径 | `44.dp` |
 
 #### 方法
 
@@ -133,6 +146,9 @@ Scaffold { padding ->
 | material() | GlassMaterial | 随主题变化的 `GlassMaterials.dialogGlass`，与 GlassDialog 共用 |
 | stroke() | EdgeStroke | 随主题选择 `GlassEdgeStrokes.MiddleLight` 或 `MiddleDark` 辉光描边 |
 | containerColor() | Color | 用于不透明回退的主题背景色 |
+| buttonFill() | Color | 标题栏按钮回退填充色 |
+| buttonMaterial() | GlassMaterial | 随主题变化的标题栏按钮 `GlassMaterials.puredThinGlass` 材质 |
+| buttonStroke() | EdgeStroke | 标题栏按钮的小尺寸辉光描边 |
 
 ## 进阶用法
 
@@ -146,6 +162,7 @@ OverlayBottomSheet(
     onDismissRequest = { showSheet = false },
     title = "详细信息",
     dimColor = GlassBottomSheetDefaults.ScrimColor,
+    motion = SheetMotion.Glass,
     surface = glassBottomSheetSurface(backdrop = backdrop),
 ) {
     Column(

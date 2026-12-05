@@ -6,6 +6,7 @@ package top.yukonga.miuix.kmp.popup
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -22,6 +23,8 @@ import top.yukonga.miuix.kmp.basic.DropdownEntry
 import top.yukonga.miuix.kmp.basic.ListPopupColumn
 import top.yukonga.miuix.kmp.basic.PopupPositionProvider
 import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.basic.verticalScrollBar
+import top.yukonga.miuix.kmp.interfaces.ExperimentalScrollBarApi
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
 import top.yukonga.miuix.kmp.overlay.OverlayListPopup
 
@@ -36,11 +39,11 @@ fun OverlayDropdownPopup(
     entry: DropdownEntry,
     show: Boolean,
     onDismiss: () -> Unit,
-    onDismissFinished: () -> Unit,
     maxHeight: Dp?,
     dropdownColors: DropdownColors,
     renderInRootScaffold: Boolean,
     collapseOnSelection: Boolean = true,
+    onDismissFinished: (() -> Unit)? = null,
 ) {
     val entries = remember(entry) { listOf(entry) }
     OverlayDropdownPopup(
@@ -65,11 +68,11 @@ fun OverlayDropdownPopup(
     entries: List<DropdownEntry>,
     show: Boolean,
     onDismiss: () -> Unit,
-    onDismissFinished: () -> Unit,
     maxHeight: Dp?,
     dropdownColors: DropdownColors,
     renderInRootScaffold: Boolean,
     collapseOnSelection: Boolean = entries.size <= 1,
+    onDismissFinished: (() -> Unit)? = null,
 ) {
     val hapticFeedback = LocalHapticFeedback.current
     val currentEntries by rememberUpdatedState(entries)
@@ -118,11 +121,11 @@ fun OverlayDropdownDialog(
     dialogButtonString: String,
     show: Boolean,
     onDismiss: () -> Unit,
-    onDismissFinished: () -> Unit,
     dropdownColors: DropdownColors,
     popupModifier: Modifier = Modifier,
     renderInRootScaffold: Boolean = true,
     collapseOnSelection: Boolean = true,
+    onDismissFinished: (() -> Unit)? = null,
 ) {
     val entries = remember(entry) { listOf(entry) }
     OverlayDropdownDialog(
@@ -145,6 +148,7 @@ fun OverlayDropdownDialog(
  * Groups are separated by dividers. Item clicks call [top.yukonga.miuix.kmp.basic.DropdownItem.onClick], and [collapseOnSelection]
  * controls whether the dialog is dismissed after a click.
  */
+@OptIn(ExperimentalScrollBarApi::class)
 @Composable
 fun OverlayDropdownDialog(
     entries: List<DropdownEntry>,
@@ -152,11 +156,11 @@ fun OverlayDropdownDialog(
     dialogButtonString: String,
     show: Boolean,
     onDismiss: () -> Unit,
-    onDismissFinished: () -> Unit,
     dropdownColors: DropdownColors,
     popupModifier: Modifier = Modifier,
     renderInRootScaffold: Boolean = true,
     collapseOnSelection: Boolean = entries.size <= 1,
+    onDismissFinished: (() -> Unit)? = null,
 ) {
     val hapticFeedback = LocalHapticFeedback.current
     val currentEntries by rememberUpdatedState(entries)
@@ -185,7 +189,15 @@ fun OverlayDropdownDialog(
         content = {
             Layout(
                 content = {
-                    LazyColumn {
+                    val lazyListState = rememberLazyListState()
+                    LazyColumn(
+                        state = lazyListState,
+                        modifier = Modifier.verticalScrollBar(
+                            state = lazyListState,
+                            isFadeEnabled = false,
+                            interactive = false,
+                        ),
+                    ) {
                         dropdownEntriesDialogItems(
                             entries = entries,
                             dropdownColors = dropdownColors,
@@ -205,10 +217,12 @@ fun OverlayDropdownDialog(
                 if (measurables.size != 2) {
                     layout(0, 0) { }
                 } else {
-                    val button = measurables[1].measure(constraints)
+                    val button = measurables[1].measure(constraints.copy(minHeight = 0))
+                    val maxListHeight = (constraints.maxHeight - button.height).coerceAtLeast(0)
                     val lazyList = measurables[0].measure(
                         constraints.copy(
-                            maxHeight = constraints.maxHeight - button.height,
+                            minHeight = 0,
+                            maxHeight = maxListHeight,
                         ),
                     )
                     layout(constraints.maxWidth, lazyList.height + button.height) {

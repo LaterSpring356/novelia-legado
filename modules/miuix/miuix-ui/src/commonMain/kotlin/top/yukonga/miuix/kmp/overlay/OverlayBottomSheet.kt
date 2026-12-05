@@ -6,6 +6,7 @@ package top.yukonga.miuix.kmp.overlay
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -15,6 +16,7 @@ import androidx.compose.ui.unit.DpSize
 import top.yukonga.miuix.kmp.layout.BottomSheetContentLayout
 import top.yukonga.miuix.kmp.layout.BottomSheetDefaults
 import top.yukonga.miuix.kmp.layout.BottomSheetSurfaceScope
+import top.yukonga.miuix.kmp.layout.SheetMotion
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.MiuixPopupUtils.Companion.DialogLayout
 
@@ -24,7 +26,8 @@ import top.yukonga.miuix.kmp.utils.MiuixPopupUtils.Companion.DialogLayout
  *
  * @param show Whether the [OverlayBottomSheet] is shown.
  * @param modifier The modifier to be applied to the [OverlayBottomSheet].
- * @param title Optional title to display at the top of the [OverlayBottomSheet].
+ * @param title Optional title. The header takes up space if any of [title], [startAction], or
+ *   [endAction] is non-null (including `title = ""`). The drag handle is unaffected.
  * @param startAction Optional [Composable] to display on the start side of the title (e.g. a close button).
  * @param endAction Optional [Composable] to display on the end side of the title (e.g. a submit button).
  * @param backgroundColor The background color of the [OverlayBottomSheet].
@@ -43,6 +46,7 @@ import top.yukonga.miuix.kmp.utils.MiuixPopupUtils.Companion.DialogLayout
  *   When true (default), the bottom sheet covers the full screen. When false, it renders within the
  *   current Scaffold's bounds.
  * @param dimColor The unanimated dimming color.
+ * @param motion The enter, exit and settle motion. See [SheetMotion].
  * @param surface Optional replacement for the default background and clipping. Also used for
  *   the exposed bottom edge during upward overscroll, with [BottomSheetSurfaceScope.isOverscroll].
  *   [backgroundColor] applies only when this is null.
@@ -69,6 +73,7 @@ fun OverlayBottomSheet(
     enableNestedScroll: Boolean = true,
     renderInRootScaffold: Boolean = true,
     dimColor: Color = MiuixTheme.colorScheme.windowDimming,
+    motion: SheetMotion = SheetMotion.Default,
     surface: (@Composable BottomSheetSurfaceScope.() -> Modifier)? = null,
     content: @Composable () -> Unit,
 ) {
@@ -82,7 +87,7 @@ fun OverlayBottomSheet(
         dragHandleColor = dragHandleColor,
         popupHost = { visible, hostContent ->
             val visibleState = remember { mutableStateOf(false) }
-            visibleState.value = visible
+            SideEffect { visibleState.value = visible }
             DialogLayout(
                 visible = visibleState,
                 enableWindowDim = false,
@@ -105,6 +110,7 @@ fun OverlayBottomSheet(
         allowDismiss = allowDismiss,
         enableNestedScroll = enableNestedScroll,
         dimColor = dimColor,
+        motion = motion,
         surface = surface,
         content = content,
     )

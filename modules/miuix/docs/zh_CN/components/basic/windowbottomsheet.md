@@ -62,7 +62,7 @@ WindowBottomSheet(
 | -------------------------- | ------------------------- | -------------------------------------------- | ------------------------------------------- | -------- |
 | show                       | Boolean                   | 是否显示底部抽屉                             | -                                           | 是       |
 | modifier                   | Modifier                  | 应用于底部抽屉的修饰符                       | Modifier                                    | 否       |
-| title                      | String?                   | 底部抽屉的标题                               | null                                        | 否       |
+| title | String? | 可选标题。`title`、`startAction`、`endAction` 任一非 `null`（包括 `title = ""`），标题栏就占位。拖拽手柄不受影响。 | null | 否 |
 | startAction                | @Composable (() -> Unit)? | 可选的左侧操作按钮(例如关闭按钮)             | null                                        | 否       |
 | endAction                  | @Composable (() -> Unit)? | 可选的右侧操作按钮(例如提交按钮)             | null                                        | 否       |
 | backgroundColor            | Color                     | 底部抽屉背景色                               | BottomSheetDefaults.backgroundColor() | 否       |
@@ -77,6 +77,7 @@ WindowBottomSheet(
 | dragHandleColor            | Color                     | 拖拽指示器的颜色                             | BottomSheetDefaults.dragHandleColor() | 否       |
 | allowDismiss               | Boolean                   | 是否允许通过拖拽或返回手势关闭抽屉           | true                                        | 否       |
 | enableNestedScroll         | Boolean                   | 是否允许内容嵌套滚动                         | true                                        | 否       |
+| motion                     | SheetMotion              | 进入、退出及拖动回弹动效，见 SheetMotion    | SheetMotion.Default                       | 否       |
 | content                    | @Composable () -> Unit    | 底部抽屉的内容                               | -                                           | 是       |
 
 ### BottomSheetDefaults
@@ -96,6 +97,15 @@ WindowBottomSheet(
 | ----------------- | -------- | ---------------------- |
 | backgroundColor() | Color    | 获取默认背景颜色       |
 | dragHandleColor() | Color    | 获取默认拖拽指示器颜色 |
+
+### SheetMotion
+
+底部抽屉显隐及拖动回弹的动效预设。
+
+| 预设    | 说明 |
+| ------- | ---- |
+| Default | 标准系统底部抽屉动效 |
+| Glass   | 玻璃底部抽屉动效，`GlassBottomSheet` 使用此预设 |
 
 ## 进阶用法
 

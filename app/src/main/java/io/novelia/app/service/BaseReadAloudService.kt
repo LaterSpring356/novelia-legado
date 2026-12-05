@@ -41,6 +41,7 @@ import io.novelia.app.constant.Status
 import io.novelia.app.data.appDb
 import io.novelia.app.data.novelia.NOVELIA_SECONDARY_MARK
 import io.novelia.app.data.novelia.NoveliaWebLanguageMode
+import io.novelia.app.data.repository.ReadAloudSettingsRepository
 import io.novelia.app.domain.gateway.PlaybackCapsuleGateway
 import io.novelia.app.domain.model.PlaybackCapsuleSource
 import io.novelia.app.domain.model.PlaybackTimer
@@ -311,6 +312,14 @@ abstract class BaseReadAloudService : BaseService(),
                 PreferKey.ignoreAudioFocus,
                 PreferKey.pauseReadAloudWhilePhoneCalls -> {
                     initPhoneStateListener()
+                }
+
+                ReadAloudSettingsRepository.KEY_MEDIA_BUTTON_PER_NEXT -> {
+                    upMediaSessionPlaybackState(
+                        if (pause) PlaybackStateCompat.STATE_PAUSED
+                        else PlaybackStateCompat.STATE_PLAYING
+                    )
+                    upReadAloudNotification()
                 }
             }
         }
@@ -795,20 +804,14 @@ abstract class BaseReadAloudService : BaseService(),
      * 更新媒体状态
      */
     private fun upMediaSessionPlaybackState(state: Int) {
-        mediaSessionCompat.setPlaybackState(
-            PlaybackStateCompat.Builder()
-                .setActions(MediaHelp.MEDIA_SESSION_ACTIONS)
-                .setState(state, nowSpeak.toLong(), 1f)
-                // 为系统媒体控件添加定时按钮
-//                .addCustomAction(
-//                    PlaybackStateCompat.CustomAction.Builder(
-//                        "ACTION_ADD_TIMER",
-//                        getString(R.string.set_timer),
-//                        R.drawable.ic_time_add_24dp
-//                    ).build()
-//                )
-                .build()
-        )
+        val mediaSessionActions = readAloudMediaSessionActions(ReadConfig.mediaButtonPerNext)
+        val playbackState = PlaybackStateCompat.Builder()
+            .setActions(mediaSessionActions.playbackActions)
+            .setState(state, nowSpeak.toLong(), 1f)
+        mediaSessionActions.customActions.forEach {
+            playbackState.addCustomAction(it.mediaAction, getString(it.labelRes), it.iconRes)
+        }
+        mediaSessionCompat.setPlaybackState(playbackState.build())
     }
 
     /**
@@ -868,12 +871,24 @@ abstract class BaseReadAloudService : BaseService(),
                     }
                 }
 
+                override fun onFastForward() {
+                    if (!ReadConfig.mediaButtonPerNext) nextP()
+                }
+
+                override fun onRewind() {
+                    if (!ReadConfig.mediaButtonPerNext) prevP()
+                }
+
                 override fun onStop() {
                     stopReadAloudService()
                 }
 
                 override fun onCustomAction(action: String, extras: Bundle?) {
-                    if (action == "ACTION_ADD_TIMER") addTimer()
+                    when (action) {
+                        ACTION_PREV_SENTENCE -> onRewind()
+                        ACTION_NEXT_SENTENCE -> onFastForward()
+                        "ACTION_ADD_TIMER" -> addTimer()
+                    }
                 }
 
                 override fun onMediaButtonEvent(mediaButtonEvent: Intent): Boolean {
@@ -1000,11 +1015,19 @@ abstract class BaseReadAloudService : BaseService(),
             .setSound(null)
             .setLights(0, 0, 0)
         builder.setLargeIcon(cover)
-        // 按钮定义：上一章、播放、停止、下一章、定时
+        // 按钮定义：上一句/上一章、播放、停止、下一句/下一章、定时
+        val previousSkip = readAloudSkipAction(
+            forward = false,
+            navigateByChapter = ReadConfig.mediaButtonPerNext,
+        )
+        val nextSkip = readAloudSkipAction(
+            forward = true,
+            navigateByChapter = ReadConfig.mediaButtonPerNext,
+        )
         builder.addAction(
-            R.drawable.ic_skip_previous,
-            getString(R.string.previous_chapter),
-            aloudServicePendingIntent(IntentAction.prev)
+            previousSkip.iconRes,
+            getString(previousSkip.labelRes),
+            aloudServicePendingIntent(previousSkip.intentAction)
         )
         if (pause) {
             builder.addAction(
@@ -1025,9 +1048,9 @@ abstract class BaseReadAloudService : BaseService(),
             aloudServicePendingIntent(IntentAction.stop)
         )
         builder.addAction(
-            R.drawable.ic_skip_next,
-            getString(R.string.next_chapter),
-            aloudServicePendingIntent(IntentAction.next)
+            nextSkip.iconRes,
+            getString(nextSkip.labelRes),
+            aloudServicePendingIntent(nextSkip.intentAction)
         )
         builder.addAction(
             R.drawable.ic_time_add_24dp,

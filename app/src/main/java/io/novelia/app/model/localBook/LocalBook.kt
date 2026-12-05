@@ -255,6 +255,7 @@ object LocalBook {
             appDb.bookChapterDao.delByBook(bookUrl)
             appDb.bookDao.update(book)
         }
+        LocalBookFileSize.invalidate(book.bookUrl)
         return book
     }
 

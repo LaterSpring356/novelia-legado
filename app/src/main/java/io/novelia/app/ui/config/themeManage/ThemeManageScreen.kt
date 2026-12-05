@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.dp
 import io.novelia.app.R
 import io.novelia.app.help.config.SavedTheme
 import io.novelia.app.help.config.ThemeImportExport
+import io.novelia.app.ui.theme.LegadoTheme
 import io.novelia.app.ui.theme.adaptiveContentPadding
 import io.novelia.app.ui.widget.components.AppScaffold
 import io.novelia.app.ui.widget.components.AppTextField
@@ -163,7 +164,7 @@ fun ThemeManageScreen(
                     AppText(
                         text = stringResource(R.string.theme_manage_saved_themes),
                         style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = LegadoTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 8.dp, bottom = 4.dp)
                     )
                 }
@@ -299,7 +300,7 @@ private fun SavedThemeItem(
         ) {
             val lightPrimary = if (theme.data.themeColor != 0) Color(theme.data.themeColor)
             else if (theme.data.cPrimary != 0) Color(theme.data.cPrimary)
-            else MaterialTheme.colorScheme.primary
+            else LegadoTheme.colorScheme.primary
 
             val darkPrimary = if (theme.data.themeColorNight != 0) {
                 Color(theme.data.themeColorNight)

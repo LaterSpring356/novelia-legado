@@ -20,6 +20,9 @@ fun CacheMaintenanceRouteScreen(
         viewModel.effects.collectLatest { effect ->
             when (effect) {
                 is CacheMaintenanceEffect.ShowMessage -> context.toastOnUi(effect.message)
+                is CacheMaintenanceEffect.ShowMessageRes -> context.toastOnUi(
+                    context.getString(effect.messageRes, *effect.formatArgs.toTypedArray())
+                )
             }
         }
     }

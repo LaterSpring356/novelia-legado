@@ -33,7 +33,7 @@ object AppConfig : SharedPreferences.OnSharedPreferenceChangeListener {
     val isCronet get() = DownloadCacheConfig.cronetEnable
     val userAgent: String get() = DownloadCacheConfig.userAgent
 
-    var isEInkMode = appCtx.getPrefString("app_theme", "0") == "4"
+    val isEInkMode get() = ThemeConfig.isEInkMode
     var isTransparent = appCtx.getPrefString("app_theme", "0") == "13"
     val customMode get() = ThemeConfig.customMode
     var clickActionTL = appCtx.getPrefInt(PreferKey.clickActionTL, 2)

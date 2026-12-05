@@ -307,6 +307,9 @@ object PreferKey {
     const val bookshelfSearchActionDirectToSearch = "bookshelfSearchActionDirectToSearch"
     const val bookshelfCardColor = "bookshelfCardColor"
     const val bookshelfCardColorDark = "bookshelfCardColorDark"
+
+    const val homeHeaderStyle = "homeHeaderStyle"
+    const val bookshelfHeaderStyle = "bookshelfHeaderStyle"
     const val bookshelfGroupListStyle = "bookshelfGroupListStyle"
     const val bookshelfGroupCoverCount = "bookshelfGroupCoverCount"
     const val bookshelfListCoverWidth = "bookshelfListCoverWidth"
@@ -420,6 +423,7 @@ object PreferKey {
     // Lab
     const val labEnabled = "labEnabled"
     const val labEInkDisplay = "labEInkDisplay"
+    const val eInkGlobalMode = "eInkGlobalMode"
     const val labEyeProtection = "labEyeProtection"
 
     // Eye Protection

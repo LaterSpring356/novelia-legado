@@ -433,7 +433,7 @@ fun MainScreen(
                         miuixNavState.currentValue == NavigationRailValue.Expanded
                     )
                 }
-                BoxWithConstraints(modifier = Modifier.fillMaxHeight()) {
+                Box(modifier = Modifier.fillMaxHeight()) {
                 MiuixNavigationRail(
                     modifier = Modifier.onSizeChanged {
                         onNavigationRailWidthChanged(with(density) { it.width.toDp() })
@@ -441,8 +441,6 @@ fun MainScreen(
                     state = miuixNavState,
                     // The list-detail pane already sits inside the system-bar safe area.
                     defaultWindowInsetsPadding = !inListPane,
-                    // Compact only whitespace when the short window cannot fit all main tabs.
-                    compact = maxHeight < 720.dp,
                     header = {
                         FloatingActionButton(
                             modifier = Modifier

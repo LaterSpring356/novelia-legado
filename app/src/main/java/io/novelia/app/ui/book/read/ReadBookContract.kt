@@ -11,6 +11,7 @@ import io.novelia.app.data.entities.Bookmark
 import io.novelia.app.data.entities.HighlightRule
 import io.novelia.app.data.entities.HttpTTS
 import io.novelia.app.model.TtsReadLanguage
+import io.novelia.app.domain.model.readaloud.ReadAloudSpeedLimit
 import io.novelia.app.ui.book.searchContent.SearchResult
 import io.novelia.app.ui.widget.components.importComponents.BaseImportUiState
 import kotlinx.collections.immutable.ImmutableList
@@ -144,6 +145,7 @@ data class ReadBookUiState(
     val durChapterIndex: Int = 0,
     val durChapterPos: Int = 0,
     val durPageIndex: Int = 0,
+    val canReturnToInternalLink: Boolean = false,
     val isLocalBook: Boolean = true,
     val msg: String? = null,
     val isInitFinish: Boolean = false,
@@ -223,6 +225,7 @@ data class ReadBookUiState(
     val readAloudStreamAudio: Boolean = false,
     val readAloudTtsFollowSys: Boolean = false,
     val readAloudTtsSpeechRate: Int = 10,
+    val readAloudMaxPlaybackSpeed: Float = ReadAloudSpeedLimit.SYSTEM_TTS_MAX,
     val readAloudTtsTimer: Int = 0,
     val readAloudTimerChapters: Int = 0,
     val readAloudTimerFinishing: Boolean = false,
@@ -328,6 +331,8 @@ sealed interface ReadBookIntent {
     data object NextChapter : ReadBookIntent
     data object PrevChapter : ReadBookIntent
     data class OpenChapter(val index: Int, val pos: Int = 0) : ReadBookIntent
+    data class OpenReaderLink(val link: String) : ReadBookIntent
+    data object RestoreInternalLinkProgress : ReadBookIntent
     data class SkipToPage(val pageIndex: Int) : ReadBookIntent
 
     // Menu

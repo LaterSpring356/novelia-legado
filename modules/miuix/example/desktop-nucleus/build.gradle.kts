@@ -6,6 +6,7 @@ import dev.nucleusframework.desktop.application.dsl.NativeImageOptimization
 import dev.nucleusframework.desktop.application.dsl.TargetFormat
 
 plugins {
+    alias(libs.plugins.aboutLibraries)
     alias(libs.plugins.composeCompiler)
     alias(libs.plugins.composeHotReload)
     alias(libs.plugins.composeMultiplatform)
@@ -22,7 +23,7 @@ kotlin {
         named("desktopMain") {
             dependencies {
                 implementation(projects.example.shared)
-                implementation(compose.desktop.currentOs)
+                implementation(libs.jetbrains.compose.foundation)
                 implementation(libs.nucleus.application)
                 implementation(libs.nucleus.decorated.window.tao)
             }
@@ -30,11 +31,19 @@ kotlin {
     }
 }
 
+aboutLibraries {
+    export {
+        outputFile = file("src/desktopMain/resources/aboutlibraries.json")
+        prettyPrint = true
+    }
+}
+
 nucleus.application {
     mainClass = "Main_desktopKt"
     buildTypes.release.proguard {
+        version = "7.10.0"
         isEnabled = true
-        optimize = true
+        optimize = false
         obfuscate = false
         joinOutputJars = true
         configurationFiles.from(project.file("proguard-rules.pro"))

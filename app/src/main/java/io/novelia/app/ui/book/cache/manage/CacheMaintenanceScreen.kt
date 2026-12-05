@@ -1,5 +1,7 @@
 package io.novelia.app.ui.book.cache.manage
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -74,6 +76,39 @@ fun CacheMaintenanceScreen(
             }
         }
     }
+
+    val preview = state.recoveryPreview
+    AppAlertDialog(
+        show = preview != null,
+        onDismissRequest = { onIntent(CacheMaintenanceIntent.DismissRecoveryConfirm) },
+        title = stringResource(R.string.cache_maintenance_recover_dialog_title),
+        content = {
+            if (preview != null) {
+                Column {
+                    preview.items.forEach { item ->
+                        val status = when {
+                            item.identical -> stringResource(R.string.cache_maintenance_recover_identical)
+                            item.conflict -> stringResource(R.string.cache_maintenance_recover_conflict)
+                            else -> stringResource(R.string.cache_maintenance_recover_ready)
+                        }
+                        io.novelia.app.ui.widget.components.text.AppText(
+                            text = "${item.chapterTitle ?: item.entryName} · $status",
+                            modifier = Modifier.padding(vertical = 3.dp),
+                        )
+                    }
+                }
+            }
+        },
+        confirmText = stringResource(R.string.cache_maintenance_action_recover),
+        onConfirm = {
+            if (preview?.items?.any { !it.conflict } == true) {
+                onIntent(CacheMaintenanceIntent.ConfirmRecoverySelected)
+            }
+        },
+        confirmEnabled = preview?.items?.any { !it.conflict } == true,
+        dismissText = stringResource(R.string.cancel),
+        onDismiss = { onIntent(CacheMaintenanceIntent.DismissRecoveryConfirm) },
+    )
 
     AppAlertDialog(
         show = state.showDeleteConfirm,
@@ -179,6 +214,8 @@ private fun ActionRows(
                 )
                 CacheMaintenanceBusyKind.Delete ->
                     stringResource(R.string.cache_maintenance_action_deleting)
+                CacheMaintenanceBusyKind.Recover ->
+                    stringResource(R.string.cache_maintenance_action_recovering)
                 CacheMaintenanceBusyKind.Recount -> stringResource(
                     R.string.cache_maintenance_action_recounting,
                     state.scannedBooks,
@@ -197,6 +234,12 @@ private fun ActionRows(
                 SettingItem(
                     title = stringResource(R.string.cache_maintenance_action_select_all),
                     onClick = { onIntent(CacheMaintenanceIntent.ToggleAllOrphanBooks) },
+                )
+            }
+            if (state.selectedOrphanBookUrls.size == 1) {
+                SettingItem(
+                    title = stringResource(R.string.cache_maintenance_action_recover_preview),
+                    onClick = { onIntent(CacheMaintenanceIntent.PreviewRecoverySelected) },
                 )
             }
             if (state.selectedOrphanBookUrls.isNotEmpty()) {
@@ -231,23 +274,36 @@ private fun ActionRows(
 @Composable
 private fun ResultRows(tab: CacheMaintenanceTab, state: CacheMaintenanceUiState) {
     when (tab) {
-        CacheMaintenanceTab.OrphanChapters -> state.lastDeletion?.let { deleted ->
-            SettingItem(
-                title = stringResource(
-                    R.string.cache_maintenance_result_delete,
-                    deleted.deletedEntries,
-                    formatBytes(deleted.freedBytes),
-                ),
-                onClick = null,
-            )
-            if (deleted.skippedBooks > 0) {
+        CacheMaintenanceTab.OrphanChapters -> {
+            state.lastRecovery?.let { recovered ->
                 SettingItem(
                     title = stringResource(
-                        R.string.cache_maintenance_result_delete_skipped,
-                        deleted.skippedBooks,
+                        R.string.cache_maintenance_result_recover,
+                        recovered.restoredEntries,
+                        recovered.skippedConflicts,
+                        recovered.failedEntries,
                     ),
                     onClick = null,
                 )
+            }
+            state.lastDeletion?.let { deleted ->
+                SettingItem(
+                    title = stringResource(
+                        R.string.cache_maintenance_result_delete,
+                        deleted.deletedEntries,
+                        formatBytes(deleted.freedBytes),
+                    ),
+                    onClick = null,
+                )
+                if (deleted.skippedBooks > 0) {
+                    SettingItem(
+                        title = stringResource(
+                            R.string.cache_maintenance_result_delete_skipped,
+                            deleted.skippedBooks,
+                        ),
+                        onClick = null,
+                    )
+                }
             }
         }
         CacheMaintenanceTab.WordCount -> state.lastRecount?.let { recount ->

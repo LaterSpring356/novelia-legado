@@ -6,7 +6,7 @@ title: GlassPopup
 
 `GlassPopup` 是以测量得到的控件为锚点的玻璃菜单。
 
-<div style="position: relative; height: 380px; border-radius: 10px; overflow: hidden; border: 1px solid #777;">
+<div style="position: relative; height: 280px; border-radius: 10px; overflow: hidden; border: 1px solid #777;">
     <iframe id="demoIframe" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; border: none;" src="../../../compose/index.html?id=glassPopup" title="Demo" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin"></iframe>
 </div>
 
@@ -47,7 +47,7 @@ Box(Modifier.fillMaxSize()) {
         anchorBounds = anchorBounds,
         backdrop = backdrop,
     ) {
-        GlassPopupItem(text = "分享", icon = MiuixIcons.Glass.Share, onClick = { show = false })
+        GlassPopupItem(text = "分享", icon = MiuixIcons.Symbol.Share.toImageVector(), onClick = { show = false })
         GlassPopupItem(text = "收藏", selected = true, onClick = { show = false })
         GlassPopupItem(text = "更多选项", summary = "详细配置", showArrow = true, onClick = { show = false })
         GlassPopupItem(text = "不可用操作", enabled = false, onClick = {})
@@ -83,6 +83,7 @@ GlassPopupItem(
 | visuals | GlassPopupVisuals | 面板外观 | GlassPopupDefaults.visuals() | 否 |
 | cornerRadius | Dp | 面板稳定状态的圆角 | GlassPopupDefaults.CornerRadius（24.dp） | 否 |
 | secondary | Boolean | 使用二级菜单几何；需要继承一级菜单材质时应使用 GlassSecondaryPopup | false | 否 |
+| horizontalAlignment | Alignment.Horizontal | 面板相对于 anchorBounds 的水平对齐方式 | Alignment.End | 否 |
 | contentPadding | PaddingValues | 菜单行周围的内边距 | PaddingValues(vertical = GlassPopupDefaults.ContentPaddingVertical) | 否 |
 | content | @Composable ColumnScope.() -> Unit | 菜单行 | - | 是 |
 
@@ -110,7 +111,7 @@ GlassPopupItem(
 | --- | --- | --- | --- | --- |
 | minWidth | Dp | 面板最小宽度 | GlassPopupDefaults.MinWidth | 否 |
 | maxWidth | Dp | 面板最大宽度 | GlassPopupDefaults.MaxWidth | 否 |
-| maxHeight | Dp | 面板最大高度，超过后菜单行滚动 | GlassPopupDefaults.MaxHeight | 否 |
+| maxHeight | Dp | 面板的最大高度，不超过扣除边距后的可用安全区高度 | GlassPopupDefaults.MaxHeight | 否 |
 | safeMargin | Dp | 与窗口安全区及弹窗宿主边缘的最小距离 | GlassPopupDefaults.SafeMargin | 否 |
 
 

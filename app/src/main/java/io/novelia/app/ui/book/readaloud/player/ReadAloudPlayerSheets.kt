@@ -23,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.novelia.app.R
+import io.novelia.app.domain.model.readaloud.ReadAloudSpeedLimit
 import io.novelia.app.ui.book.readaloud.ReadAloudCapsuleSettingsItems
 import io.novelia.app.model.TtsLang
 import io.novelia.app.ui.widget.components.button.series.MediumPlainButton
@@ -43,15 +44,33 @@ internal fun ReadAloudPlayerSheets(state: ReadAloudPlayerUiState, onIntent: (Rea
     when (state.activeSheet) {
         ReadAloudPlayerSheet.Timer -> TimerSheet(state, onIntent, dismiss)
         ReadAloudPlayerSheet.Speed -> {
-            var preview by remember(state.speechRate) { mutableFloatStateOf(state.speechRate.toFloat()) }
+            val speedMax = ReadAloudSpeedLimit.sliderMax(state.maxPlaybackSpeed)
+            val speedValue = ReadAloudSpeedLimit.clampSliderValue(state.speechRate, state.maxPlaybackSpeed)
+            var preview by remember(speedValue, speedMax) { mutableFloatStateOf(speedValue.toFloat()) }
             AppModalBottomSheet(show = true, title = stringResource(R.string.read_aloud_speed), onDismissRequest = dismiss) {
                 TinySwitchSettingItem(title = stringResource(R.string.flow_sys), checked = state.followSystem,
                     onCheckedChange = { onIntent(ReadAloudPlayerIntent.FollowSystem(it)) })
-                PlayerAdjustmentSlider(title = stringResource(R.string.read_aloud_speed), value = preview,
-                    valueLabel = stringResource(R.string.read_aloud_player_rate, (preview + 5) / 10f),
-                    startLabel = "0.5×", endLabel = "8.5×", valueRange = 0f..80f, steps = 79,
-                    enabled = !state.followSystem, onValueChange = { preview = it },
-                    onValueChangeFinished = { onIntent(ReadAloudPlayerIntent.SetSpeed(preview.roundToInt())) })
+                PlayerAdjustmentSlider(
+                    title = stringResource(R.string.read_aloud_speed),
+                    value = preview.coerceAtMost(speedMax.toFloat()),
+                    valueLabel = stringResource(
+                        R.string.read_aloud_player_rate,
+                        (preview.roundToInt().coerceAtMost(speedMax) + 5) / 10f,
+                    ),
+                    startLabel = "0.5×",
+                    endLabel = stringResource(R.string.read_aloud_player_rate, state.maxPlaybackSpeed),
+                    valueRange = 0f..speedMax.toFloat(),
+                    steps = (speedMax - 1).coerceAtLeast(0),
+                    enabled = !state.followSystem,
+                    onValueChange = { preview = it },
+                    onValueChangeFinished = {
+                        onIntent(
+                            ReadAloudPlayerIntent.SetSpeed(
+                                preview.roundToInt().coerceAtMost(speedMax)
+                            )
+                        )
+                    },
+                )
             }
         }
         ReadAloudPlayerSheet.Engine -> EngineSheet(state, onIntent, dismiss)

@@ -30,7 +30,7 @@ object ReaderSettingsSnapshotFactory {
             secondaryTextColor = ReadBookConfig.curSecondaryTextColor(textColor),
             secondaryTitleColor = ReadBookConfig.curSecondaryTextColor(titleBase),
             underlineColor = config.curUnderlineColor(),
-            isEInkMode = ThemeConfig.appTheme == "4",
+            isEInkMode = ThemeConfig.isEInkMode,
             systemTypefaces = AppConfig.systemTypefaces,
             systemTypefacesSecondary = ReadConfig.systemTypefacesSecondary,
             optimizeRender = AppConfig.optimizeRender,

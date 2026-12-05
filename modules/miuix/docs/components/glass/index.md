@@ -1,16 +1,19 @@
 # Glass Components
 
-`miuix-glass` provides glass buttons, navigation bars, tabs, menus, dialogs and bottom sheets.
+`miuix-glass` provides glass buttons, navigation bars and rails, tabs, menus, dialogs and bottom sheets.
 
 ## Components
 
 | Component | Description | Common Usage |
 | --- | --- | --- |
 | [GlassIconButton](./glassiconbutton) | Round glass icon action | Toolbar and floating actions |
+| [GlassFloatingActionButton](./glassfloatingactionbutton) | Round glass floating action button | Primary floating actions |
+| [GlassFloatingToolbar](./glassfloatingtoolbar) | Floating glass toolbar container | Floating action groups |
 | [GlassTopAppBar](./glasstopappbar) | Collapsing glass top bar | Page titles and actions |
 | [GlassNavigationBar](./glassnavigationbar) | Floating glass navigation bar | Top-level destinations |
+| [GlassNavigationRail](./glassnavigationrail) | Floating glass sidebar collapsing into the navigation bar | Wide-layout destination switching |
+| [GlassSearchOverlay](./glasssearchoverlay) | Full-screen glass search overlay with progressive blur header | In-page search mode |
 | [GlassTabRow](./glasstabrow) | Independent glass tab pills | Content categories |
-| [GlassSegmentedTabRow](./glasstabrow#glasssegmentedtabrow) | Joined glass segmented track | Exclusive view switching |
 | [GlassTransformPopup](./glasstransformpopup) | Menu transforming from its button | Toolbar overflow actions |
 | [GlassPopup](./glasspopup) | Anchored glass menu | Action selection |
 | [GlassSecondaryPopup](./glasssecondarypopup) | Submenu beside a primary menu | Cascading menus |
@@ -19,10 +22,11 @@
 | [GlassDialog](./glassdialog) | Glass dialog over a scrim | Prompts and confirmation |
 | [GlassDialogButton](./glassdialog#glassdialogbutton) | Action over shared dialog material | Dialog actions |
 | [GlassBottomSheet](./glassbottomsheet) | Attached glass bottom sheet | Additional content and actions |
+| [GlassCard](./glasscard) | Translucent card for content on glass surfaces | Grouping content in sheets and dialogs |
 
 ## Setup
 
-See [Glass Surfaces](/guide/glass#setup) for dependencies and background sampling setup. The optional `miuix-glass-icons` module provides icons through `MiuixIcons.Glass`.
+See [Glass Surfaces](/guide/glass#setup) for dependencies and background sampling setup. The optional `miuix-icons-symbol` module provides variable symbol icons through `MiuixIcons.Symbol`.
 
 ## Usage Requirements
 

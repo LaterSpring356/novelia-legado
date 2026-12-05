@@ -110,7 +110,7 @@ fun PageKeyConfigSheet(
                 Text(
                     text = stringResource(R.string.page_key_set_help),
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = LegadoTheme.colorScheme.onSurfaceVariant,
                 )
             }
         },

@@ -2,6 +2,7 @@ package io.novelia.app.ui.book.readaloud.player
 
 import androidx.compose.runtime.Stable
 import io.novelia.app.constant.Status
+import io.novelia.app.domain.model.readaloud.ReadAloudSpeedLimit
 import io.novelia.app.model.TtsLang
 import io.novelia.app.ui.widget.components.player.PlayerChapterUi
 import kotlinx.collections.immutable.ImmutableList
@@ -43,6 +44,7 @@ data class ReadAloudPlayerUiState(
     val status: Int = Status.STOP,
     val speechRate: Int = 5,
     val followSystem: Boolean = true,
+    val maxPlaybackSpeed: Float = ReadAloudSpeedLimit.SYSTEM_TTS_MAX,
     val bgMode: Int = 0,
     val timerMinutes: Int = 0,
     val timerChapters: Int = 0,

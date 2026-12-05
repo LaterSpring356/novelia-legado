@@ -3,6 +3,8 @@ package io.novelia.app.ui.book.cache.manage
 import io.novelia.app.domain.gateway.BookCacheMaintenanceGateway
 import io.novelia.app.domain.model.DeletedChapterCache
 import io.novelia.app.domain.model.OrphanedChapterGroup
+import io.novelia.app.domain.model.OrphanRecoveryPreview
+import io.novelia.app.domain.model.RecoveredChapterCache
 import io.novelia.app.domain.model.RecountOutcome
 import io.novelia.app.domain.model.WordCountRecountTarget
 import kotlinx.coroutines.CompletableDeferred
@@ -137,6 +139,16 @@ class CacheMaintenanceViewModelTest {
             bookUrl: String,
             entryNames: Set<String>,
         ): DeletedChapterCache = DeletedChapterCache(0, 0)
+
+        override suspend fun previewOrphanRecovery(
+            bookUrl: String,
+            entryNames: Set<String>,
+        ): OrphanRecoveryPreview = OrphanRecoveryPreview(bookUrl, "Book", emptyList())
+
+        override suspend fun recoverOrphanedChapters(
+            bookUrl: String,
+            entryNames: Set<String>,
+        ): RecoveredChapterCache = RecoveredChapterCache(0, 0, 0)
 
         override suspend fun scanRecountTargets(
             onProgress: (scanned: Int, total: Int) -> Unit,

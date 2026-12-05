@@ -25,6 +25,9 @@ sealed interface Route : NavKey {
     data object About : Route
 
     @Serializable
+    data object ThemeSettings : Route
+
+    @Serializable
     data object License : Route
 
     @Serializable
@@ -35,6 +38,9 @@ sealed interface Route : NavKey {
 
     @Serializable
     data object NestedNav : Route
+
+    @Serializable
+    data class ExpansionDetail(val origin: String, val id: Int) : Route
 
     @Serializable
     data object OverscrollLoadMore : Route

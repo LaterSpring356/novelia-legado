@@ -1,7 +1,9 @@
 package io.novelia.app.data.repository
 
 import io.novelia.app.data.entities.BookGroup
+import io.novelia.app.domain.model.LocalBookshelfSort
 import io.novelia.app.help.book.pinnedFromVariable
+import io.novelia.app.model.localBook.LocalBookFileSize
 import io.novelia.app.ui.main.bookshelf.BookShelfItem
 import io.novelia.app.utils.cnCompare
 
@@ -10,29 +12,55 @@ class BookshelfRepository {
         list: List<BookShelfItem>,
         group: BookGroup?,
         sort: Int,
-        sortOrder: Int
+        sortOrder: Int,
     ): List<BookShelfItem> {
-        val bookSort = if (group != null && group.bookSort >= 0) {
-            group.bookSort
-        } else {
-            sort
-        }
+        val bookSort = LocalBookshelfSort.resolveEffectiveSort(
+            groupSort = group?.bookSort ?: -1,
+            globalSort = sort,
+        )
         val isDescending = sortOrder == 1
+        val source = if (bookSort == LocalBookshelfSort.FILE_SIZE) {
+            list.map { item ->
+                if (item.localFileSize == null) {
+                    item.copy(localFileSize = LocalBookFileSize.sizeOf(item))
+                } else {
+                    item
+                }
+            }
+        } else {
+            list
+        }
 
         val sorted = when (bookSort) {
-            1 -> list.sortedWith(stableOrder(isDescending) { it.latestChapterTime })
+            1 -> source.sortedWith(stableOrder(isDescending) { it.latestChapterTime })
 
             2 -> {
                 val byName = Comparator<BookShelfItem> { o1, o2 ->
                     val result = o1.name.cnCompare(o2.name)
                     if (isDescending) -result else result
                 }
-                list.sortedWith(byName.thenBy { it.bookUrl })
+                source.sortedWith(byName.thenBy { it.bookUrl })
             }
 
-            3 -> list.sortedWith(stableOrder(isDescending) { it.order })
+            3 -> source.sortedWith(stableOrder(isDescending) { it.order })
 
-            else -> list.sortedWith(stableOrder(isDescending) { it.durChapterTime })
+            LocalBookshelfSort.FILE_SIZE -> source.sortedWith(
+                Comparator { left, right ->
+                    when {
+                        left.localFileSize == null && right.localFileSize == null ->
+                            left.bookUrl.compareTo(right.bookUrl)
+                        left.localFileSize == null -> 1
+                        right.localFileSize == null -> -1
+                        left.localFileSize != right.localFileSize -> {
+                            val result = left.localFileSize.compareTo(right.localFileSize)
+                            if (isDescending) -result else result
+                        }
+                        else -> left.bookUrl.compareTo(right.bookUrl)
+                    }
+                }
+            )
+
+            else -> source.sortedWith(stableOrder(isDescending) { it.durChapterTime })
         }
         return sorted.sortedBy { !pinnedFromVariable(it.variable) }
     }
@@ -53,4 +81,3 @@ class BookshelfRepository {
         }
     }
 }
-

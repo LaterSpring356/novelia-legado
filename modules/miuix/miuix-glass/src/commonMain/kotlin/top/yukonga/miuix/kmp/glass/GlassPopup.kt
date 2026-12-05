@@ -3,11 +3,8 @@
 
 package top.yukonga.miuix.kmp.glass
 
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.snap
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -18,14 +15,15 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.computedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlurEffect
@@ -38,13 +36,14 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.basic.ArrowRight
-import top.yukonga.miuix.kmp.icon.basic.Check
+import top.yukonga.miuix.kmp.icon.symbol.Next
+import top.yukonga.miuix.kmp.icon.symbol.Ok
 import top.yukonga.miuix.kmp.layout.CascadingPopupDefaults
 import top.yukonga.miuix.kmp.material.EdgeStroke
 import top.yukonga.miuix.kmp.material.GlassDefaults
@@ -55,7 +54,10 @@ import top.yukonga.miuix.kmp.material.GlassShadow
 import top.yukonga.miuix.kmp.material.GlassShadows
 import top.yukonga.miuix.kmp.material.GlassShape
 import top.yukonga.miuix.kmp.material.GlassStyle
+import top.yukonga.miuix.kmp.symbol.SymbolWeights
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.utils.MiuixIndication
 
 /** Default values for [GlassPopup]. */
 object GlassPopupDefaults {
@@ -106,10 +108,10 @@ object GlassPopupDefaults {
     val DividerThickness: Dp = 0.5.dp
 
     /** Selected item checkmark size. */
-    val ItemTickSize: Dp = 24.dp
+    val ItemTickSize: Dp = 16.dp
 
     /** Submenu chevron size. */
-    val ItemArrowSize: Dp = 16.dp
+    val ItemArrowSize: Dp = 32.dp
 
     /** Horizontal inset of the pressed item background. */
     val ItemPressInset: Dp = 7.dp
@@ -119,6 +121,7 @@ object GlassPopupDefaults {
 
     /** Pressed item background color. */
     @Composable
+    @ReadOnlyComposable
     fun itemPressedColor(): Color = if (MiuixTheme.colorScheme.background.luminance() < 0.5f) {
         Color.White.copy(alpha = 0.1f)
     } else {
@@ -127,6 +130,7 @@ object GlassPopupDefaults {
 
     /** Overlay color for a primary menu behind a secondary menu. */
     @Composable
+    @ReadOnlyComposable
     fun maskColor(): Color = if (MiuixTheme.colorScheme.background.luminance() < 0.5f) {
         Color.Black.copy(alpha = 0.4f)
     } else {
@@ -142,20 +146,27 @@ object GlassPopupDefaults {
         shadow: GlassShadow? = GlassShadows.Regular,
         material: GlassMaterial? = material(),
         containerColor: Color = containerColor(),
-    ): GlassPopupVisuals = GlassPopupVisuals(style, alpha, stroke, shadow, material, containerColor)
+    ): GlassPopupVisuals = remember(style, alpha, stroke, shadow, material, containerColor) {
+        GlassPopupVisuals(style, alpha, stroke, shadow, material, containerColor)
+    }
 
     /** Creates the popup shape. */
     @Composable
-    fun shape(cornerRadius: Dp = CornerRadius): GlassShape = GlassShape(cornerRadius)
+    fun shape(cornerRadius: Dp = CornerRadius): GlassShape = remember(cornerRadius) { GlassShape(cornerRadius) }
 
     /** Default popup material for the current theme. */
     @Composable
-    fun material(): GlassMaterial = GlassMaterials.popupViewGlass(
-        isDark = MiuixTheme.colorScheme.background.luminance() < 0.5f,
+    fun material(): GlassMaterial = dynamicGlassMaterial(
+        GlassMaterials.popupViewGlass(
+            isDark = MiuixTheme.colorScheme.background.luminance() < 0.5f,
+        ),
+        tint = MiuixTheme.colorScheme.surfaceContainer,
+        alpha = 0.72f,
     )
 
     /** Default popup bloom stroke for the current theme. */
     @Composable
+    @ReadOnlyComposable
     fun stroke(): EdgeStroke = GlassEdgeStrokes.forTheme(
         isDark = MiuixTheme.colorScheme.background.luminance() < 0.5f,
         light = GlassEdgeStrokes.SmallLight,
@@ -164,10 +175,11 @@ object GlassPopupDefaults {
 
     /** Opaque fallback color for the current theme. */
     @Composable
-    fun containerColor(): Color = if (MiuixTheme.colorScheme.background.luminance() < 0.5f) {
-        Color(0xFF2C2C2C)
-    } else {
-        Color.White
+    @ReadOnlyComposable
+    fun containerColor(): Color = when {
+        MiuixTheme.isDynamicColor -> MiuixTheme.colorScheme.surfaceContainer
+        MiuixTheme.colorScheme.background.luminance() < 0.5f -> Color(0xFF2C2C2C)
+        else -> Color.White
     }
 }
 
@@ -189,6 +201,7 @@ object GlassPopupDefaults {
  * @param cornerRadius Expanded panel corner radius.
  * @param secondary Whether to use [GlassSecondaryPopup] geometry. Use that component directly
  *   to share the primary popup's appearance through `materialAnchor`.
+ * @param horizontalAlignment Horizontal alignment of the popup relative to [anchorBounds].
  * @param contentPadding Padding around the items.
  * @param content Menu items.
  */
@@ -203,6 +216,7 @@ fun BoxScope.GlassPopup(
     visuals: GlassPopupVisuals = GlassPopupDefaults.visuals(),
     cornerRadius: Dp = GlassPopupDefaults.CornerRadius,
     secondary: Boolean = false,
+    horizontalAlignment: Alignment.Horizontal = Alignment.End,
     contentPadding: PaddingValues = PaddingValues(vertical = GlassPopupDefaults.ContentPaddingVertical),
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -226,18 +240,18 @@ fun BoxScope.GlassPopup(
         animationSpec = GlassMotion.popupMorph(),
         label = "glassPopupBounds",
     )
-    val fade by animateFloatAsState(
+    val fade = animateFloatAsState(
         targetValue = if (show) 1f else 0f,
         animationSpec = GlassMotion.popupMorphFade(show),
         label = "glassPopupFade",
     )
-    val sharpness by animateFloatAsState(
+    val sharpness = animateFloatAsState(
         targetValue = if (show) 1f else 0f,
         animationSpec = GlassMotion.popupMorphBlur(),
         label = "glassPopupBlur",
     )
     val active by remember(show, progress) {
-        derivedStateOf { progress.value > 0.001f || show }
+        computedStateOf { progress.value > 0.001f || show }
     }
     rememberGlassPopupBackProgress(
         show = show,
@@ -260,17 +274,17 @@ fun BoxScope.GlassPopup(
         panelLayer = {},
         overlay = {},
         frame = { end, windowBounds ->
-            val settled = placeGlassPopup(anchorBounds, end, sizing.safeMargin.toPx(), windowBounds, layoutDirection)
-            directionFrame(settled, end, progress.value, startRadius, cornerRadius, layoutDirection)
+            val settled = placeGlassPopup(anchorBounds, end, sizing.safeMargin.toPx(), windowBounds, layoutDirection, horizontalAlignment)
+            directionFrame(anchorBounds, settled, end, progress.value, startRadius, cornerRadius, layoutDirection, horizontalAlignment)
         },
         contentLayer = { _, _ ->
             val t = progress.value.coerceAtLeast(0f)
             val scale = GlassMotion.POPUP_START_WIDTH + (1f - GlassMotion.POPUP_START_WIDTH) * t
             scaleX = scale
             scaleY = scale
-            val blur = (1f - sharpness) * GlassMotion.POPUP_MORPH_BLUR_PX
+            val blur = (1f - sharpness.value) * GlassMotion.POPUP_MORPH_BLUR_PX
             renderEffect = if (blur > 0.5f) BlurEffect(blur, blur, TileMode.Decal) else null
-            alpha = fade
+            alpha = fade.value
         },
         modifier = modifier,
         scrollable = true,
@@ -279,13 +293,15 @@ fun BoxScope.GlassPopup(
 }
 
 /** Interpolates the panel bounds while keeping two edges fixed. */
-private fun directionFrame(
+internal fun directionFrame(
+    anchor: Rect,
     placement: GlassPopupPlacement,
     end: Size,
     progress: Float,
     startRadius: Dp,
     endRadius: Dp,
-    layoutDirection: androidx.compose.ui.unit.LayoutDirection,
+    layoutDirection: LayoutDirection,
+    horizontalAlignment: Alignment.Horizontal = Alignment.End,
 ): GlassPopupFrame {
     // Keep the spring's overshoot so the silhouette and rows rebound together.
     val t = progress.coerceAtLeast(0f)
@@ -293,12 +309,16 @@ private fun directionFrame(
     val endRatio = if (end.width > 0f) end.height / end.width else 1f
     val ratio = GlassMotion.POPUP_START_RATIO + (endRatio - GlassMotion.POPUP_START_RATIO) * t
     val height = width * ratio
-    val left = if (layoutDirection == androidx.compose.ui.unit.LayoutDirection.Ltr) {
-        placement.rect.right - width
-    } else {
-        placement.rect.left
+    val left = alignPopupLeft(placement.rect.left, placement.rect.right, width, layoutDirection, horizontalAlignment)
+    val pivotY = when {
+        end.height > 0f && anchor.top > placement.rect.top && anchor.bottom < placement.rect.bottom ->
+            ((anchor.center.y - placement.rect.top) / end.height).coerceIn(0f, 1f)
+
+        placement.alignTop -> 0f
+
+        else -> 1f
     }
-    val top = if (placement.alignTop) placement.rect.top else placement.rect.bottom - height
+    val top = placement.rect.top + (end.height - height) * pivotY
     return GlassPopupFrame(
         rect = Rect(left, top, left + width, top + height),
         cornerRadius = startRadius + (endRadius - startRadius) * t,
@@ -340,12 +360,13 @@ fun GlassPopupItem(
     pressedColor: Color = GlassPopupDefaults.itemPressedColor(),
 ) {
     val interactionSource = remember { MutableInteractionSource() }
-    val pressed by interactionSource.collectIsPressedAsState()
-    val pressFill = animateColorAsState(
-        targetValue = if (pressed) pressedColor else Color.Transparent,
-        animationSpec = if (pressed) snap() else GlassMotion.popupPressExit(),
-        label = "glassPopupItemPress",
-    )
+    val itemShape = remember { RoundedCornerShape(GlassPopupDefaults.ItemPressRadius) }
+    val itemIndication = remember(pressedColor) {
+        MiuixIndication(
+            color = pressedColor.copy(alpha = 1f),
+            pressAlpha = pressedColor.alpha,
+        )
+    }
     val color = when {
         !enabled -> contentColor.copy(alpha = 0.4f)
         selected -> selectedContentColor
@@ -356,17 +377,12 @@ fun GlassPopupItem(
             .fillMaxWidth()
             .heightIn(min = GlassPopupDefaults.ItemMinHeight)
             .padding(horizontal = GlassPopupDefaults.ItemPressInset)
-            .drawBehind {
-                drawRoundRect(
-                    color = pressFill.value,
-                    cornerRadius = CornerRadius(GlassPopupDefaults.ItemPressRadius.toPx()),
-                )
-            }
+            .clip(itemShape)
             .selectable(
                 selected = selected,
                 enabled = enabled,
                 interactionSource = interactionSource,
-                indication = null,
+                indication = itemIndication,
             ) { onClick() }
             .padding(
                 horizontal = GlassPopupDefaults.ItemPaddingHorizontal - GlassPopupDefaults.ItemPressInset,
@@ -407,7 +423,7 @@ fun GlassPopupItem(
             }
         }
         Icon(
-            imageVector = MiuixIcons.Basic.Check,
+            painter = rememberSymbolPainter(MiuixIcons.Symbol.Ok, weight = SymbolWeights.Max),
             contentDescription = null,
             modifier = Modifier
                 .padding(start = GlassPopupDefaults.ItemIconGap)
@@ -416,11 +432,11 @@ fun GlassPopupItem(
         )
         if (showArrow) {
             Icon(
-                imageVector = MiuixIcons.Basic.ArrowRight,
+                painter = rememberSymbolPainter(MiuixIcons.Symbol.Next),
                 contentDescription = null,
                 modifier = Modifier
                     .padding(start = GlassPopupDefaults.ItemIconGap)
-                    .size(GlassPopupDefaults.ItemArrowSize)
+                    .size(width = GlassPopupDefaults.ItemTickSize, height = GlassPopupDefaults.ItemArrowSize)
                     .graphicsLayer { rotationZ = arrowRotation() },
                 tint = summaryColor,
             )

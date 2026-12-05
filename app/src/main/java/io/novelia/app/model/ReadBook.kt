@@ -28,7 +28,6 @@ import io.novelia.app.help.book.isImage
 import io.novelia.app.help.book.isLocal
 import io.novelia.app.help.book.isLocalTxt
 import io.novelia.app.help.book.isPdf
-import io.novelia.app.help.book.isSameNameAuthor
 import io.novelia.app.help.book.readSimulating
 import io.novelia.app.help.book.simulatedTotalChapterNum
 import io.novelia.app.help.book.update
@@ -144,6 +143,12 @@ object ReadBook : CoroutineScope by MainScope(), KoinComponent {
     val isCurrentBookReadAloud: Boolean
         get() = BaseReadAloudService.isRun && ReadAloud.bookSession.owns(book?.bookUrl)
 
+    /** 当前阅读会话是否正指向该 bookUrl。 */
+    fun isCurrentBook(bookUrl: String): Boolean = book?.bookUrl == bookUrl
+
+    /** 当前阅读会话是否正指向同一本书；不能再按书名+作者判断。 */
+    fun isCurrentBook(other: Book): Boolean = isCurrentBook(other.bookUrl)
+
     /** 仅同书的页面可以切换朗读跟随状态。 */
     var readAloudFollowing: Boolean
         get() = !ReadAloud.bookSession.owns(book?.bookUrl) || ReadAloud.bookSession.state.value.following
@@ -168,6 +173,7 @@ object ReadBook : CoroutineScope by MainScope(), KoinComponent {
 
     /* 跳转进度前进度记录 */
     var lastBookProgress: BookProgress? = null
+    private var internalLinkReturnProgress: BookProgress? = null
 
     var preDownloadTask: Job? = null
     val downloadedChapters = hashSetOf<Int>()
@@ -228,6 +234,7 @@ object ReadBook : CoroutineScope by MainScope(), KoinComponent {
         renderCallBack?.upPageAnim()
         upWebBook(book)
         lastBookProgress = null
+        internalLinkReturnProgress = null
         TextFile.clear()
         synchronized(this) {
             loadingChapters.clear()
@@ -295,6 +302,28 @@ object ReadBook : CoroutineScope by MainScope(), KoinComponent {
     fun saveCurrentBookProgress() {
         if (lastBookProgress != null) return //避免进度条连续跳转不能覆盖最初的进度记录
         lastBookProgress = book?.let { BookProgress(it) }
+    }
+
+    fun rememberInternalLinkReturnProgress() {
+        internalLinkReturnProgress = book?.let {
+            BookProgress(it).copy(
+                durChapterIndex = durChapterIndex,
+                durChapterPos = durChapterPos,
+            )
+        }
+    }
+
+    fun hasInternalLinkReturnProgress(): Boolean = internalLinkReturnProgress != null
+
+    fun restoreInternalLinkReturnProgress() {
+        internalLinkReturnProgress?.let {
+            internalLinkReturnProgress = null
+            setProgress(it)
+        }
+    }
+
+    fun discardInternalLinkReturnProgress() {
+        internalLinkReturnProgress = null
     }
 
     //恢复跳转前进度
@@ -1108,8 +1137,12 @@ object ReadBook : CoroutineScope by MainScope(), KoinComponent {
         }
     }
 
-    fun onChapterListUpdated(newBook: Book) {
-        if (newBook.isSameNameAuthor(book)) {
+    /**
+     * [previousBookUrl] 是换源或目录规则改写 URL 前的副本标识。
+     * 目录规则也可能直接修改阅读器已持有的 Book 实例，因此同时兼容对象同一性。
+     */
+    fun onChapterListUpdated(newBook: Book, previousBookUrl: String = newBook.bookUrl) {
+        if (isCurrentBook(previousBookUrl) || book === newBook) {
             book = newBook
             chapterSize = newBook.totalChapterNum
             simulatedChapterSize = newBook.simulatedTotalChapterNum()

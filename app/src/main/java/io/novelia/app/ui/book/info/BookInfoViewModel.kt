@@ -55,7 +55,6 @@ import io.novelia.app.help.book.addType
 import io.novelia.app.help.book.getExportFileName
 import io.novelia.app.help.book.isLocal
 import io.novelia.app.help.book.isNotShelf
-import io.novelia.app.help.book.isSameNameAuthor
 import io.novelia.app.help.book.isWebFile
 import io.novelia.app.help.book.removeType
 import io.novelia.app.help.book.upKind
@@ -633,15 +632,10 @@ class BookInfoViewModel(
             if (book.order == 0) {
                 book.order = appDb.bookDao.minOrder - 1
             }
-            appDb.bookDao.getBook(book.name, book.author)?.let {
-                book.durChapterIndex = it.durChapterIndex
-                book.durChapterPos = it.durChapterPos
-                book.durChapterTitle = it.durChapterTitle
-            }
-            book.save()
-            if (ReadBook.book?.isSameNameAuthor(book) == true) {
+            bookRepository.savePreservingReadingProgress(book)
+            if (ReadBook.isCurrentBook(book)) {
                 ReadBook.book = book
-            } else if (AudioPlay.book?.isSameNameAuthor(book) == true) {
+            } else if (AudioPlay.book?.bookUrl == book.bookUrl) {
                 AudioPlay.book = book
             }
             book
@@ -796,17 +790,12 @@ class BookInfoViewModel(
         if (book.order == 0) {
             book.order = appDb.bookDao.minOrder - 1
         }
-        appDb.bookDao.getBook(book.name, book.author)?.let {
-            book.durChapterIndex = it.durChapterIndex
-            book.durChapterPos = it.durChapterPos
-            book.durChapterTitle = it.durChapterTitle
-        }
-        if (ReadBook.book?.isSameNameAuthor(book) == true) {
+        bookRepository.savePreservingReadingProgress(book)
+        if (ReadBook.isCurrentBook(book)) {
             ReadBook.book = book
-        } else if (AudioPlay.book?.isSameNameAuthor(book) == true) {
+        } else if (AudioPlay.book?.bookUrl == book.bookUrl) {
             AudioPlay.book = book
         }
-        book.save()
         appDb.bookChapterDao.insert(*currentChapterList.toTypedArray())
     }
 
@@ -1069,7 +1058,7 @@ class BookInfoViewModel(
                             appDb.bookChapterDao.delByBook(oldBook.bookUrl)
                             appDb.bookChapterDao.insert(*chapters.toTypedArray())
                         }
-                        ReadBook.onChapterListUpdated(book)
+                        ReadBook.onChapterListUpdated(book, oldBook.bookUrl)
                     }
                     currentBook = book
                     currentChapterList = chapters

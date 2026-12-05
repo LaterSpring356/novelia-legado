@@ -5,7 +5,9 @@ package component
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.FlexBox
+import androidx.compose.foundation.layout.FlexJustifyContent
+import androidx.compose.foundation.layout.FlexWrap
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
@@ -19,8 +21,9 @@ import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.TooltipBox
 import top.yukonga.miuix.kmp.basic.rememberTooltipState
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Edit
-import top.yukonga.miuix.kmp.icon.extended.Info
+import top.yukonga.miuix.kmp.icon.symbol.Edit
+import top.yukonga.miuix.kmp.icon.symbol.Info
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 
 fun LazyListScope.tooltipSection() {
     item(key = "tooltip") {
@@ -35,13 +38,16 @@ fun LazyListScope.tooltipSection() {
                 modifier = Modifier.padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                FlowRow(
+                FlexBox(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    config = {
+                        wrap(FlexWrap.Wrap)
+                        justifyContent(FlexJustifyContent.SpaceEvenly)
+                    },
                 ) {
                     TooltipBox(text = "Edit") {
                         IconButton(onClick = {}) {
-                            Icon(imageVector = MiuixIcons.Edit, contentDescription = "Edit")
+                            Icon(painter = rememberSymbolPainter(MiuixIcons.Symbol.Edit), contentDescription = "Edit")
                         }
                     }
                     RichTooltipBox(
@@ -53,7 +59,7 @@ fun LazyListScope.tooltipSection() {
                         state = richState,
                     ) {
                         IconButton(onClick = {}) {
-                            Icon(imageVector = MiuixIcons.Info, contentDescription = "Rich tooltip")
+                            Icon(painter = rememberSymbolPainter(MiuixIcons.Symbol.Info), contentDescription = "Rich tooltip")
                         }
                     }
                 }

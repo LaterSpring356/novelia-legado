@@ -7,6 +7,7 @@ import io.novelia.app.data.repository.BookRepository
 import io.novelia.app.domain.model.HomeDashboardSection
 import io.novelia.app.domain.model.HomeReadingBook
 import io.novelia.app.domain.usecase.HomeDashboardUseCase
+import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toImmutableSet
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -46,7 +47,7 @@ class HomeViewModel(
             todayReadTimeMillis = dashboard.todayReadTimeMillis,
             dailyGoalMinutes = dashboard.dailyGoalMinutes,
             weeklyReadTimes = dashboard.weeklyReadTimes,
-            recentBook = dashboard.recentBooks.firstOrNull()?.toUi(),
+            recentBooks = dashboard.recentBooks.map { it.toUi() }.toImmutableList(),
             selectedSourceSetUrl = selectedSourceUrl,
             visibleSections = visibleSections.toImmutableSet(),
             activeDialog = dialog,
@@ -60,7 +61,7 @@ class HomeViewModel(
 
     fun onIntent(intent: HomeIntent) {
         when (intent) {
-            HomeIntent.RecentBookClick -> openRecentBook()
+            is HomeIntent.OpenRecentBook -> openRecentBook(intent)
             is HomeIntent.SelectSourceSet -> selectSourceSet(intent.sourceUrl)
             HomeIntent.DashboardSettingsClick -> {
                 _activeSheet.value = HomeSheet.DashboardSettings
@@ -81,11 +82,10 @@ class HomeViewModel(
         }
     }
 
-    private fun openRecentBook() {
-        val recent = uiState.value.recentBook ?: return
+    private fun openRecentBook(intent: HomeIntent.OpenRecentBook) {
         viewModelScope.launch {
-            val book = recent.bookUrl?.takeIf { it.isNotBlank() }?.let { bookRepository.getBook(it) }
-                ?: bookRepository.findPreferred(recent.name, recent.author)
+            val book = intent.bookUrl?.takeIf { it.isNotBlank() }?.let { bookRepository.getBook(it) }
+                ?: bookRepository.findPreferred(intent.fallbackName, intent.fallbackAuthor)
                 ?: return@launch
             _effects.emit(HomeEffect.OpenBook(book))
         }

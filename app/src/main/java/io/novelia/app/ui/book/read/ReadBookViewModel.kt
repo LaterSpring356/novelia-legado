@@ -49,6 +49,8 @@ import io.novelia.app.data.repository.ReadSettingsRepository
 import io.novelia.app.data.repository.UploadRepository
 import io.novelia.app.data.novelia.api.toUserMessage
 import io.novelia.app.exception.NoStackTraceException
+import io.novelia.app.feature.reader.core.navigation.ReaderInternalLinkResolver
+import io.novelia.app.ui.association.OpenUrlConfirmActivity
 import io.novelia.app.help.DefaultData
 import io.novelia.app.help.book.BookHelp
 import io.novelia.app.help.book.ContentProcessor
@@ -69,6 +71,7 @@ import io.novelia.app.help.http.text
 import io.novelia.app.lib.dialogs.SelectItem
 import io.novelia.app.model.CacheBook
 import io.novelia.app.model.ImageProvider
+import io.novelia.app.domain.model.readaloud.ReadAloudSpeedLimit
 import io.novelia.app.model.ReadAloud
 import io.novelia.app.model.ReadAloudLanguagePolicy
 import io.novelia.app.model.ReadBook
@@ -318,6 +321,11 @@ class ReadBookViewModel(
             is ReadBookIntent.NextChapter -> ReadBook.moveToNextChapter(upContent = true)
             is ReadBookIntent.PrevChapter -> ReadBook.moveToPrevChapter(upContent = true, toLast = false)
             is ReadBookIntent.OpenChapter -> openChapter(intent.index, intent.pos)
+            is ReadBookIntent.OpenReaderLink -> openReaderLink(intent.link)
+            is ReadBookIntent.RestoreInternalLinkProgress -> {
+                ReadBook.restoreInternalLinkReturnProgress()
+                _uiState.update { syncFromReadBook(it) }
+            }
             is ReadBookIntent.SkipToPage -> ReadBook.skipToPage(intent.pageIndex)
             is ReadBookIntent.ToggleMenu -> _uiState.update {
                 if (it.menuVisible) {
@@ -2067,6 +2075,7 @@ class ReadBookViewModel(
                         readAloudStreamAudio = prefs.streamReadAloudAudio,
                         readAloudTtsFollowSys = prefs.ttsFollowSys,
                         readAloudTtsSpeechRate = prefs.ttsSpeechRate,
+                        readAloudMaxPlaybackSpeed = ReadAloud.maxPlaybackSpeed,
                         readAloudTtsTimer = if (BaseReadAloudService.isRun) BaseReadAloudService.timerState.value.minutes else prefs.ttsTimer,
                     )
                 }
@@ -2091,11 +2100,13 @@ class ReadBookViewModel(
     }
 
     private fun setReadAloudTtsSpeechRate(value: Int) {
+        val max = _uiState.value.readAloudMaxPlaybackSpeed
+        val clamped = ReadAloudSpeedLimit.clampSliderValue(value, max)
         viewModelScope.launch {
-            readAloudSettingsRepository.setTtsSpeechRate(value)
+            readAloudSettingsRepository.setTtsSpeechRate(clamped)
             ReadAloud.upTtsSpeechRate(context)
         }
-        _uiState.update { it.copy(readAloudTtsSpeechRate = value) }
+        _uiState.update { it.copy(readAloudTtsSpeechRate = clamped) }
     }
 
     fun setFontFolder(value: String) {
@@ -2189,6 +2200,7 @@ class ReadBookViewModel(
             durChapterIndex = ReadBook.durChapterIndex,
             durChapterPos = ReadBook.durChapterPos,
             durPageIndex = ReadBook.durPageIndex,
+            canReturnToInternalLink = ReadBook.hasInternalLinkReturnProgress(),
             isLocalBook = ReadBook.isLocalBook,
             msg = ReadBook.msg,
             seekProgress = calculateSeekProgress(),
@@ -2560,7 +2572,7 @@ class ReadBookViewModel(
                             appDb.bookChapterDao.delByBook(oldBook.bookUrl)
                             appDb.bookChapterDao.insert(*cList.toTypedArray())
                         }
-                        ReadBook.onChapterListUpdated(book)
+                        ReadBook.onChapterListUpdated(book, oldBook.bookUrl)
                         return true
                     }.onFailure {
                         coroutineContext.ensureActive()
@@ -2576,6 +2588,34 @@ class ReadBookViewModel(
         ReadBook.openChapter(index, durChapterPos, success = success)
     }
 
+
+    private fun openReaderLink(link: String) {
+        val currentBook = ReadBook.book ?: return
+        viewModelScope.launch(IO) {
+            val target = if (currentBook.isLocal) {
+                ReaderInternalLinkResolver.resolve(
+                    rawLink = link,
+                    chapters = appDb.bookChapterDao.getChapterList(currentBook.bookUrl),
+                    currentChapterIndex = ReadBook.durChapterIndex,
+                )
+            } else {
+                null
+            }
+            withContext(Main) {
+                if (target == null) {
+                    context.startActivity(
+                        Intent(context, OpenUrlConfirmActivity::class.java)
+                            .putExtra("uri", link)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    )
+                } else {
+                    ReadBook.rememberInternalLinkReturnProgress()
+                    _uiState.update { it.copy(canReturnToInternalLink = true) }
+                    openChapter(target.first, target.second)
+                }
+            }
+        }
+    }
     fun removeFromBookshelf(success: (() -> Unit)? = null) {
         val book = ReadBook.book
         Coroutine.async {

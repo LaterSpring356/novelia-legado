@@ -19,9 +19,7 @@ import androidx.compose.ui.layout.MeasureScope
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.v2.runComposeUiTest
@@ -51,17 +49,26 @@ class GlassPopupMeasurementTest {
                             Layout(
                                 content = {},
                                 measurePolicy = object : MeasurePolicy {
-                                    override fun MeasureScope.measure(measurables: List<Measurable>, constraints: Constraints): androidx.compose.ui.layout.MeasureResult {
+                                    override fun MeasureScope.measure(
+                                        measurables: List<Measurable>,
+                                        constraints: Constraints,
+                                    ): androidx.compose.ui.layout.MeasureResult {
                                         measured[index] = true
                                         return layout(constraints.maxWidth, 44.dp.roundToPx()) {}
                                     }
 
-                                    override fun IntrinsicMeasureScope.maxIntrinsicWidth(measurables: List<IntrinsicMeasurable>, height: Int): Int {
+                                    override fun IntrinsicMeasureScope.maxIntrinsicWidth(
+                                        measurables: List<IntrinsicMeasurable>,
+                                        height: Int,
+                                    ): Int {
                                         widths[index]++
                                         return 160.dp.roundToPx()
                                     }
 
-                                    override fun IntrinsicMeasureScope.minIntrinsicHeight(measurables: List<IntrinsicMeasurable>, width: Int): Int {
+                                    override fun IntrinsicMeasureScope.minIntrinsicHeight(
+                                        measurables: List<IntrinsicMeasurable>,
+                                        width: Int,
+                                    ): Int {
                                         heights[index]++
                                         return 44.dp.roundToPx()
                                     }
@@ -120,7 +127,6 @@ class GlassPopupMeasurementTest {
         onNodeWithText("Row 23").assertIsDisplayed().assertIsSelected()
         assertEquals(23, selected.intValue)
         assertEquals(first.width, onNodeWithText("Row 23").fetchSemanticsNode().boundsInRoot.width, 1f)
-        saveImage("popup-sampled-last-row", onRoot().captureToImage())
         onNodeWithText("Row 0").performScrollTo()
         onNodeWithText("Row 0").assertIsDisplayed()
     }

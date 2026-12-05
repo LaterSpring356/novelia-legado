@@ -57,6 +57,7 @@ fun ReadBookScreen(
             state.isShowingSearchResult -> onIntent(ReadBookIntent.ExitSearch)
             state.menuVisible -> onIntent(ReadBookIntent.ReadMenuBack)
             state.isAutoPage -> onIntent(ReadBookIntent.StopAutoPage)
+            state.canReturnToInternalLink -> onIntent(ReadBookIntent.RestoreInternalLinkProgress)
             else -> onIntent(ReadBookIntent.CloseReadBook())
         }
     }

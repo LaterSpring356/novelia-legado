@@ -3,6 +3,8 @@ package io.novelia.app.ui.book.readaloud.player
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.novelia.app.model.ReadAloud
+import io.novelia.app.domain.model.readaloud.ReadAloudSpeedLimit
+import io.novelia.app.help.readaloud.playback.PlaybackSpeedLimits
 import io.novelia.app.model.TtsLang
 import io.novelia.app.ui.config.readConfig.ReadConfig
 import io.novelia.app.ui.widget.components.player.PlayerChapterUi
@@ -77,20 +79,37 @@ class ReadAloudPlayerViewModel(private val coordinator: ReadAloudPlayerCoordinat
                 finishingChapter = timer.finishChapterIndex != null) }
         } }
         viewModelScope.launch { coordinator.preferences.collect { prefs ->
-            _uiState.update { it.copy(speechRate = prefs.ttsSpeechRate, followSystem = prefs.ttsFollowSys,
-                bgMode = prefs.playerBgMode, timerMode = prefs.timerMode,
+            _uiState.update {
+                val selectedEngine = ReadAloud.effectiveEngine(it.engineSlot, coordinator.session.value.book)
+                it.copy(
+                    speechRate = prefs.ttsSpeechRate,
+                    followSystem = prefs.ttsFollowSys,
+                    maxPlaybackSpeed = maxPlaybackSpeedFor(selectedEngine, it.engines),
+                    bgMode = prefs.playerBgMode,
+                    timerMode = prefs.timerMode,
                 timerPreset = if (prefs.timerMode == "chapter") prefs.timerChapters else prefs.ttsTimer,
-                finishCurrentChapter = prefs.finishCurrentChapter, readLanguage = prefs.readLanguage,
-                ignoreAudioFocus = prefs.ignoreAudioFocus, pauseOnCall = prefs.pauseReadAloudWhilePhoneCalls,
-                wakeLock = prefs.readAloudWakeLock, mediaControl = prefs.systemMediaControlCompatibilityChange,
-                mediaButtonPerNext = prefs.mediaButtonPerNext,
-                selectedEngine = ReadAloud.effectiveEngine(it.engineSlot, coordinator.session.value.book),
-                configuredEngine = configuredEngine(it.engineSlot, it.perBookEngine)) }
+                    finishCurrentChapter = prefs.finishCurrentChapter,
+                    readLanguage = prefs.readLanguage,
+                    ignoreAudioFocus = prefs.ignoreAudioFocus,
+                    pauseOnCall = prefs.pauseReadAloudWhilePhoneCalls,
+                    wakeLock = prefs.readAloudWakeLock,
+                    mediaControl = prefs.systemMediaControlCompatibilityChange,
+                    mediaButtonPerNext = prefs.mediaButtonPerNext,
+                    selectedEngine = selectedEngine,
+                    configuredEngine = configuredEngine(it.engineSlot, it.perBookEngine),
+                )
+            }
         } }
         launchAction { coordinator.engines.collect { list ->
-            _uiState.update { it.copy(engines = list.map { engine ->
-                ReadAloudPlayerEngine(engine.value, engine.name, engine.http)
-            }.toImmutableList()) }
+            _uiState.update {
+                val engines = list.map { engine ->
+                    ReadAloudPlayerEngine(engine.value, engine.name, engine.http)
+                }.toImmutableList()
+                it.copy(
+                    engines = engines,
+                    maxPlaybackSpeed = maxPlaybackSpeedFor(it.selectedEngine, engines),
+                )
+            }
         } }
     }
 
@@ -113,7 +132,10 @@ class ReadAloudPlayerViewModel(private val coordinator: ReadAloudPlayerCoordinat
                 selectionJob = launchAction { coordinator.selectChapter(intent.target, intent.index) }
             }
             is ReadAloudPlayerIntent.SetSpeed -> launchAction {
-                coordinator.settings.setTtsSpeechRate(intent.value)
+                val max = _uiState.value.maxPlaybackSpeed
+                val value = ReadAloudSpeedLimit.clampSliderValue(intent.value, max)
+                coordinator.settings.setTtsSpeechRate(value)
+                _uiState.update { it.copy(speechRate = value) }
                 coordinator.refreshSpeed()
             }
             is ReadAloudPlayerIntent.FollowSystem -> launchAction {
@@ -122,14 +144,28 @@ class ReadAloudPlayerViewModel(private val coordinator: ReadAloudPlayerCoordinat
             }
             is ReadAloudPlayerIntent.SetTimer -> launchAction { coordinator.setTimer(intent.target, intent.mode, intent.value, intent.finishChapter) }
             is ReadAloudPlayerIntent.SetLanguage -> launchAction { coordinator.setLanguage(intent.value) }
-            is ReadAloudPlayerIntent.EngineSlot -> _uiState.update { it.copy(engineSlot = intent.value,
-                selectedEngine = ReadAloud.effectiveEngine(intent.value, coordinator.session.value.book),
-                configuredEngine = configuredEngine(intent.value, it.perBookEngine)) }
+            is ReadAloudPlayerIntent.EngineSlot -> _uiState.update {
+                val selected = ReadAloud.effectiveEngine(intent.value, coordinator.session.value.book)
+                it.copy(
+                    engineSlot = intent.value,
+                    selectedEngine = selected,
+                    configuredEngine = configuredEngine(intent.value, it.perBookEngine),
+                    maxPlaybackSpeed = maxPlaybackSpeedFor(selected, it.engines),
+                )
+            }
             is ReadAloudPlayerIntent.PerBookEngine -> _uiState.update { it.copy(perBookEngine = intent.value,
                 configuredEngine = configuredEngine(it.engineSlot, intent.value)) }
             is ReadAloudPlayerIntent.SelectEngine -> {
                 val state = _uiState.value
-                launchAction { coordinator.setEngine(intent.target, state.engineSlot, state.perBookEngine, intent.value) }
+                launchAction {
+                    coordinator.setEngine(intent.target, state.engineSlot, state.perBookEngine, intent.value)
+                    _uiState.update {
+                        it.copy(
+                            selectedEngine = intent.value,
+                            maxPlaybackSpeed = maxPlaybackSpeedFor(intent.value, it.engines),
+                        )
+                    }
+                }
             }
             ReadAloudPlayerIntent.CycleBackground -> launchAction { coordinator.settings.setPlayerBgMode((_uiState.value.bgMode + 1) % 4) }
             is ReadAloudPlayerIntent.OpenSheet -> _uiState.update { it.copy(activeSheet = intent.sheet) }
@@ -167,6 +203,15 @@ class ReadAloudPlayerViewModel(private val coordinator: ReadAloudPlayerCoordinat
         if (perBook) coordinator.session.value.book?.let {
             if (slot == TtsLang.Jp) it.getTtsEngineJp() else it.getTtsEngine()
         } else if (slot == TtsLang.Jp) ReadConfig.ttsEngineJp else ReadConfig.ttsEngine
+
+    private fun maxPlaybackSpeedFor(
+        selectedEngine: String?,
+        engines: List<ReadAloudPlayerEngine>,
+    ): Float = if (engines.firstOrNull { it.value == selectedEngine }?.http == true) {
+        PlaybackSpeedLimits.EXOPLAYER_MAX
+    } else {
+        ReadAloudSpeedLimit.SYSTEM_TTS_MAX
+    }
 }
 
 internal fun paragraphIndexAt(list: List<ReadAloudPlayerParagraph>, position: Int): Int {

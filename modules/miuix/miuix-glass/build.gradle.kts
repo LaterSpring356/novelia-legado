@@ -57,6 +57,7 @@ kotlin {
             api(projects.miuixMaterial)
             api(projects.miuixUi)
             implementation(libs.jetbrains.compose.foundation)
+            implementation(projects.miuixIconsSymbol)
             implementation(libs.androidx.navigationevent)
         }
         commonTest.dependencies {
@@ -64,7 +65,6 @@ kotlin {
         }
         named("desktopTest") {
             dependencies {
-                implementation(compose.desktop.currentOs)
                 implementation(libs.jetbrains.compose.ui.test)
             }
         }

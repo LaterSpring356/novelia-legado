@@ -247,7 +247,7 @@ val appModule = module {
                 android.content.res.Configuration.UI_MODE_NIGHT_YES,
         )
     }
-    singleOf(::BookRepository)
+    single { BookRepository(get(), get(), get()) }
     singleOf(::BookGroupRepository)
     singleOf(::BookshelfRepository)
     singleOf(::DictRuleRepository)
@@ -306,7 +306,7 @@ val appModule = module {
     single<BookCacheDownloadGateway> { CacheBookDownloadRepository(get()) }
     single<BookCacheCleanupGateway> { BookCacheCleanupRepository(get()) }
     single<WenkuCleanupGateway> { WenkuCleanupRepository(get()) }
-    single<BookCacheMaintenanceGateway> { BookCacheMaintenanceRepository(get(), get()) }
+    single<BookCacheMaintenanceGateway> { BookCacheMaintenanceRepository(get(), get(), get()) }
     single<LocalBookGateway> { LocalBookRepository(get()) }
     single<DatabaseMaintenanceGateway> { DatabaseMaintenanceRepository(get()) }
     single<BookDomainRepository> { BookDomainRepositoryImpl(get(), get()) }

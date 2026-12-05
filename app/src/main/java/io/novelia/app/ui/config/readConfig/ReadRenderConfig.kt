@@ -15,7 +15,7 @@ import io.novelia.app.utils.sysConfiguration
 object ReadRenderConfig {
 
     val isEInkMode: Boolean
-        get() = ThemeConfig.appTheme == "4"
+        get() = ThemeConfig.isEInkMode
 
     var isNightTheme: Boolean
         get() = when (ThemeConfig.themeMode) {

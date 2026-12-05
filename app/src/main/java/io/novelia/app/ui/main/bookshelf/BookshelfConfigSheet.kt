@@ -25,6 +25,7 @@ import io.novelia.app.R
 import io.novelia.app.domain.novelia.NoveliaContentKind
 import io.novelia.app.ui.config.bookshelfConfig.BookshelfChromeMode
 import io.novelia.app.ui.config.bookshelfConfig.BookshelfConfig
+import io.novelia.app.ui.config.bookshelfConfig.BookshelfHeaderStyle
 import io.novelia.app.ui.theme.LegadoTheme
 import io.novelia.app.ui.widget.components.divider.PillDivider
 import io.novelia.app.ui.widget.components.alert.AppAlertDialog
@@ -55,6 +56,13 @@ fun BookshelfConfigSheet(
     val kindLabel = stringResource(
         if (isWeb) R.string.novelia_kind_web else R.string.novelia_kind_wenku
     )
+    val sortEntries = listOf(
+        0 to R.string.bookshelf_px_0,
+        1 to R.string.bookshelf_px_1,
+        2 to R.string.bookshelf_px_2,
+        3 to R.string.bookshelf_px_3,
+        6 to R.string.bookshelf_px_6,
+    )
 
     AppModalBottomSheet(
         title = "${stringResource(R.string.bookshelf_layout)} · $kindLabel",
@@ -78,9 +86,12 @@ fun BookshelfConfigSheet(
 
             CompactDropdownSettingItem(
                 title = stringResource(R.string.sort),
-                selectedValue = BookshelfConfig.bookshelfSort.let { if (it in 0..3) it else 0 }.toString(),
-                displayEntries = stringArrayResource(R.array.bookshelf_px_array),
-                entryValues = Array(stringArrayResource(R.array.bookshelf_px_array).size) { it.toString() },
+                selectedValue = BookshelfConfig.bookshelfSort
+                    .takeIf { current -> sortEntries.any { it.first == current } }
+                    ?.toString()
+                    ?: "0",
+                displayEntries = sortEntries.map { stringResource(it.second) }.toTypedArray(),
+                entryValues = sortEntries.map { it.first.toString() }.toTypedArray(),
                 onValueChange = { BookshelfConfig.bookshelfSort = it.toInt() }
             )
 
@@ -342,6 +353,31 @@ fun BookshelfConfigSheet(
                     }
                 }
             }
+
+            val headerStyleOptions = BookshelfHeaderStyle.entries
+            val headerStyleLabels = headerStyleOptions.map { option ->
+                stringResource(
+                    when (option) {
+                        BookshelfHeaderStyle.Hidden -> R.string.bookshelf_header_hidden
+                        BookshelfHeaderStyle.Dimensional -> R.string.bookshelf_header_dimensional
+                        BookshelfHeaderStyle.Diagonal -> R.string.bookshelf_header_diagonal
+                    }
+                )
+            }.toTypedArray()
+            CompactDropdownSettingItem(
+                title = stringResource(R.string.home_header_style),
+                selectedValue = BookshelfConfig.homeHeaderStyleValue,
+                displayEntries = headerStyleLabels,
+                entryValues = headerStyleOptions.map { it.storageValue }.toTypedArray(),
+                onValueChange = { BookshelfConfig.homeHeaderStyleValue = it },
+            )
+            CompactDropdownSettingItem(
+                title = stringResource(R.string.bookshelf_header_style),
+                selectedValue = BookshelfConfig.bookshelfHeaderStyleValue,
+                displayEntries = headerStyleLabels,
+                entryValues = headerStyleOptions.map { it.storageValue }.toTypedArray(),
+                onValueChange = { BookshelfConfig.bookshelfHeaderStyleValue = it },
+            )
 
             AnimatedVisibility(visible = showTitleSettings) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

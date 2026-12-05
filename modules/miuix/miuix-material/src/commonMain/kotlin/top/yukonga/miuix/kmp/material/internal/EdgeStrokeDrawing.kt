@@ -4,15 +4,20 @@
 package top.yukonga.miuix.kmp.material.internal
 
 import androidx.compose.foundation.shape.CornerBasedShape
+import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.util.fastCoerceAtLeast
+import androidx.compose.ui.util.fastCoerceAtMost
 import top.yukonga.miuix.kmp.material.DefaultRuntimeShaderCache
 import top.yukonga.miuix.kmp.material.EdgeLightSource
 import top.yukonga.miuix.kmp.material.EdgePeak
 import top.yukonga.miuix.kmp.material.EdgeStroke
 import top.yukonga.miuix.kmp.material.RuntimeShader
+import top.yukonga.miuix.kmp.material.ShaderBrushCache
 import top.yukonga.miuix.kmp.material.asBrush
 import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
+import top.yukonga.miuix.kmp.material.setSilhouetteRadiiUniforms
 import top.yukonga.miuix.kmp.material.setSilhouetteUniforms
 import kotlin.math.floor
 import kotlin.math.sqrt
@@ -35,6 +40,7 @@ internal fun DrawScope.drawEdgeStrokeShape(
     smoothing: Float,
     stroke: EdgeStroke,
     alpha: Float,
+    brushCache: ShaderBrushCache? = null,
 ) {
     if (stroke.width.value <= 0f || alpha <= 0f) return
     if (!isRuntimeShaderSupported()) return
@@ -42,9 +48,41 @@ internal fun DrawScope.drawEdgeStrokeShape(
     val heightPx = size.height
     if (widthPx <= 0f || heightPx <= 0f) return
 
+    val brush = if (brushCache != null) {
+        brushCache.obtain(this, shape, smoothing, alpha, stroke = stroke) { ts, te, be, bs ->
+            buildEdgeStrokeBrush(ts, te, be, bs, smoothing, widthPx, heightPx, stroke, alpha)
+        }
+    } else {
+        buildEdgeStrokeBrush(
+            shape.topStart.toPx(size, this),
+            shape.topEnd.toPx(size, this),
+            shape.bottomEnd.toPx(size, this),
+            shape.bottomStart.toPx(size, this),
+            smoothing,
+            widthPx,
+            heightPx,
+            stroke,
+            alpha,
+        )
+    }
+
+    drawRect(brush = brush, blendMode = stroke.blendMode)
+}
+
+private fun DrawScope.buildEdgeStrokeBrush(
+    topStart: Float,
+    topEnd: Float,
+    bottomEnd: Float,
+    bottomStart: Float,
+    smoothing: Float,
+    widthPx: Float,
+    heightPx: Float,
+    stroke: EdgeStroke,
+    alpha: Float,
+): ShaderBrush {
     val source = edgeStrokeShader(stroke.peak)
     val shader = sharedShaderCache.obtainRuntimeShader(source.key, source.source)
-    shader.setSilhouetteUniforms(shape, layoutDirection, size, this, smoothing)
+    shader.setSilhouetteRadiiUniforms(layoutDirection, size, topStart, topEnd, bottomEnd, bottomStart, smoothing)
     shader.setEdgeStrokeUniforms(
         widthPx = widthPx,
         heightPx = heightPx,
@@ -52,8 +90,7 @@ internal fun DrawScope.drawEdgeStrokeShape(
         alpha = alpha,
         density = this,
     )
-
-    drawRect(brush = shader.asBrush(), blendMode = stroke.blendMode)
+    return shader.asBrush()
 }
 
 /**
@@ -67,14 +104,14 @@ internal fun RuntimeShader.setEdgeStrokeUniforms(
     alpha: Float,
     density: Density,
 ) {
-    val maxRadius = (widthPx * 0.5f).coerceAtMost(heightPx * 0.5f)
+    val maxRadius = (widthPx * 0.5f).fastCoerceAtMost(heightPx * 0.5f)
     setFloatUniform("in_halfViewFloor", floor(widthPx * 0.5f), floor(heightPx * 0.5f))
     val band = with(density) { stroke.width.toPx() }
     val bevel = with(density) { stroke.bevel.toPx() }
     // Preserve the half-pixel stroke-width bias without rounding to an integer.
     setFloatUniform(
         "in_strokeBand",
-        (band + 0.5f).coerceAtMost(maxRadius),
+        (band + 0.5f).fastCoerceAtMost(maxRadius),
         bevel + 0.5f,
     )
     val color = stroke.color
@@ -101,7 +138,7 @@ internal fun RuntimeShader.setEdgeLightUniform(
     val dx = light.x - LIGHT_REF_X
     val dy = light.y - LIGHT_REF_Y
     val dz = light.z
-    val length = sqrt(dx * dx + dy * dy + dz * dz).coerceAtLeast(1e-6f)
+    val length = sqrt(dx * dx + dy * dy + dz * dz).fastCoerceAtLeast(1e-6f)
     setFloatUniform(
         directionName,
         dx / length,

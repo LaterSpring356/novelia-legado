@@ -36,6 +36,7 @@ import io.novelia.app.feature.reader.core.readaloud.isBlankReadAloudUnit
 import io.novelia.app.feature.reader.core.readaloud.readAloudSpeechText
 import io.novelia.app.help.book.BookHelp
 import io.novelia.app.help.book.ContentProcessor
+import io.novelia.app.help.readaloud.playback.PlaybackSpeedLimits
 import io.novelia.app.help.coroutine.Coroutine
 import io.novelia.app.help.exoplayer.InputStreamDataSource
 import io.novelia.app.help.http.okHttpClient
@@ -101,7 +102,7 @@ class HttpReadAloudService : BaseReadAloudService(),
     private val loadErrorHandlingPolicy by lazy {
         CustomLoadErrorHandlingPolicy()
     }
-    private var speechRate: Int = ReadConfig.speechRatePlay + 5
+    private var speechRate: Int = currentHttpSpeechRate()
     private var downloadTask: Coroutine<*>? = null
     private var playIndexJob: Job? = null
     private var downloadErrorNo: Int = 0
@@ -109,6 +110,12 @@ class HttpReadAloudService : BaseReadAloudService(),
     private val downloadTaskActiveLock = Mutex()
     @Volatile
     private var queueGeneration = 0L
+
+    private fun currentHttpSpeechRate(): Int =
+        PlaybackSpeedLimits.clampSliderValue(
+            ReadConfig.speechRatePlay + 5,
+            PlaybackSpeedLimits.EXOPLAYER_MAX,
+        )
 
     override fun onCreate() {
         super.onCreate()
@@ -695,7 +702,7 @@ class HttpReadAloudService : BaseReadAloudService(),
     override fun upSpeechRate(reset: Boolean) {
         downloadTask?.cancel()
         exoPlayer.stop()
-        speechRate = ReadConfig.speechRatePlay + 5
+        speechRate = currentHttpSpeechRate()
         if (ReadConfig.streamReadAloudAudio) {
             downloadAndPlayAudiosStream()
         } else {

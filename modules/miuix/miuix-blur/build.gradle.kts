@@ -31,6 +31,7 @@ kotlin {
         }
         minSdk = 33
         namespace = "${BuildConfig.LIBRARY_ID}.blur"
+        withHostTest {}
     }
 
     jvm("desktop")
@@ -54,6 +55,12 @@ kotlin {
         commonMain.dependencies {
             api(projects.miuixMaterial)
             implementation(libs.jetbrains.compose.foundation)
+        }
+        named("desktopTest") {
+            dependencies {
+                implementation(kotlin("test"))
+                implementation(compose.desktop.currentOs)
+            }
         }
     }
 }

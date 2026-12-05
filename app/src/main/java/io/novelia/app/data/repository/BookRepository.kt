@@ -1,5 +1,6 @@
 package io.novelia.app.data.repository
 
+import io.novelia.app.data.AppDatabase
 import io.novelia.app.data.appDb
 import io.novelia.app.data.dao.BookChapterDao
 import io.novelia.app.data.dao.BookDao
@@ -7,6 +8,7 @@ import io.novelia.app.data.dao.GroupBookCount
 import io.novelia.app.data.entities.Book
 import io.novelia.app.data.entities.BookChapter
 import io.novelia.app.data.entities.ShelfBookSummary
+import io.novelia.app.help.book.applyTagGroupRulesForBook
 import io.novelia.app.ui.main.bookshelf.BookShelfItem
 import androidx.room.withTransaction
 import kotlinx.coroutines.Dispatchers
@@ -16,15 +18,19 @@ import kotlinx.coroutines.withContext
 
 class BookRepository(
     private val bookDao: BookDao,
-    private val bookChapterDao: BookChapterDao
+    private val bookChapterDao: BookChapterDao,
+    private val database: AppDatabase? = null,
 ) {
+    private val databaseOrAppDb: AppDatabase
+        get() = database ?: appDb
+
     fun flowChapters(bookUrl: String): Flow<List<BookChapter>> =
         bookChapterDao.getChapterListFlow(bookUrl).distinctUntilChanged()
 
     /** Read the latest config in the transaction; never overwrite playback progress. */
     suspend fun setTtsEngine(bookUrl: String, japanese: Boolean, value: String?): Book? =
         withContext(Dispatchers.IO) {
-            appDb.withTransaction {
+            databaseOrAppDb.withTransaction {
                 val book = bookDao.getBook(bookUrl) ?: return@withTransaction null
                 val config = (book.readConfig ?: Book.ReadConfig()).copy()
                 if (japanese) config.ttsEngineJp = value else config.ttsEngine = value
@@ -79,6 +85,28 @@ class BookRepository(
     suspend fun getBook(name: String, author: String): Book? {
         return withContext(Dispatchers.IO) {
             bookDao.getBook(name, author)
+        }
+    }
+
+    /**
+     * 元数据保存与阅读进度写入可能并发。
+     * 在同一事务内按 bookUrl 重读，保留数据库中最新的阅读进度。
+     */
+    suspend fun savePreservingReadingProgress(book: Book) = withContext(Dispatchers.IO) {
+        databaseOrAppDb.withTransaction {
+            bookDao.getBook(book.bookUrl)?.let { saved ->
+                book.durChapterIndex = saved.durChapterIndex
+                book.durChapterPos = saved.durChapterPos
+                book.durChapterTitle = saved.durChapterTitle
+                book.durChapterTime = saved.durChapterTime
+            }
+            applyTagGroupRulesForBook(book, databaseOrAppDb)
+            if (bookDao.has(book.bookUrl)) {
+                bookDao.update(book)
+            } else {
+                book.stampAddedAtIfMissing()
+                bookDao.insert(book)
+            }
         }
     }
 

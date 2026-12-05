@@ -33,16 +33,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.computedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -72,6 +74,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastFirst
 import androidx.compose.ui.util.fastRoundToInt
 import androidx.compose.ui.util.lerp
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.anim.folmeSpring
 import top.yukonga.miuix.kmp.basic.TopAppBarState.Companion.Saver
@@ -88,6 +94,7 @@ import kotlin.math.abs
  *
  * @param title The title of the [TopAppBar].
  * @param modifier The modifier to be applied to the  [TopAppBar].
+ * @param expandable Whether the large title can expand. `false` keeps the compact title visible.
  * @param color The background color of the [TopAppBar].
  * @param titleColor The color of the collapsed small title text.
  * @param largeTitle The large title of the [TopAppBar].
@@ -107,6 +114,7 @@ import kotlin.math.abs
 fun TopAppBar(
     title: String,
     modifier: Modifier = Modifier,
+    expandable: Boolean = true,
     color: Color = MiuixTheme.colorScheme.surface,
     titleColor: Color = MiuixTheme.colorScheme.onSurface,
     largeTitle: String = title,
@@ -120,6 +128,7 @@ fun TopAppBar(
     titlePadding: Dp = TopAppBarDefaults.TitlePadding,
     navigationIconPadding: Dp = TopAppBarDefaults.NavigationIconPadding,
     actionIconPadding: Dp = TopAppBarDefaults.ActionIconPadding,
+    centerObstructionStart: Dp = Dp.Unspecified,
     bottomContent: @Composable () -> Unit = {},
 ) {
     val actionsRow =
@@ -133,11 +142,12 @@ fun TopAppBar(
 
     TopAppBarLayout(
         title = title,
+        expandable = expandable,
         color = color,
         titleColor = titleColor,
         largeTitle = largeTitle,
         largeTitleColor = largeTitleColor,
-        largeTitleBlurRadius = 0.dp,
+        titleBlurRadius = 0.dp,
         subtitle = subtitle,
         subtitleColor = subtitleColor,
         navigationIcon = navigationIcon,
@@ -148,86 +158,7 @@ fun TopAppBar(
         scrollBehavior = scrollBehavior,
         modifier = modifier,
         defaultWindowInsetsPadding = defaultWindowInsetsPadding,
-        bottomContent = bottomContent,
-    )
-}
-
-/**
- * A [BlurTopAppBar] whose large title blurs as it collapses.
- *
- * @param title The title of the [BlurTopAppBar].
- * @param largeTitleBlurRadius How far the large title blurs out as it collapses. It reaches this
- *   radius at the point the title has fully faded.
- * @param modifier The modifier to be applied to the [BlurTopAppBar].
- * @param color The background color of the [BlurTopAppBar].
- * @param titleColor The color of the collapsed small title text.
- * @param largeTitle The large title of the [BlurTopAppBar].
- * @param largeTitleColor The color of the expanded large title text.
- * @param subtitle The subtitle displayed below the title bar area.
- * @param subtitleColor The color of the subtitle text.
- * @param navigationIcon The content that represents the navigation icon.
- * @param actions The content that represents the action icons.
- * @param scrollBehavior The behavior that controls the [BlurTopAppBar].
- * @param defaultWindowInsetsPadding Whether to apply default window insets padding.
- * @param titlePadding The horizontal padding of the title and large title.
- * @param navigationIconPadding The start padding of the navigation icon.
- * @param actionIconPadding The end padding of the action icons.
- * @param titleAlpha Draw-phase opacity applied to both title containers.
- * @param bottomContent Content displayed below the title bar area.
- */
-@Composable
-fun BlurTopAppBar(
-    title: String,
-    largeTitleBlurRadius: Dp,
-    modifier: Modifier = Modifier,
-    color: Color = MiuixTheme.colorScheme.surface,
-    titleColor: Color = MiuixTheme.colorScheme.onSurface,
-    largeTitle: String = title,
-    largeTitleColor: Color = MiuixTheme.colorScheme.onSurface,
-    subtitle: String = "",
-    subtitleColor: Color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-    navigationIcon: @Composable () -> Unit = {},
-    actions: @Composable RowScope.() -> Unit = {},
-    scrollBehavior: ScrollBehavior? = null,
-    defaultWindowInsetsPadding: Boolean = true,
-    titlePadding: Dp = TopAppBarDefaults.TitlePadding,
-    navigationIconPadding: Dp = TopAppBarDefaults.NavigationIconPadding,
-    actionIconPadding: Dp = TopAppBarDefaults.ActionIconPadding,
-    titleAlpha: () -> Float = { 1f },
-    bottomContent: @Composable () -> Unit = {},
-) {
-    // Wrap the given actions in a Row.
-    val actionsRow =
-        @Composable {
-            Row(
-                horizontalArrangement = Arrangement.End,
-                verticalAlignment = Alignment.CenterVertically,
-                content = actions,
-            )
-        }
-
-    // Compose a Surface with a TopAppBarLayout content.
-    // The surface's background color is animated as specified above.
-    // The height of the app bar is determined by subtracting the bar's height offset from the
-    // app bar's defined constant height value (i.e. the ContainerHeight token).
-    TopAppBarLayout(
-        title = title,
-        titleAlpha = titleAlpha,
-        color = color,
-        titleColor = titleColor,
-        largeTitle = largeTitle,
-        largeTitleColor = largeTitleColor,
-        largeTitleBlurRadius = largeTitleBlurRadius,
-        subtitle = subtitle,
-        subtitleColor = subtitleColor,
-        navigationIcon = navigationIcon,
-        actions = actionsRow,
-        titlePadding = titlePadding,
-        navigationIconPadding = navigationIconPadding,
-        actionIconPadding = actionIconPadding,
-        scrollBehavior = scrollBehavior,
-        modifier = modifier,
-        defaultWindowInsetsPadding = defaultWindowInsetsPadding,
+        centerObstructionStart = centerObstructionStart,
         bottomContent = bottomContent,
     )
 }
@@ -267,6 +198,7 @@ fun SmallTopAppBar(
     titlePadding: Dp = TopAppBarDefaults.TitlePadding,
     navigationIconPadding: Dp = TopAppBarDefaults.NavigationIconPadding,
     actionIconPadding: Dp = TopAppBarDefaults.ActionIconPadding,
+    centerObstructionStart: Dp = Dp.Unspecified,
     bottomContent: @Composable () -> Unit = {},
 ) {
     SideEffect {
@@ -306,6 +238,7 @@ fun SmallTopAppBar(
         actionIconPadding = actionIconPadding,
         modifier = modifier,
         defaultWindowInsetsPadding = defaultWindowInsetsPadding,
+        centerObstructionStart = centerObstructionStart,
         bottomContent = bottomContent,
     )
 }
@@ -335,13 +268,17 @@ fun MiuixScrollBehavior(
     canScroll: () -> Boolean = { true },
     snapAnimationSpec: AnimationSpec<Float>? = spring(stiffness = 2500f),
     flingAnimationSpec: DecayAnimationSpec<Float>? = rememberSplineBasedDecay(),
-): ScrollBehavior = remember(state, canScroll, snapAnimationSpec, flingAnimationSpec) {
-    ExitUntilCollapsedScrollBehavior(
-        state = state,
-        snapAnimationSpec = snapAnimationSpec,
-        flingAnimationSpec = flingAnimationSpec,
-        canScroll = canScroll,
-    )
+): ScrollBehavior {
+    val coroutineScope = rememberCoroutineScope()
+    return remember(state, canScroll, snapAnimationSpec, flingAnimationSpec, coroutineScope) {
+        ExitUntilCollapsedScrollBehavior(
+            state = state,
+            snapAnimationSpec = snapAnimationSpec,
+            flingAnimationSpec = flingAnimationSpec,
+            canScroll = canScroll,
+            coroutineScope = coroutineScope,
+        )
+    }
 }
 
 /**
@@ -386,7 +323,11 @@ class TopAppBarState(
      *
      * Use this limit to coerce the [heightOffset] value when it's updated.
      */
-    var heightOffsetLimit = initialHeightOffsetLimit
+    var heightOffsetLimit: Float
+        get() = _heightOffsetLimit.floatValue
+        set(newLimit) {
+            _heightOffsetLimit.floatValue = newLimit
+        }
 
     /**
      * The top app bar's current height offset in pixels. This height offset is applied to the fixed
@@ -485,6 +426,7 @@ class TopAppBarState(
             )
     }
 
+    private var _heightOffsetLimit = mutableFloatStateOf(initialHeightOffsetLimit)
     private var _heightOffset = mutableFloatStateOf(initialHeightOffset)
 }
 
@@ -492,6 +434,9 @@ class TopAppBarState(
 object TopAppBarDefaults {
     /** The default horizontal padding of the title and large title. */
     val TitlePadding = 26.dp
+
+    /** The spacing between the title and adjacent controls. */
+    val TitleControlSpacing = 12.dp
 
     /** The default start padding of the navigation icon. */
     val NavigationIconPadding = 16.dp
@@ -570,8 +515,29 @@ private class ExitUntilCollapsedScrollBehavior(
     override val snapAnimationSpec: AnimationSpec<Float>?,
     override val flingAnimationSpec: DecayAnimationSpec<Float>?,
     val canScroll: () -> Boolean = { true },
+    private val coroutineScope: CoroutineScope? = null,
 ) : ScrollBehavior {
     override val isPinned: Boolean = false
+    private var idleSettleJob: Job? = null
+    internal var inputTracker: TopAppBarInputTracker? = null
+
+    private fun scheduleIdleSettle() {
+        if (inputTracker?.allowIdleSettle != true) {
+            idleSettleJob?.cancel()
+            return
+        }
+        if (snapAnimationSpec == null || coroutineScope == null) return
+        if (state.collapsedFraction < 0.01f || state.collapsedFraction > 0.99f) {
+            idleSettleJob?.cancel()
+            return
+        }
+        idleSettleJob?.cancel()
+        idleSettleJob = coroutineScope.launch {
+            delay(180L)
+            settleAppBar(state, 0f, flingAnimationSpec, snapAnimationSpec)
+        }
+    }
+
     override var nestedScrollConnection =
         object : NestedScrollConnection {
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
@@ -580,6 +546,7 @@ private class ExitUntilCollapsedScrollBehavior(
                 val prevHeightOffset = state.heightOffset
                 state.heightOffset += available.y
                 return if (prevHeightOffset != state.heightOffset) {
+                    scheduleIdleSettle()
                     // We're in the middle of top app bar collapse or expand.
                     // Consume only the scroll on the Y axis.
                     available.copy(x = 0f)
@@ -600,6 +567,9 @@ private class ExitUntilCollapsedScrollBehavior(
                     // When scrolling up, just update the state's height offset.
                     val oldHeightOffset = state.heightOffset
                     state.heightOffset += consumed.y
+                    if (oldHeightOffset != state.heightOffset) {
+                        scheduleIdleSettle()
+                    }
                     return Offset(0f, state.heightOffset - oldHeightOffset)
                 }
 
@@ -608,12 +578,16 @@ private class ExitUntilCollapsedScrollBehavior(
                     // recorded as available delta Y in the pre-scroll.
                     val oldHeightOffset = state.heightOffset
                     state.heightOffset += available.y
+                    if (oldHeightOffset != state.heightOffset) {
+                        scheduleIdleSettle()
+                    }
                     return Offset(0f, state.heightOffset - oldHeightOffset)
                 }
                 return Offset.Zero
             }
 
             override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
+                idleSettleJob?.cancel()
                 if (available.y > 0) {
                     // Reset the total content offset to zero when scrolling all the way down. This
                     // will eliminate some float precision inaccuracies.
@@ -712,12 +686,12 @@ private suspend fun settleAppBar(
  *   and writes the matching `heightOffsetLimit` from the large title's measured height.
  * @param modifier the [Modifier] to be applied to this layout.
  * @param largeTitle the large title of the [TopAppBar], if not specified, it will be the same as title.
- * @param largeTitleBlurRadius how far the large title blurs out as it collapses.
+ * @param titleBlurRadius maximum blur radius applied during title collapse/expand transitions.
  * @param defaultWindowInsetsPadding whether to apply default window insets padding to the [TopAppBar].
  * @param bottomContent the composable content displayed below the title bar area.
  */
 @Composable
-private fun TopAppBarLayout(
+fun TopAppBarLayout(
     title: String,
     color: Color,
     titleColor: Color,
@@ -731,13 +705,19 @@ private fun TopAppBarLayout(
     actionIconPadding: Dp,
     scrollBehavior: ScrollBehavior?,
     modifier: Modifier = Modifier,
+    expandable: Boolean = true,
     largeTitle: String = title,
-    largeTitleBlurRadius: Dp = 0.dp,
+    titleBlurRadius: Dp = 0.dp,
     defaultWindowInsetsPadding: Boolean = true,
     titleAlpha: () -> Float = { 1f },
+    centerObstructionStart: Dp = Dp.Unspecified,
     bottomContent: @Composable () -> Unit = {},
 ) {
     val titleClip = remember { TopAppBarTitleClip() }
+    val inputTracker = LocalTopAppBarInputTracker.current
+    SideEffect {
+        (scrollBehavior as? ExitUntilCollapsedScrollBehavior)?.inputTracker = inputTracker
+    }
     // Producer lambdas — reads stay in layout/draw phases so scroll never recomposes this subtree.
     val scrolledOffset = remember(scrollBehavior) {
         { scrollBehavior?.state?.heightOffset ?: 0f }
@@ -756,17 +736,23 @@ private fun TopAppBarLayout(
             1f - largeTitleFade()
         }
     }
-    val updateHeightOffsetLimit = remember(scrollBehavior) {
+    val updateHeightOffsetLimit = remember(scrollBehavior, expandable) {
         { height: Int ->
             scrollBehavior?.state?.let { state ->
-                val limit = -height.toFloat()
-                if (state.heightOffsetLimit != limit) {
-                    val restoringFromSmallTopAppBar = state.pinnedBySmallTopAppBar
-                    state.heightOffsetLimit = limit
-                    // A pinned small bar retains contentOffset while its own height stays fixed.
-                    if (restoringFromSmallTopAppBar) {
-                        state.heightOffset = if (state.contentOffset < 0f) limit else 0f
-                        state.pinnedBySmallTopAppBar = false
+                if (!expandable) {
+                    state.pinnedBySmallTopAppBar = true
+                    state.heightOffsetLimit = 0f
+                    state.heightOffset = 0f
+                } else {
+                    val limit = -height.toFloat()
+                    if (state.heightOffsetLimit != limit) {
+                        val restoringFromSmallTopAppBar = state.pinnedBySmallTopAppBar
+                        state.heightOffsetLimit = limit
+                        // A pinned small bar retains contentOffset while its own height stays fixed.
+                        if (restoringFromSmallTopAppBar) {
+                            state.heightOffset = if (state.contentOffset < 0f) limit else 0f
+                            state.pinnedBySmallTopAppBar = false
+                        }
                     }
                 }
             }
@@ -774,10 +760,10 @@ private fun TopAppBarLayout(
         }
     }
 
-    // Boolean derivedStateOf invalidates only on flip → the spring fires once per crossing, not per frame.
-    val smallTitleVisible by remember(scrollBehavior) {
-        derivedStateOf {
-            scrollBehavior?.state?.let { state ->
+    // Boolean computedStateOf invalidates only on flip → the spring fires once per crossing, not per frame.
+    val smallTitleVisible by remember(scrollBehavior, expandable) {
+        computedStateOf {
+            !expandable || scrollBehavior?.state?.let { state ->
                 if (state.pinnedBySmallTopAppBar) {
                     state.contentOffset < 0f
                 } else {
@@ -800,6 +786,8 @@ private fun TopAppBarLayout(
             launch { smallTitleTranslationY.animateTo(20f, hideSpec) }
         }
     }
+    val alignmentState = rememberTitleAlignmentState()
+    val obstructionState = rememberTitleObstructionTransitionState()
 
     val animatedTitleColor by animateColorAsState(
         targetValue = titleColor,
@@ -827,10 +815,25 @@ private fun TopAppBarLayout(
                 Modifier
                     .layoutId("title")
                     .clipTopAppBarTitle(titleClip) { titleClip.titleOrigin }
-                    .padding(horizontal = titlePadding)
                     .graphicsLayer {
-                        alpha = smallTitleAlpha.value * titleAlpha()
+                        val currentAlpha = smallTitleAlpha.value
+                        val obstructionAlpha = obstructionState.visibilityAlpha.value
+                        alpha = currentAlpha * obstructionAlpha * titleAlpha()
                         translationY = smallTitleTranslationY.value
+                        val blurAmount = maxOf(
+                            (1f - currentAlpha).coerceIn(0f, 1f),
+                            obstructionState.blurFraction.value.coerceIn(0f, 1f),
+                        )
+                        val radius = if (titleBlurRadius > 0.dp) {
+                            titleBlurRadius.toPx() * 0.5f * blurAmount
+                        } else {
+                            0f
+                        }
+                        renderEffect = if (radius > 0.1f) {
+                            BlurEffect(radius, radius, TileMode.Decal)
+                        } else {
+                            null
+                        }
                     },
             ) {
                 Text(
@@ -840,6 +843,7 @@ private fun TopAppBarLayout(
                     fontWeight = FontWeight.Medium,
                     overflow = TextOverflow.Ellipsis,
                     softWrap = false,
+                    onTextLayout = { obstructionState.hasOverflow = it.hasVisualOverflow },
                 )
             }
             Box(
@@ -860,8 +864,8 @@ private fun TopAppBarLayout(
                         // Assigned on every path, including the disabled one: the layer keeps
                         // whatever it was last given, so a radius that drops back to zero would
                         // otherwise leave the last blur on the title for good.
-                        val radius = if (largeTitleBlurRadius > 0.dp) {
-                            largeTitleBlurRadius.toPx() * largeTitleFade()
+                        val radius = if (titleBlurRadius > 0.dp) {
+                            titleBlurRadius.toPx() * largeTitleFade()
                         } else {
                             0f
                         }
@@ -880,18 +884,20 @@ private fun TopAppBarLayout(
                         }
                         .onSizeChanged { updateHeightOffsetLimit(it.height) },
                 ) {
-                    Text(
-                        text = largeTitle,
-                        color = animatedLargeTitleColor,
-                        fontSize = MiuixTheme.textStyles.title1.fontSize,
-                        fontWeight = FontWeight.Normal,
-                    )
-                    if (subtitle.isNotEmpty()) {
+                    if (expandable) {
                         Text(
-                            text = subtitle,
-                            color = animatedSubtitleColor,
-                            style = MiuixTheme.textStyles.body2,
+                            text = largeTitle,
+                            color = animatedLargeTitleColor,
+                            fontSize = MiuixTheme.textStyles.title1.fontSize,
+                            fontWeight = FontWeight.Normal,
                         )
+                        if (subtitle.isNotEmpty()) {
+                            Text(
+                                text = subtitle,
+                                color = animatedSubtitleColor,
+                                style = MiuixTheme.textStyles.body2,
+                            )
+                        }
                     }
                 }
             }
@@ -901,8 +907,24 @@ private fun TopAppBarLayout(
                         .layoutId("smallSubtitle")
                         .clipTopAppBarTitle(titleClip) { titleClip.subtitleOrigin }
                         .graphicsLayer {
-                            alpha = smallTitleAlpha.value * titleAlpha()
+                            val currentAlpha = smallTitleAlpha.value
+                            val obstructionAlpha = obstructionState.visibilityAlpha.value
+                            alpha = currentAlpha * obstructionAlpha * titleAlpha()
                             translationY = smallTitleTranslationY.value
+                            val blurAmount = maxOf(
+                                (1f - currentAlpha).coerceIn(0f, 1f),
+                                obstructionState.blurFraction.value.coerceIn(0f, 1f),
+                            )
+                            val radius = if (titleBlurRadius > 0.dp) {
+                                titleBlurRadius.toPx() * 0.5f * blurAmount
+                            } else {
+                                0f
+                            }
+                            renderEffect = if (radius > 0.1f) {
+                                BlurEffect(radius, radius, TileMode.Decal)
+                            } else {
+                                null
+                            }
                         },
                 ) {
                     Text(
@@ -943,26 +965,36 @@ private fun TopAppBarLayout(
             measurables
                 .fastFirst { it.layoutId == "actionIcons" }
                 .measure(constraints.copy(minWidth = 0, minHeight = 0))
-
-        val maxTitleWidth =
+        val titlePaddingPx = titlePadding.roundToPx()
+        val controlTitleSpacingPx = minOf(titlePaddingPx, TopAppBarDefaults.TitleControlSpacing.roundToPx())
+        val startInset = if (navigationIconPlaceable.width > 0) controlTitleSpacingPx else titlePaddingPx
+        val endInset = if (actionIconsPlaceable.width > 0) controlTitleSpacingPx else titlePaddingPx
+        val hasCenterObstruction = centerObstructionStart != Dp.Unspecified && constraints.maxWidth != Constraints.Infinity
+        val normalTitleMaxWidth =
             if (constraints.maxWidth == Constraints.Infinity) {
                 constraints.maxWidth
             } else {
-                (constraints.maxWidth - navigationIconPlaceable.width - actionIconsPlaceable.width)
+                (constraints.maxWidth - navigationIconPlaceable.width - actionIconsPlaceable.width - startInset - endInset)
                     .coerceAtLeast(0)
             }
-        val titleMaxWidth =
-            if (maxTitleWidth == Constraints.Infinity) {
-                maxTitleWidth
+        val obstructedWidth =
+            if (hasCenterObstruction) {
+                val obstructionLimit = centerObstructionStart.roundToPx() - controlTitleSpacingPx
+                val startEdge = navigationIconPlaceable.width + startInset
+                val available = (obstructionLimit - startEdge).coerceAtLeast(0)
+                if (available < MinTitleWidth.roundToPx()) 0 else available
             } else {
-                (maxTitleWidth * TITLE_WIDTH_FRACTION).fastRoundToInt()
+                Int.MAX_VALUE
             }
-
+        val titleMaxWidth = obstructionState.resolveMeasureMaxWidth(
+            hasCenterObstruction = hasCenterObstruction,
+            normalMaxWidth = normalTitleMaxWidth,
+            obstructedWidth = obstructedWidth,
+        )
         val titlePlaceable =
             measurables
                 .fastFirst { it.layoutId == "title" }
                 .measure(constraints.copy(minWidth = 0, maxWidth = titleMaxWidth, minHeight = 0))
-
         val largeTitlePlaceable =
             measurables
                 .fastFirst { it.layoutId == "largeTitle" }
@@ -978,7 +1010,7 @@ private fun TopAppBarLayout(
             measurables
                 .firstOrNull { it.layoutId == "smallSubtitle" }
                 ?.measure(constraints.copy(minWidth = 0, maxWidth = titleMaxWidth, minHeight = 0))
-
+        obstructionState.currentContentWidth = maxOf(titlePlaceable.width, smallSubtitlePlaceable?.width ?: 0)
         val bottomContentPlaceable =
             measurables
                 .fastFirst { it.layoutId == "bottomContent" }
@@ -1006,7 +1038,8 @@ private fun TopAppBarLayout(
         val verticalCenter = collapsedHeight / 2
         val smallSubtitleHeight = smallSubtitlePlaceable?.height ?: 0
         val smallTitleGroupHeight = titlePlaceable.height + smallSubtitleHeight
-        val smallTitleGroupTop = verticalCenter - if (smallSubtitlePlaceable != null) smallTitleGroupHeight / 2 else titlePlaceable.height / 2
+        val smallTitleGroupTop =
+            verticalCenter - if (smallSubtitlePlaceable != null) smallTitleGroupHeight / 2 else titlePlaceable.height / 2
         val smallSubtitleBottom = smallTitleGroupTop + smallTitleGroupHeight
         val expandedBottomPadding = if (smallSubtitlePlaceable != null) {
             TopAppBarDefaults.SubtitleBottomPadding.roundToPx()
@@ -1024,35 +1057,46 @@ private fun TopAppBarLayout(
                 y = verticalCenter - navigationIconPlaceable.height / 2,
             )
 
-            // Align the collapsed title/subtitle group between the side controls.
+            // Center title/subtitle between side controls, or start-align if it overflows.
             val titleGroupWidth = maxOf(titlePlaceable.width, smallSubtitlePlaceable?.width ?: 0)
-            val leadingControlWidth = if (layoutDirection == LayoutDirection.Ltr) {
-                navigationIconPlaceable.width
+            val leadingControlBounds = if (layoutDirection == LayoutDirection.Ltr) {
+                navigationIconPlaceable.width + startInset
             } else {
-                actionIconsPlaceable.width
+                actionIconsPlaceable.width + endInset
             }
-            val trailingControlWidth = if (layoutDirection == LayoutDirection.Ltr) {
-                actionIconsPlaceable.width
+            val trailingControlBounds = if (layoutDirection == LayoutDirection.Ltr) {
+                actionIconsPlaceable.width + endInset
             } else {
-                navigationIconPlaceable.width
+                navigationIconPlaceable.width + startInset
             }
-            var groupX = (constraints.maxWidth - titleGroupWidth) / 2
-            if (groupX < leadingControlWidth) {
-                groupX = leadingControlWidth
-            } else if (groupX + titleGroupWidth > constraints.maxWidth - trailingControlWidth) {
-                groupX = constraints.maxWidth - trailingControlWidth - titleGroupWidth
+            val centeredGroupX = (constraints.maxWidth - titleGroupWidth) / 2
+            val canCenter = !hasCenterObstruction &&
+                centeredGroupX >= leadingControlBounds &&
+                centeredGroupX + titleGroupWidth <= constraints.maxWidth - trailingControlBounds
+            val alignmentFraction = alignmentState.resolveFraction(canCenter)
+            val centeredTitleX = centeredGroupX + (titleGroupWidth - titlePlaceable.width) / 2
+            val centeredSubtitleX = centeredGroupX + (titleGroupWidth - (smallSubtitlePlaceable?.width ?: 0)) / 2
+            val startTitleX = if (layoutDirection == LayoutDirection.Ltr) {
+                leadingControlBounds
+            } else {
+                constraints.maxWidth - trailingControlBounds - titlePlaceable.width
             }
+            val startSubtitleX = if (layoutDirection == LayoutDirection.Ltr) {
+                leadingControlBounds
+            } else {
+                constraints.maxWidth - trailingControlBounds - (smallSubtitlePlaceable?.width ?: 0)
+            }
+            val titleX = lerp(startTitleX, centeredTitleX, alignmentFraction)
+            val subtitleX = lerp(startSubtitleX, centeredSubtitleX, alignmentFraction)
+            if (titleMaxWidth > 0 && obstructionState.visibilityAlpha.value > 0.001f) {
+                titleClip.titleOrigin = IntOffset(titleX, smallTitleGroupTop)
+                titlePlaceable.place(x = titleX, y = smallTitleGroupTop)
 
-            val titleX = groupX + (titleGroupWidth - titlePlaceable.width) / 2
-            val titleY = smallTitleGroupTop
-            titleClip.titleOrigin = IntOffset(titleX, titleY)
-            titlePlaceable.place(x = titleX, y = titleY)
-
-            smallSubtitlePlaceable?.let { subtitle ->
-                val subtitleX = groupX + (titleGroupWidth - subtitle.width) / 2
-                val subtitleY = smallTitleGroupTop + titlePlaceable.height
-                titleClip.subtitleOrigin = IntOffset(subtitleX, subtitleY)
-                subtitle.place(x = subtitleX, y = subtitleY)
+                smallSubtitlePlaceable?.let { subtitle ->
+                    val subtitleY = smallTitleGroupTop + titlePlaceable.height
+                    titleClip.subtitleOrigin = IntOffset(subtitleX, subtitleY)
+                    subtitle.place(x = subtitleX, y = subtitleY)
+                }
             }
 
             // Action icons
@@ -1134,6 +1178,7 @@ private fun SmallTopAppBarLayout(
     modifier: Modifier = Modifier,
     defaultWindowInsetsPadding: Boolean = true,
     bottomContent: @Composable () -> Unit = {},
+    centerObstructionStart: Dp = Dp.Unspecified,
 ) {
     val animatedTitleColor by animateColorAsState(
         targetValue = titleColor,
@@ -1143,6 +1188,7 @@ private fun SmallTopAppBarLayout(
         targetValue = subtitleColor,
         animationSpec = tween(durationMillis = 50),
     )
+    val alignmentState = rememberTitleAlignmentState()
 
     Layout(
         {
@@ -1153,11 +1199,7 @@ private fun SmallTopAppBarLayout(
             ) {
                 navigationIcon()
             }
-            Box(
-                Modifier
-                    .layoutId("title")
-                    .padding(horizontal = titlePadding),
-            ) {
+            Box(Modifier.layoutId("title")) {
                 Text(
                     text = title,
                     color = animatedTitleColor,
@@ -1215,20 +1257,27 @@ private fun SmallTopAppBarLayout(
                 .fastFirst { it.layoutId == "actionIcons" }
                 .measure(constraints.copy(minWidth = 0, minHeight = 0))
 
-        val maxTitleWidth =
+        val titlePaddingPx = titlePadding.roundToPx()
+        val controlTitleSpacingPx = minOf(titlePaddingPx, TopAppBarDefaults.TitleControlSpacing.roundToPx())
+        val startInset = if (navigationIconPlaceable.width > 0) controlTitleSpacingPx else titlePaddingPx
+        val endInset = if (actionIconsPlaceable.width > 0) controlTitleSpacingPx else titlePaddingPx
+        val hasCenterObstruction = centerObstructionStart != Dp.Unspecified && constraints.maxWidth != Constraints.Infinity
+        val normalTitleMaxWidth =
             if (constraints.maxWidth == Constraints.Infinity) {
                 constraints.maxWidth
             } else {
-                (constraints.maxWidth - navigationIconPlaceable.width - actionIconsPlaceable.width)
+                (constraints.maxWidth - navigationIconPlaceable.width - actionIconsPlaceable.width - startInset - endInset)
                     .coerceAtLeast(0)
             }
         val titleMaxWidth =
-            if (maxTitleWidth == Constraints.Infinity) {
-                maxTitleWidth
+            if (hasCenterObstruction) {
+                val obstructionLimit = centerObstructionStart.roundToPx() - controlTitleSpacingPx
+                val startEdge = navigationIconPlaceable.width + startInset
+                val available = (obstructionLimit - startEdge).coerceAtLeast(0)
+                if (available < MinTitleWidth.roundToPx()) 0 else minOf(normalTitleMaxWidth, available)
             } else {
-                (maxTitleWidth * TITLE_WIDTH_FRACTION).fastRoundToInt()
+                normalTitleMaxWidth
             }
-
         val titlePlaceable =
             measurables
                 .fastFirst { it.layoutId == "title" }
@@ -1238,7 +1287,6 @@ private fun SmallTopAppBarLayout(
             measurables
                 .firstOrNull { it.layoutId == "subtitle" }
                 ?.measure(constraints.copy(minWidth = 0, maxWidth = titleMaxWidth, minHeight = 0))
-
         val bottomContentPlaceable =
             measurables
                 .fastFirst { it.layoutId == "bottomContent" }
@@ -1261,34 +1309,53 @@ private fun SmallTopAppBarLayout(
                 y = verticalCenter - navigationIconPlaceable.height / 2,
             )
 
-            // Align the title/subtitle group between the side controls.
+            // Center title/subtitle between side controls, or start-align if it overflows.
             val titleGroupWidth = maxOf(titlePlaceable.width, subtitlePlaceable?.width ?: 0)
-            val leadingControlWidth = if (layoutDirection == LayoutDirection.Ltr) {
-                navigationIconPlaceable.width
+            val leadingControlBounds = if (layoutDirection == LayoutDirection.Ltr) {
+                navigationIconPlaceable.width + startInset
             } else {
-                actionIconsPlaceable.width
+                actionIconsPlaceable.width + endInset
             }
-            val trailingControlWidth = if (layoutDirection == LayoutDirection.Ltr) {
-                actionIconsPlaceable.width
+            val trailingControlBounds = if (layoutDirection == LayoutDirection.Ltr) {
+                actionIconsPlaceable.width + endInset
             } else {
-                navigationIconPlaceable.width
+                navigationIconPlaceable.width + startInset
             }
-            var groupX = (constraints.maxWidth - titleGroupWidth) / 2
-            if (groupX < leadingControlWidth) {
-                groupX = leadingControlWidth
-            } else if (groupX + titleGroupWidth > constraints.maxWidth - trailingControlWidth) {
-                groupX = constraints.maxWidth - trailingControlWidth - titleGroupWidth
+            val centeredGroupX = (constraints.maxWidth - titleGroupWidth) / 2
+            val canCenter = !hasCenterObstruction &&
+                centeredGroupX >= leadingControlBounds &&
+                centeredGroupX + titleGroupWidth <= constraints.maxWidth - trailingControlBounds
+            val alignmentFraction = alignmentState.resolveFraction(canCenter)
+            val centeredTitleX = centeredGroupX + (titleGroupWidth - titlePlaceable.width) / 2
+            val centeredSubtitleX = centeredGroupX + (titleGroupWidth - (subtitlePlaceable?.width ?: 0)) / 2
+            val startTitleX = if (layoutDirection == LayoutDirection.Ltr) {
+                leadingControlBounds
+            } else {
+                constraints.maxWidth - trailingControlBounds - titlePlaceable.width
+            }
+            val startSubtitleX = if (layoutDirection == LayoutDirection.Ltr) {
+                leadingControlBounds
+            } else {
+                constraints.maxWidth - trailingControlBounds - (subtitlePlaceable?.width ?: 0)
+            }
+            val titleX = lerp(startTitleX, centeredTitleX, alignmentFraction)
+            val subtitleX = lerp(startSubtitleX, centeredSubtitleX, alignmentFraction)
+            if (!hasCenterObstruction || titleMaxWidth > 0) {
+                titlePlaceable.place(
+                    x = titleX,
+                    y = titleGroupTop,
+                )
+
+                subtitlePlaceable?.place(
+                    x = subtitleX,
+                    y = subtitleY,
+                )
             }
 
-            val titleX = groupX + (titleGroupWidth - titlePlaceable.width) / 2
-            titlePlaceable.place(
-                x = titleX,
-                y = titleGroupTop,
-            )
-
-            subtitlePlaceable?.place(
-                x = groupX + (titleGroupWidth - subtitlePlaceable.width) / 2,
-                y = subtitleY,
+            // Action icons
+            actionIconsPlaceable.placeRelative(
+                x = constraints.maxWidth - actionIconsPlaceable.width,
+                y = verticalCenter - actionIconsPlaceable.height / 2,
             )
 
             // Bottom content (below subtitle)
@@ -1297,5 +1364,146 @@ private fun SmallTopAppBarLayout(
     }
 }
 
-// Slack so the centred title isn't butted against nav/actions.
-private const val TITLE_WIDTH_FRACTION = 0.9
+private val MinTitleWidth = 48.dp
+
+private class TitleAlignmentState {
+    var initialized = false
+    var isCentered by mutableStateOf(false)
+    var hasAnimatedOnce = false
+    val progress = Animatable(0f, visibilityThreshold = 0.0005f)
+
+    fun resolveFraction(canCenter: Boolean): Float = if (!initialized) {
+        initialized = true
+        isCentered = canCenter
+        if (canCenter) 1f else 0f
+    } else {
+        if (isCentered != canCenter) {
+            isCentered = canCenter
+        }
+        if (hasAnimatedOnce) {
+            progress.value
+        } else if (canCenter) {
+            1f
+        } else {
+            0f
+        }
+    }
+}
+
+@Composable
+private fun rememberTitleAlignmentState(): TitleAlignmentState {
+    val state = remember { TitleAlignmentState() }
+    LaunchedEffect(state.isCentered) {
+        val target = if (state.isCentered) 1f else 0f
+        if (!state.hasAnimatedOnce) {
+            state.hasAnimatedOnce = true
+            state.progress.snapTo(target)
+        } else {
+            state.progress.animateTo(
+                target,
+                folmeSpring(damping = 1.0f, response = 0.35f, visibilityThreshold = 0.0005f),
+            )
+        }
+    }
+    return state
+}
+
+private class TitleObstructionTransitionState {
+    var initialized = false
+    var hasAnimatedOnce = false
+    var activeObstructed = false
+    var targetObstructed by mutableStateOf(false)
+    var targetObstructedWidth by mutableIntStateOf(Int.MAX_VALUE)
+    var activeLimit by mutableIntStateOf(Int.MAX_VALUE)
+    var lastVisibleLimit = Int.MAX_VALUE
+    var currentNormalMaxWidth = 0
+    var currentContentWidth = 0
+    var hasOverflow = false
+    val blurFraction = Animatable(0f)
+    val visibilityAlpha = Animatable(1f)
+
+    fun resolveMeasureMaxWidth(
+        hasCenterObstruction: Boolean,
+        normalMaxWidth: Int,
+        obstructedWidth: Int,
+    ): Int {
+        currentNormalMaxWidth = normalMaxWidth
+        if (!initialized) {
+            initialized = true
+            activeObstructed = hasCenterObstruction
+            targetObstructed = hasCenterObstruction
+            targetObstructedWidth = obstructedWidth
+            activeLimit = obstructedWidth
+            if (obstructedWidth > 0) lastVisibleLimit = obstructedWidth
+            return if (obstructedWidth == 0) 0 else minOf(normalMaxWidth, obstructedWidth)
+        }
+        if (!hasCenterObstruction && !activeObstructed && targetObstructedWidth == activeLimit) {
+            return normalMaxWidth
+        }
+        if (targetObstructed != hasCenterObstruction || targetObstructedWidth != obstructedWidth) {
+            targetObstructed = hasCenterObstruction
+            targetObstructedWidth = obstructedWidth
+        }
+        val effectiveLimit = if (activeLimit > 0) activeLimit else lastVisibleLimit
+        return minOf(normalMaxWidth, effectiveLimit)
+    }
+}
+
+@Composable
+private fun rememberTitleObstructionTransitionState(): TitleObstructionTransitionState {
+    val state = remember { TitleObstructionTransitionState() }
+    LaunchedEffect(state.targetObstructed, state.targetObstructedWidth) {
+        if (!state.hasAnimatedOnce) {
+            state.hasAnimatedOnce = true
+            state.visibilityAlpha.snapTo(if (state.targetObstructedWidth > 0) 1f else 0f)
+            state.blurFraction.snapTo(0f)
+            return@LaunchedEffect
+        }
+        val nextLimit = state.targetObstructedWidth
+        if (nextLimit == 0) {
+            val hideSpec = folmeSpring<Float>(damping = 1.0f, response = 0.15f)
+            coroutineScope {
+                launch { state.blurFraction.animateTo(1f, hideSpec) }
+                launch { state.visibilityAlpha.animateTo(0f, hideSpec) }
+            }
+            state.activeObstructed = state.targetObstructed
+            state.activeLimit = 0
+        } else if (state.activeLimit == 0) {
+            state.activeObstructed = state.targetObstructed
+            state.activeLimit = nextLimit
+            state.lastVisibleLimit = nextLimit
+            val showSpec = folmeSpring<Float>(damping = 1.0f, response = 0.3f)
+            coroutineScope {
+                launch { state.visibilityAlpha.animateTo(1f, showSpec) }
+                launch { state.blurFraction.animateTo(0f, showSpec) }
+            }
+        } else {
+            val nextMaxWidth = minOf(state.currentNormalMaxWidth, nextLimit)
+            if (state.hasOverflow || state.currentContentWidth > nextMaxWidth) {
+                state.blurFraction.snapTo(1f)
+                state.visibilityAlpha.snapTo(0.25f)
+                state.activeObstructed = state.targetObstructed
+                state.activeLimit = nextLimit
+                state.lastVisibleLimit = nextLimit
+                val restoreSpec = folmeSpring<Float>(damping = 1.0f, response = 0.35f)
+                coroutineScope {
+                    launch { state.blurFraction.animateTo(0f, restoreSpec) }
+                    launch { state.visibilityAlpha.animateTo(1f, restoreSpec) }
+                }
+            } else {
+                state.activeObstructed = state.targetObstructed
+                state.activeLimit = nextLimit
+                state.lastVisibleLimit = nextLimit
+                state.blurFraction.snapTo(0f)
+                state.visibilityAlpha.snapTo(1f)
+            }
+        }
+    }
+    return state
+}
+
+internal class TopAppBarInputTracker {
+    var allowIdleSettle: Boolean = false
+}
+
+internal val LocalTopAppBarInputTracker = staticCompositionLocalOf<TopAppBarInputTracker?> { null }

@@ -8,6 +8,7 @@ import io.novelia.app.data.appDb
 import io.novelia.app.data.entities.Book
 import io.novelia.app.data.entities.HttpTTS
 import io.novelia.app.domain.model.ReadAloudTimerState
+import io.novelia.app.help.readaloud.playback.PlaybackSpeedLimits
 import io.novelia.app.service.BaseReadAloudService
 import io.novelia.app.service.HttpReadAloudService
 import io.novelia.app.service.TTSReadAloudService
@@ -38,6 +39,10 @@ object ReadAloud {
     }
     private var aloudClass: Class<*> = getReadAloudClass()
     var httpTTS: HttpTTS? = null
+
+    /** HTTP read-aloud uses ExoPlayer; system TTS keeps the engine limit. */
+    val maxPlaybackSpeed: Float
+        get() = if (httpTTS != null) PlaybackSpeedLimits.EXOPLAYER_MAX else PlaybackSpeedLimits.SYSTEM_TTS_MAX
 
     /** 当前朗读服务类（对比语言切换后是否需要换服务实例用）。 */
     val currentClass: Class<*> get() = aloudClass

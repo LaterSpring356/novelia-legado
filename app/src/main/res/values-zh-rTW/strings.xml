@@ -240,6 +240,7 @@
     <string name="bookshelf_px_1">按更新時間</string>
     <string name="bookshelf_px_2">按書名</string>
     <string name="bookshelf_px_3">手動排序</string>
+    <string name="bookshelf_px_6">依本機檔案大小</string>
     <string name="read_type">閱讀方式</string>
     <string name="compose_type">排版</string>
     <string name="del_select">刪除所選</string>
@@ -3374,4 +3375,21 @@
     <string name="bookshelf_series_cover_failed">更新系列封面失敗</string>
     <string name="bookshelf_series_one_volume">1 卷</string>
     <string name="search_location_failed">搜尋定位失敗</string>
+    <string name="home_header_style">首頁頂部展示樣式</string>
+    <string name="bookshelf_header_style">書架頂部展示樣式</string>
+    <string name="bookshelf_header_hidden">隱藏</string>
+    <string name="bookshelf_header_dimensional">立體書架</string>
+    <string name="bookshelf_header_diagonal">斜列封面</string>
+    <string name="cache_maintenance_action_recover_preview">預覽恢復</string>
+    <string name="cache_maintenance_action_recover">恢復所選</string>
+    <string name="cache_maintenance_action_recovering">正在恢復快取…</string>
+    <string name="cache_maintenance_recover_dialog_title">恢復預覽</string>
+    <string name="cache_maintenance_recover_identical">內容已一致</string>
+    <string name="cache_maintenance_recover_conflict">存在衝突，將略過</string>
+    <string name="cache_maintenance_recover_ready">可恢復</string>
+    <string name="cache_maintenance_result_recover">已恢復 %1$d 項；略過衝突 %2$d 項；失敗 %3$d 項</string>
+    <string name="cache_maintenance_select_one">請先只選擇一本書</string>
+    <string name="cache_maintenance_private_locked">請先解鎖私密書籍，再恢復其快取</string>
+    <string name="export_integrity_invalid_file">%1$s 檔案完整性校驗失敗。</string>
+    <string name="export_integrity_warning">缺失章節 %1$d 個；缺圖 %2$d 張。</string>
 </resources>

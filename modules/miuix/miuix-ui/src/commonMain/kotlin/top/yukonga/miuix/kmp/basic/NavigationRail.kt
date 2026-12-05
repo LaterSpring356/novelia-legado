@@ -68,8 +68,9 @@ import androidx.compose.ui.util.fastRoundToInt
 import androidx.compose.ui.util.lerp
 import top.yukonga.miuix.kmp.anim.folmeSpring
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.basic.Sidebar
+import top.yukonga.miuix.kmp.icon.symbol.Sidebar
 import top.yukonga.miuix.kmp.squircle.squircleBackground
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -82,7 +83,6 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  * @param color The color of the [NavigationRail].
  * @param showDivider Whether to show the divider line between the [NavigationRail] and the content.
  * @param defaultWindowInsetsPadding whether to apply default window insets padding to the [NavigationRail].
- * @param compact Whether to use short-height spacing while preserving icon and font sizes.
  * @param minWidth The minimum width of the [NavigationRail], used for the collapsed state.
  * @param expandedWidth The width of the [NavigationRail] when [expanded] is true.
  * @param scrollState The [ScrollState] of the rail's scrollable content column.
@@ -96,7 +96,6 @@ fun NavigationRail(
     color: Color = MiuixTheme.colorScheme.surface,
     showDivider: Boolean = true,
     defaultWindowInsetsPadding: Boolean = true,
-    compact: Boolean = false,
     minWidth: Dp = NavigationRailDefaults.MinWidth,
     expandedWidth: Dp = NavigationRailDefaults.ExpandedWidth,
     scrollState: ScrollState = rememberScrollState(),
@@ -110,7 +109,6 @@ fun NavigationRail(
         color = color,
         showDivider = showDivider,
         defaultWindowInsetsPadding = defaultWindowInsetsPadding,
-        compact = compact,
         minWidth = minWidth,
         expandedWidth = expandedWidth,
         expandContentDescription = NavigationRailDefaults.ExpandContentDescription,
@@ -132,7 +130,6 @@ fun NavigationRail(
  * @param color The color of the [NavigationRail].
  * @param showDivider Whether to show the divider line between the [NavigationRail] and the content.
  * @param defaultWindowInsetsPadding whether to apply default window insets padding to the [NavigationRail].
- * @param compact Whether to use short-height spacing while preserving icon and font sizes.
  * @param minWidth The minimum width of the [NavigationRail], used for the collapsed state.
  * @param expandedWidth The width of the [NavigationRail] when expanded.
  * @param expandContentDescription The accessible description of the built-in toggle while the rail
@@ -150,7 +147,6 @@ fun NavigationRail(
     color: Color = MiuixTheme.colorScheme.surface,
     showDivider: Boolean = true,
     defaultWindowInsetsPadding: Boolean = true,
-    compact: Boolean = false,
     minWidth: Dp = NavigationRailDefaults.MinWidth,
     expandedWidth: Dp = NavigationRailDefaults.ExpandedWidth,
     expandContentDescription: String = NavigationRailDefaults.ExpandContentDescription,
@@ -166,7 +162,6 @@ fun NavigationRail(
         color = color,
         showDivider = showDivider,
         defaultWindowInsetsPadding = defaultWindowInsetsPadding,
-        compact = compact,
         minWidth = minWidth,
         expandedWidth = expandedWidth,
         expandContentDescription = expandContentDescription,
@@ -184,7 +179,6 @@ private fun NavigationRailImpl(
     color: Color,
     showDivider: Boolean,
     defaultWindowInsetsPadding: Boolean,
-    compact: Boolean,
     minWidth: Dp,
     expandedWidth: Dp,
     expandContentDescription: String,
@@ -209,12 +203,8 @@ private fun NavigationRailImpl(
     } else {
         remember(expanded) { mutableStateOf(if (expanded) 1f else 0f) }
     }
-    val expandInfo = remember(expandProgress, minWidth, compact) {
-        NavigationRailExpandInfo(
-            progress = expandProgress,
-            collapsedWidth = minWidth,
-            itemVerticalPadding = if (compact) 4.dp else NavigationRailDefaults.ItemVerticalPadding,
-        )
+    val expandInfo = remember(expandProgress, minWidth) {
+        NavigationRailExpandInfo(progress = expandProgress, collapsedWidth = minWidth)
     }
     Row(
         // Background is painted before the insets padding so the rail color extends under the
@@ -258,7 +248,7 @@ private fun NavigationRailImpl(
                     },
                 )
                 .selectableGroup()
-                .padding(vertical = if (compact) 8.dp else NavigationRailDefaults.VerticalPadding),
+                .padding(vertical = NavigationRailDefaults.VerticalPadding),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Top,
         ) {
@@ -269,13 +259,11 @@ private fun NavigationRailImpl(
                     expandContentDescription = expandContentDescription,
                     collapseContentDescription = collapseContentDescription,
                 )
-                val spacing = if (compact) 8.dp else NavigationRailDefaults.HeaderSpacing
-                Spacer(modifier = Modifier.height(spacing))
+                Spacer(modifier = Modifier.height(NavigationRailDefaults.HeaderSpacing))
             }
             if (header != null) {
                 header()
-                val spacing = if (compact) 8.dp else NavigationRailDefaults.HeaderSpacing
-                Spacer(modifier = Modifier.height(spacing))
+                Spacer(modifier = Modifier.height(NavigationRailDefaults.HeaderSpacing))
             }
             CompositionLocalProvider(
                 LocalNavigationRailExpandInfo provides (if (isExpandable || expanded) expandInfo else null),
@@ -320,7 +308,7 @@ private fun NavigationRailExpandToggle(
     ) {
         Icon(
             modifier = Modifier.size(NavigationRailDefaults.IconSize),
-            imageVector = MiuixIcons.Basic.Sidebar,
+            painter = rememberSymbolPainter(MiuixIcons.Symbol.Sidebar),
             contentDescription = if (state.isExpanded) collapseContentDescription else expandContentDescription,
             tint = MiuixTheme.colorScheme.onSurfaceContainer,
         )
@@ -529,7 +517,7 @@ private fun NavigationRailItemExpandable(
             val labelW = labelPlaceable.width
             val labelH = labelPlaceable.height
 
-            val topPad = info.itemVerticalPadding.roundToPx()
+            val topPad = NavigationRailDefaults.ItemVerticalPadding.roundToPx()
             val collapsedSpacing = NavigationRailDefaults.IconTextSpacing.roundToPx()
             val collapsedIndVPad = NavigationRailDefaults.CollapsedIndicatorVerticalPadding.roundToPx()
             val expandedVPad = NavigationRailDefaults.ExpandedItemContentVerticalPadding.roundToPx()
@@ -589,14 +577,47 @@ private fun NavigationRailItemLabel(
     fontWeight: FontWeight,
     modifier: Modifier = Modifier,
 ) {
-    val fraction = info.progress.value.coerceIn(0f, 1f)
     val collapsedSp = NavigationRailDefaults.LabelFontSize.value
     val expandedSp = NavigationRailDefaults.ExpandedLabelFontSize.value
+    val minScale = collapsedSp / expandedSp
+    val progress = info.progress
     Text(
         text = label,
-        modifier = modifier,
+        modifier = modifier.layout { measurable, constraints ->
+            val fraction = progress.value.coerceIn(0f, 1f)
+            val scale = lerp(minScale, 1f, fraction)
+            val childMaxWidth = if (constraints.hasBoundedWidth) {
+                (constraints.maxWidth / scale).fastRoundToInt().coerceAtLeast(0)
+            } else {
+                Constraints.Infinity
+            }
+            val childMaxHeight = if (constraints.hasBoundedHeight) {
+                (constraints.maxHeight / scale).fastRoundToInt().coerceAtLeast(0)
+            } else {
+                Constraints.Infinity
+            }
+            val placeable = measurable.measure(
+                Constraints(
+                    minWidth = 0,
+                    maxWidth = childMaxWidth,
+                    minHeight = 0,
+                    maxHeight = childMaxHeight,
+                ),
+            )
+            val scaledW = (placeable.width * scale).fastRoundToInt().coerceAtMost(constraints.maxWidth)
+            val scaledH = (placeable.height * scale).fastRoundToInt().coerceAtMost(constraints.maxHeight)
+            layout(scaledW, scaledH) {
+                placeable.placeWithLayer(
+                    x = ((scaledW - placeable.width) * 0.5f).fastRoundToInt(),
+                    y = ((scaledH - placeable.height) * 0.5f).fastRoundToInt(),
+                ) {
+                    scaleX = scale
+                    scaleY = scale
+                }
+            }
+        },
         color = tint,
-        fontSize = lerp(collapsedSp, expandedSp, fraction).sp,
+        fontSize = NavigationRailDefaults.ExpandedLabelFontSize,
         fontWeight = fontWeight,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
@@ -673,7 +694,6 @@ object NavigationRailDefaults {
 internal class NavigationRailExpandInfo(
     val progress: State<Float>,
     val collapsedWidth: Dp,
-    val itemVerticalPadding: Dp = NavigationRailDefaults.ItemVerticalPadding,
 )
 
 /**

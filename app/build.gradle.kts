@@ -38,7 +38,9 @@ val projectVersionCode = System.getenv("APP_VERSION_CODE")?.toIntOrNull()
     ?: 32_640
 
 android {
+    // Compose 1.13 与 Miuix 的 AAR 元数据要求 Android 37.1/37.2。
     compileSdk = 37
+    compileSdkMinor = 2
     namespace = "io.novelia.app"
 
     signingConfigs {

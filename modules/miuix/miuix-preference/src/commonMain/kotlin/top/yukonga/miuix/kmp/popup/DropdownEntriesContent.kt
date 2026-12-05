@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import top.yukonga.miuix.kmp.basic.DropdownColors
@@ -30,6 +31,9 @@ internal fun DropdownEntriesPopupContent(
         val lastItemIdx = entry.items.lastIndex
         val isFirstEntry = entryIdx == 0
         val isLastEntry = entryIdx == lastEntryIdx
+        val onEntryClick = remember(entryIdx, onItemClick) {
+            { idx: Int -> onItemClick(entryIdx, idx) }
+        }
         entry.items.forEachIndexed { itemIdx, option ->
             key(entryIdx, itemIdx) {
                 DropdownImpl(
@@ -41,7 +45,7 @@ internal fun DropdownEntriesPopupContent(
                     enabled = entry.enabled && option.enabled,
                     isFirst = isFirstEntry && itemIdx == 0,
                     isLast = isLastEntry && itemIdx == lastItemIdx,
-                    onSelectedIndexChange = { idx -> onItemClick(entryIdx, idx) },
+                    onSelectedIndexChange = onEntryClick,
                 )
             }
         }
@@ -67,8 +71,15 @@ internal fun LazyListScope.dropdownEntriesDialogItems(
 ) {
     val lastEntryIdx = entries.lastIndex
     entries.forEachIndexed { entryIdx, entry ->
-        items(entry.items.size, key = { itemIdx -> "$entryIdx-$itemIdx" }) { itemIdx ->
+        items(
+            count = entry.items.size,
+            key = { itemIdx -> "$entryIdx-$itemIdx" },
+            contentType = { "item" },
+        ) { itemIdx ->
             val item = entry.items[itemIdx]
+            val onEntryClick = remember(entryIdx, onItemClick) {
+                { idx: Int -> onItemClick(entryIdx, idx) }
+            }
             DropdownImpl(
                 item = item,
                 optionSize = entry.items.size,
@@ -77,11 +88,14 @@ internal fun LazyListScope.dropdownEntriesDialogItems(
                 dropdownColors = dropdownColors,
                 enabled = entry.enabled && item.enabled,
                 dialogMode = true,
-                onSelectedIndexChange = { idx -> onItemClick(entryIdx, idx) },
+                onSelectedIndexChange = onEntryClick,
             )
         }
         if (entryIdx != lastEntryIdx) {
-            item(key = "divider-$entryIdx") {
+            item(
+                key = "divider-$entryIdx",
+                contentType = "divider",
+            ) {
                 HorizontalDivider(
                     modifier = Modifier
                         .padding(horizontal = 20.dp, vertical = 4.dp),

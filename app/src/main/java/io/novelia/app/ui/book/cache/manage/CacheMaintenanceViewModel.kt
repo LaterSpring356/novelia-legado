@@ -1,6 +1,8 @@
 package io.novelia.app.ui.book.cache.manage
 
 import androidx.lifecycle.ViewModel
+import io.novelia.app.R
+import io.novelia.app.domain.model.RecoveredChapterCache
 import androidx.lifecycle.viewModelScope
 import io.novelia.app.domain.gateway.BookCacheMaintenanceGateway
 import io.novelia.app.domain.model.DeletedChapterCache
@@ -69,6 +71,9 @@ class CacheMaintenanceViewModel(
             }
             CacheMaintenanceIntent.ConfirmDelete -> deleteSelected()
             CacheMaintenanceIntent.RecountSelected -> recountSelected()
+            CacheMaintenanceIntent.PreviewRecoverySelected -> previewRecoverySelected()
+            CacheMaintenanceIntent.DismissRecoveryConfirm -> _uiState.update { it.copy(recoveryPreview = null) }
+            CacheMaintenanceIntent.ConfirmRecoverySelected -> recoverSelected()
         }
     }
 
@@ -230,6 +235,76 @@ class CacheMaintenanceViewModel(
         }
     }
 
+    private fun previewRecoverySelected() {
+        if (_uiState.value.isBusy) return
+        val group = _uiState.value.selectedOrphanBooks.singleOrNull()
+        if (group == null) {
+            _effects.tryEmit(
+                CacheMaintenanceEffect.ShowMessageRes(R.string.cache_maintenance_select_one)
+            )
+            return
+        }
+        val generation = ++operationGeneration
+        runningJob = viewModelScope.launch {
+            _uiState.update { it.copy(busyKind = CacheMaintenanceBusyKind.Recover) }
+            try {
+                val preview = maintenanceGateway.previewOrphanRecovery(
+                    group.bookUrl,
+                    group.entryNames.toSet(),
+                )
+                if (generation != operationGeneration) return@launch
+                if (preview.privateLocked) {
+                    _effects.tryEmit(
+                        CacheMaintenanceEffect.ShowMessageRes(
+                            R.string.cache_maintenance_private_locked
+                        )
+                    )
+                } else {
+                    _uiState.update { it.copy(recoveryPreview = preview) }
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Throwable) {
+                reportFailure(error)
+            } finally {
+                finishJob(currentCoroutineContext().job)
+            }
+        }
+    }
+
+    private fun recoverSelected() {
+        if (_uiState.value.isBusy) return
+        val preview = _uiState.value.recoveryPreview ?: return
+        val group = _uiState.value.orphanGroups.firstOrNull { it.bookUrl == preview.bookUrl }
+            ?: return
+        val generation = ++operationGeneration
+        runningJob = viewModelScope.launch {
+            _uiState.update { it.copy(busyKind = CacheMaintenanceBusyKind.Recover) }
+            try {
+                val restored = maintenanceGateway.recoverOrphanedChapters(
+                    bookUrl = group.bookUrl,
+                    entryNames = group.entryNames.toSet(),
+                )
+                if (generation != operationGeneration) return@launch
+                val refreshed = maintenanceGateway.scanOrphanedChapters()
+                _uiState.update {
+                    it.copy(
+                        recoveryPreview = null,
+                        lastRecovery = restored,
+                        orphanGroups = refreshed.toImmutableList(),
+                        selectedOrphanBookUrls = persistentSetOf(),
+                        scannedTabs = (it.scannedTabs + CacheMaintenanceTab.OrphanChapters).toImmutableSet(),
+                    )
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Throwable) {
+                reportFailure(error)
+            } finally {
+                finishJob(currentCoroutineContext().job)
+            }
+        }
+    }
     private fun recountSelected() {
         if (_uiState.value.isBusy) return
         val bookUrls = _uiState.value.selectedRecountBookUrls

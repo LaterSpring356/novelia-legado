@@ -96,7 +96,7 @@ class HomeDashboardUseCase(
     }.distinctUntilChanged()
 
     private companion object {
-        const val RECENT_BOOK_LIMIT = 1
+        const val RECENT_BOOK_LIMIT = 8
         const val WEEKLY_READ_SPAN_DAYS = 6L
         const val MIN_DATE_REFRESH_DELAY_MILLIS = 1_000L
     }

@@ -33,3 +33,29 @@ data class RecountOutcome(
     val updatedBooks: Int,
     val skippedChapters: Int,
 )
+
+/** A candidate orphan entry and the current TOC slot it would occupy after recovery. */
+@Stable
+data class OrphanRecoveryPreview(
+    val bookUrl: String,
+    val bookName: String,
+    val items: List<OrphanRecoveryItem>,
+    val privateLocked: Boolean = false,
+)
+
+@Stable
+data class OrphanRecoveryItem(
+    val entryName: String,
+    val chapterIndex: Int?,
+    val chapterTitle: String?,
+    val conflict: Boolean,
+    val identical: Boolean,
+    val sourcePreview: String?,
+)
+
+@Stable
+data class RecoveredChapterCache(
+    val restoredEntries: Int,
+    val skippedConflicts: Int,
+    val failedEntries: Int,
+)

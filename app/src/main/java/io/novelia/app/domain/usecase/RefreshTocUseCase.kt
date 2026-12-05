@@ -34,7 +34,7 @@ class RefreshTocUseCase(
         }
         bookRepository.deleteChaptersByBook(bookUrl)
         bookRepository.insertChapters(*toc.toTypedArray())
-        ReadBook.onChapterListUpdated(book)
+        ReadBook.onChapterListUpdated(book, bookUrl)
         onSuccess(book)
     }.onFailure {
         kotlin.coroutines.coroutineContext.ensureActive()

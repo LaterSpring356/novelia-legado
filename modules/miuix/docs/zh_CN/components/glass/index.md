@@ -1,16 +1,19 @@
 # Glass 组件
 
-`miuix-glass` 提供玻璃按钮、导航栏、标签栏、菜单、对话框与底部抽屉。
+`miuix-glass` 提供玻璃按钮、导航栏与侧边栏、标签栏、菜单、对话框与底部抽屉。
 
 ## 组件
 
 | 组件 | 描述 | 常见用途 |
 | --- | --- | --- |
 | [GlassIconButton](./glassiconbutton) | 圆形玻璃图标按钮 | 工具栏与悬浮操作 |
+| [GlassFloatingActionButton](./glassfloatingactionbutton) | 圆形玻璃悬浮操作按钮 | 主要悬浮操作 |
+| [GlassFloatingToolbar](./glassfloatingtoolbar) | 悬浮玻璃工具栏容器 | 悬浮操作组 |
 | [GlassTopAppBar](./glasstopappbar) | 可折叠玻璃顶栏 | 页面标题与操作 |
 | [GlassNavigationBar](./glassnavigationbar) | 悬浮玻璃导航栏 | 主要页面切换 |
+| [GlassNavigationRail](./glassnavigationrail) | 折叠后并入导航栏的悬浮玻璃侧边栏 | 宽屏下的页面切换 |
+| [GlassSearchOverlay](./glasssearchoverlay) | 带顶部渐进模糊的全屏液态玻璃搜索浮层 | 页内搜索模式 |
 | [GlassTabRow](./glasstabrow) | 独立胶囊玻璃标签栏 | 内容分类 |
-| [GlassSegmentedTabRow](./glasstabrow#glasssegmentedtabrow) | 相连分段玻璃标签栏 | 互斥视图切换 |
 | [GlassTransformPopup](./glasstransformpopup) | 从按钮变换展开的菜单 | 工具栏更多操作 |
 | [GlassPopup](./glasspopup) | 锚定式玻璃菜单 | 操作选择 |
 | [GlassSecondaryPopup](./glasssecondarypopup) | 一级菜单旁的二级菜单 | 级联菜单 |
@@ -19,10 +22,11 @@
 | [GlassDialog](./glassdialog) | 遮罩之上的玻璃对话框 | 提示与确认 |
 | [GlassDialogButton](./glassdialog#glassdialogbutton) | 共享对话框材质的操作按钮 | 对话框操作 |
 | [GlassBottomSheet](./glassbottomsheet) | 贴底玻璃抽屉 | 补充内容与操作 |
+| [GlassCard](./glasscard) | 用于玻璃表面内容的半透明卡片 | 在抽屉与对话框中分组内容 |
 
 ## 配置
 
-依赖与背景采样配置见[玻璃表面](/zh_CN/guide/glass#配置)。可选的 `miuix-glass-icons` 模块通过 `MiuixIcons.Glass` 提供图标。
+依赖与背景采样配置见[玻璃表面](/zh_CN/guide/glass#配置)。可选的 `miuix-icons-symbol` 模块通过 `MiuixIcons.Symbol` 提供可变符号图标。
 
 ## 使用要求
 

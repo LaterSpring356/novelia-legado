@@ -58,6 +58,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.novelia.app.R
+import io.novelia.app.ui.config.bookshelfConfig.BookshelfConfig
+import io.novelia.app.ui.config.bookshelfConfig.BookshelfHeaderStyle
 import io.novelia.app.data.entities.Book
 import io.novelia.app.domain.model.HomeDashboardSection
 import io.novelia.app.domain.model.MAX_DAILY_READING_GOAL_MINUTES
@@ -239,12 +241,39 @@ private fun HomeDashboardContent(
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         if (HomeDashboardSection.RecentBook in state.visibleSections) {
-            RecentBookCard(
-                book = state.recentBook,
-                onClick = { onIntent(HomeIntent.RecentBookClick) },
-                sharedTransitionScope = sharedTransitionScope,
-                animatedVisibilityScope = animatedVisibilityScope,
-            )
+            if (BookshelfConfig.homeHeaderStyle == BookshelfHeaderStyle.Hidden) {
+                RecentBookCard(
+                    book = state.recentBooks.firstOrNull(),
+                    onClick = {
+                        state.recentBooks.firstOrNull()?.let { book ->
+                            onIntent(
+                                HomeIntent.OpenRecentBook(
+                                    bookUrl = book.bookUrl,
+                                    fallbackName = book.name,
+                                    fallbackAuthor = book.author,
+                                )
+                            )
+                        }
+                    },
+                    sharedTransitionScope = sharedTransitionScope,
+                    animatedVisibilityScope = animatedVisibilityScope,
+                )
+            } else {
+                DimensionalRecentBooksCard(
+                    books = state.recentBooks,
+                    onBookClick = { book ->
+                        onIntent(
+                            HomeIntent.OpenRecentBook(
+                                bookUrl = book.bookUrl,
+                                fallbackName = book.name,
+                                fallbackAuthor = book.author,
+                            )
+                        )
+                    },
+                    sharedTransitionScope = sharedTransitionScope,
+                    animatedVisibilityScope = animatedVisibilityScope,
+                )
+            }
         }
 
         val hasStatRead = HomeDashboardSection.TotalReadBooks in state.visibleSections

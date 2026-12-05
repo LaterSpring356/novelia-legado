@@ -77,6 +77,7 @@ fun GlassMediumFlexibleTopAppBar(
     useCharMode: Boolean = false,
     subtitle: String? = null,
     titleContent: (@Composable () -> Unit)? = null,
+    onTitleClick: (() -> Unit)? = null,
     scrollBehavior: GlassTopAppBarScrollBehavior? = null,
     navigationIcon: (@Composable () -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},

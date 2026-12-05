@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -61,25 +60,6 @@ fun LabConfigScreen(
 
                 AnimatedVisibility(visible = LabConfig.labEnabled) {
                     SplicedColumnGroup(title = stringResource(R.string.lab_display)) {
-                        SwitchSettingItem(
-                            title = stringResource(R.string.lab_eink_display_title),
-                            description = stringResource(R.string.lab_eink_display_summary),
-                            checked = LabConfig.eInkDisplay,
-                            onCheckedChange = {
-                                LabConfig.eInkDisplay = it
-                            }
-                        )
-
-                        if (LabConfig.eInkDisplay) {
-                            Text(
-                                text = stringResource(R.string.lab_eink_display_hint),
-                                style = LegadoTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 16.dp, vertical = 4.dp)
-                            )
-                        }
 
                         SwitchSettingItem(
                             title = stringResource(R.string.lab_eye_protection_title),
@@ -94,7 +74,7 @@ fun LabConfigScreen(
                             Text(
                                 text = stringResource(R.string.lab_eye_protection_hint),
                                 style = LegadoTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.primary,
+                                color = LegadoTheme.colorScheme.primary,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(horizontal = 16.dp, vertical = 4.dp)

@@ -11,21 +11,23 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.captionBar
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
@@ -38,6 +40,9 @@ import androidx.compose.ui.layout.MeasureResult
 import androidx.compose.ui.layout.MeasureScope
 import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.node.DrawModifierNode
+import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -49,9 +54,12 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import top.yukonga.miuix.kmp.anim.SinOutEasing
+import top.yukonga.miuix.kmp.interfaces.ExperimentalScrollBarApi
 import top.yukonga.miuix.kmp.squircle.addSquircleRect
 import top.yukonga.miuix.kmp.squircle.isSquircleEnabled
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.window.intersectIntRect
+import top.yukonga.miuix.kmp.window.windowInsetsBounds
 import kotlin.math.abs
 import kotlin.math.min
 
@@ -75,6 +83,7 @@ private const val MAX_ITEMS_FOR_HEIGHT = 8
  *
  * @param content The items
  */
+@OptIn(ExperimentalScrollBarApi::class)
 @Composable
 fun ListPopupColumn(
     content: @Composable () -> Unit,
@@ -133,7 +142,11 @@ fun ListPopupColumn(
                     val w = measurables[i].maxIntrinsicWidth(Int.MAX_VALUE)
                     if (w > maxIntrinsic) maxIntrinsic = w
                 }
-                val listWidth = maxIntrinsic.coerceIn(minPx, maxPx)
+                val listWidth = if (width != Constraints.Infinity && width > 0) {
+                    maxIntrinsic.coerceIn(minPx.coerceAtMost(width), maxPx.coerceAtMost(width))
+                } else {
+                    maxIntrinsic.coerceIn(minPx, maxPx)
+                }
 
                 val heightCount = min(MAX_ITEMS_FOR_HEIGHT, measurables.size)
                 var height = 0
@@ -150,6 +163,12 @@ fun ListPopupColumn(
         modifier = Modifier
             .focusGroup()
             .height(IntrinsicSize.Min)
+            .verticalScrollBar(
+                state = scrollState,
+                trackPadding = PaddingValues(vertical = 12.dp),
+                isFadeEnabled = false,
+                interactive = false,
+            )
             .verticalScroll(state = scrollState),
         measurePolicy = measurePolicy,
     )
@@ -161,8 +180,8 @@ interface PopupPositionProvider {
      * Calculate the position (offset) of Popup
      *
      * @param anchorBounds Bounds of the anchored (parent) component
-     * @param windowBounds Bounds of the safe area of window (excluding the [WindowInsets.Companion.statusBars],
-     *   [WindowInsets.Companion.navigationBars] and [WindowInsets.Companion.captionBar])
+     * @param windowBounds Bounds of the safe area of window (excluding [WindowInsets.Companion.systemBars]
+     *   and [WindowInsets.Companion.displayCutout], intersected with the popup host)
      * @param layoutDirection [LayoutDirection]
      * @param popupContentSize Actual size of the popup content
      * @param popupMargin (Extra) Margins for the popup content. See [PopupPositionProvider.getMargins]
@@ -197,7 +216,7 @@ interface PopupPositionProvider {
 
 object ListPopupDefaults {
     /** Default animation spec driving the scale/clip-reveal fraction progress of the popup. */
-    val FractionAnimationSpec = spring(dampingRatio = 0.82f, stiffness = 362.5f, visibilityThreshold = 0.0001f)
+    val FractionAnimationSpec = spring(dampingRatio = 0.82f, stiffness = 362.5f, visibilityThreshold = 0.001f)
 
     /** Default animation spec driving the popup content alpha while entering. */
     val AlphaEnterAnimationSpec = tween<Float>(durationMillis = 200)
@@ -212,7 +231,7 @@ object ListPopupDefaults {
     val DimExitAnimationSpec = tween<Float>(durationMillis = 150, easing = SinOutEasing)
 
     /** Default animation spec used to settle the popup back to its resting state after a gesture. */
-    val ResetAnimationSpec = spring(dampingRatio = 0.82f, stiffness = 362.5f, visibilityThreshold = 0.0001f)
+    val ResetAnimationSpec = spring(dampingRatio = 0.82f, stiffness = 362.5f, visibilityThreshold = 0.001f)
 
     /**
      * Default minimum width of the popup. Also matches the lower clamp inside
@@ -252,26 +271,17 @@ object ListPopupDefaults {
             } else {
                 anchorBounds.left + popupMargin.left
             }
-            val offsetY = if (windowBounds.bottom - anchorBounds.bottom > popupContentSize.height) {
+            val offsetY = if (windowBounds.bottom - popupMargin.bottom - anchorBounds.bottom >= popupContentSize.height) {
                 // Show below
                 anchorBounds.bottom + popupMargin.bottom
-            } else if (anchorBounds.top - windowBounds.top > popupContentSize.height) {
+            } else if (anchorBounds.top - windowBounds.top - popupMargin.top >= popupContentSize.height) {
                 // Show above
                 anchorBounds.top - popupContentSize.height - popupMargin.top
             } else {
                 // Middle
                 anchorBounds.top + anchorBounds.height / 2 - popupContentSize.height / 2
             }
-            return IntOffset(
-                x = offsetX.coerceIn(
-                    windowBounds.left,
-                    (windowBounds.right - popupContentSize.width - popupMargin.right).coerceAtLeast(windowBounds.left),
-                ),
-                y = offsetY.coerceIn(
-                    (windowBounds.top + popupMargin.top).coerceAtMost(windowBounds.bottom - popupContentSize.height - popupMargin.bottom),
-                    windowBounds.bottom - popupContentSize.height - popupMargin.bottom,
-                ),
-            )
+            return clampPopupPosition(offsetX, offsetY, windowBounds, popupContentSize, popupMargin)
         }
 
         override fun getMargins(): PaddingValues = margins
@@ -320,10 +330,10 @@ object ListPopupDefaults {
                     } else {
                         anchorBounds.left + popupMargin.left
                     }
-                    offsetY = if (windowBounds.bottom - anchorBounds.bottom > popupContentSize.height) {
+                    offsetY = if (windowBounds.bottom - popupMargin.bottom - anchorBounds.bottom >= popupContentSize.height) {
                         // Show below
                         anchorBounds.bottom + popupMargin.bottom
-                    } else if (anchorBounds.top - windowBounds.top > popupContentSize.height) {
+                    } else if (anchorBounds.top - windowBounds.top - popupMargin.top >= popupContentSize.height) {
                         // Show above
                         anchorBounds.top - popupContentSize.height - popupMargin.top
                     } else {
@@ -332,20 +342,40 @@ object ListPopupDefaults {
                     }
                 }
             }
-            return IntOffset(
-                x = offsetX.coerceIn(
-                    windowBounds.left,
-                    (windowBounds.right - popupContentSize.width - popupMargin.right).coerceAtLeast(windowBounds.left),
-                ),
-                y = offsetY.coerceIn(
-                    (windowBounds.top + popupMargin.top).coerceAtMost(windowBounds.bottom - popupContentSize.height - popupMargin.bottom),
-                    windowBounds.bottom - popupContentSize.height - popupMargin.bottom,
-                ),
-            )
+            return clampPopupPosition(offsetX, offsetY, windowBounds, popupContentSize, popupMargin)
         }
 
-        override fun getMargins(): PaddingValues = PaddingValues(horizontal = 0.dp, vertical = 0.dp)
+        private val ZeroMargins = PaddingValues(0.dp)
+
+        override fun getMargins(): PaddingValues = ZeroMargins
     }
+}
+
+private fun clampPopupPosition(
+    offsetX: Int,
+    offsetY: Int,
+    windowBounds: IntRect,
+    popupContentSize: IntSize,
+    popupMargin: IntRect,
+): IntOffset {
+    val fitsHorizontalMargins = popupContentSize.width <= windowBounds.width - popupMargin.left - popupMargin.right
+    val minX = if (fitsHorizontalMargins) windowBounds.left + popupMargin.left else windowBounds.left
+    val maxX = if (fitsHorizontalMargins) {
+        windowBounds.right - popupContentSize.width - popupMargin.right
+    } else {
+        (windowBounds.right - popupContentSize.width).coerceAtLeast(windowBounds.left)
+    }
+    val fitsVerticalMargins = popupContentSize.height <= windowBounds.height - popupMargin.top - popupMargin.bottom
+    val minY = if (fitsVerticalMargins) windowBounds.top + popupMargin.top else windowBounds.top
+    val maxY = if (fitsVerticalMargins) {
+        windowBounds.bottom - popupContentSize.height - popupMargin.bottom
+    } else {
+        (windowBounds.bottom - popupContentSize.height).coerceAtLeast(windowBounds.top)
+    }
+    return IntOffset(
+        x = offsetX.coerceIn(minX, maxX.coerceAtLeast(minX)),
+        y = offsetY.coerceIn(minY, maxY.coerceAtLeast(minY)),
+    )
 }
 
 internal fun safeTransformOrigin(x: Float, y: Float): TransformOrigin {
@@ -361,12 +391,20 @@ internal fun safeTransformOrigin(x: Float, y: Float): TransformOrigin {
  * @property showBelow Whether the popup is shown below the anchor.
  * @property showAbove Whether the popup is shown above the anchor.
  * @property isRightAligned Whether the popup is aligned to the right edge of the anchor.
+ * @property pivotFractionX Normalized horizontal anchor pivot within the popup (`0f` = left, `1f` = right).
+ * @property pivotFractionY Normalized vertical anchor pivot within the popup (`0f` = top, `1f` = bottom).
  */
 @Immutable
 data class PopupLayoutPosition(
     val showBelow: Boolean,
     val showAbove: Boolean,
     val isRightAligned: Boolean,
+    val pivotFractionX: Float = if (isRightAligned) 1f else 0f,
+    val pivotFractionY: Float = when {
+        !showBelow && !showAbove -> 0.5f
+        showBelow -> 0f
+        else -> 1f
+    },
 )
 
 /**
@@ -401,14 +439,24 @@ fun rememberListPopupLayoutInfo(
     popupPositionProvider: PopupPositionProvider,
     parentBounds: IntRect,
     popupContentSize: IntSize,
+): ListPopupLayoutInfo = rememberListPopupLayoutInfo(alignment, popupPositionProvider, parentBounds, popupContentSize, componentBounds = null)
+
+@Composable
+internal fun rememberListPopupLayoutInfo(
+    alignment: PopupPositionProvider.Align,
+    popupPositionProvider: PopupPositionProvider,
+    parentBounds: IntRect,
+    popupContentSize: IntSize,
+    componentBounds: IntRect?,
 ): ListPopupLayoutInfo {
     val density = LocalDensity.current
     val windowInfo = LocalWindowInfo.current
     val layoutDirection = LocalLayoutDirection.current
+    val systemBars = WindowInsets.systemBars
     val displayCutout = WindowInsets.displayCutout
-    val statusBars = WindowInsets.statusBars
-    val navigationBars = WindowInsets.navigationBars
-    val captionBar = WindowInsets.captionBar
+    val safeInsets = remember(systemBars, displayCutout) {
+        systemBars.union(displayCutout)
+    }
 
     val margins = popupPositionProvider.getMargins()
     val popupMargin = remember(layoutDirection, density, margins) {
@@ -424,23 +472,11 @@ fun rememberListPopupLayoutInfo(
 
     val containerSize = windowInfo.containerSize
 
-    val windowBounds = remember(
-        layoutDirection,
-        density,
-        displayCutout,
-        statusBars,
-        navigationBars,
-        captionBar,
-        containerSize,
-    ) {
-        with(density) {
-            IntRect(
-                left = displayCutout.getLeft(this, layoutDirection),
-                top = statusBars.getTop(this),
-                right = containerSize.width - displayCutout.getRight(this, layoutDirection),
-                bottom = containerSize.height - navigationBars.getBottom(this) - captionBar.getBottom(this),
-            )
-        }
+    val systemBounds = windowInsetsBounds(safeInsets, containerSize, density, layoutDirection)
+    val windowBounds = if (componentBounds != null) {
+        intersectIntRect(systemBounds, componentBounds)
+    } else {
+        systemBounds
     }
 
     val predictedTransformOrigin = remember(alignment, popupMargin, parentBounds, layoutDirection, containerSize) {
@@ -507,17 +543,12 @@ fun rememberListPopupLayoutInfo(
             }
             PopupLayoutPosition(showBelow = true, showAbove = false, isRightAligned = isRightAligned)
         } else {
-            val popupCenterY = calculatedOffset.y + popupContentSize.height / 2
-            val anchorCenterY = parentBounds.top + parentBounds.height / 2
-            val showBelow = popupCenterY > anchorCenterY
-            val showAbove = popupCenterY < anchorCenterY
-
-            val distLeft = abs(calculatedOffset.x - parentBounds.left)
-            val distRight = abs((calculatedOffset.x + popupContentSize.width) - parentBounds.right)
-            val isRightAligned = distRight < distLeft
-
-            PopupLayoutPosition(showBelow = showBelow, showAbove = showAbove, isRightAligned = isRightAligned)
+            resolvePopupLayoutPosition(parentBounds, popupContentSize, calculatedOffset)
         }
+    }
+
+    val localTransformOrigin = remember(popupLayoutPosition) {
+        resolveLocalTransformOrigin(popupLayoutPosition)
     }
 
     val effectiveTransformOrigin = remember(
@@ -530,42 +561,14 @@ fun rememberListPopupLayoutInfo(
         if (popupContentSize == IntSize.Zero) {
             predictedTransformOrigin
         } else {
-            val (showBelow, showAbove, isRightAligned) = popupLayoutPosition
-            val cornerX = if (isRightAligned) {
-                (calculatedOffset.x + popupContentSize.width).toFloat()
-            } else {
-                calculatedOffset.x.toFloat()
-            }
-
-            val showMiddle = !showBelow && !showAbove
-            val topLeftY = calculatedOffset.y
-            val cornerY = when {
-                showMiddle -> (topLeftY + popupContentSize.height / 2f)
-                showBelow -> topLeftY.toFloat()
-                showAbove -> (topLeftY + popupContentSize.height).toFloat()
-                else -> topLeftY.toFloat()
-            }
+            val cornerX = calculatedOffset.x + popupContentSize.width * popupLayoutPosition.pivotFractionX
+            val cornerY = calculatedOffset.y + popupContentSize.height * popupLayoutPosition.pivotFractionY
 
             safeTransformOrigin(
                 cornerX / containerSize.width.toFloat(),
                 cornerY / containerSize.height.toFloat(),
             )
         }
-    }
-
-    val localTransformOrigin = remember(popupLayoutPosition) {
-        val (showBelow, showAbove, isRightAligned) = popupLayoutPosition
-        val showMiddle = !showBelow && !showAbove
-
-        TransformOrigin(
-            pivotFractionX = if (isRightAligned) 1f else 0f,
-            pivotFractionY = when {
-                showMiddle -> 0.5f
-                showBelow -> 0f
-                showAbove -> 1f
-                else -> 0f
-            },
-        )
     }
 
     return ListPopupLayoutInfo(
@@ -575,6 +578,62 @@ fun rememberListPopupLayoutInfo(
         localTransformOrigin = localTransformOrigin,
         popupLayoutPosition = popupLayoutPosition,
     )
+}
+
+internal fun resolvePopupLayoutPosition(
+    parentBounds: IntRect,
+    popupContentSize: IntSize,
+    calculatedOffset: IntOffset,
+): PopupLayoutPosition {
+    val popupTop = calculatedOffset.y
+    val popupBottom = popupTop + popupContentSize.height
+    val anchorCenterY = parentBounds.top + parentBounds.height / 2f
+    val pivotFractionY = if (popupContentSize.height > 0) {
+        ((anchorCenterY - popupTop) / popupContentSize.height).coerceIn(0f, 1f)
+    } else {
+        0f
+    }
+    val showBelow = popupTop >= parentBounds.bottom || (pivotFractionY == 0f && popupBottom > parentBounds.bottom)
+    val showAbove = !showBelow && (popupBottom <= parentBounds.top || (pivotFractionY == 1f && popupTop < parentBounds.top))
+
+    val popupLeft = calculatedOffset.x
+    val popupRight = popupLeft + popupContentSize.width
+    val distLeft = abs(popupLeft - parentBounds.left)
+    val distRight = abs(popupRight - parentBounds.right)
+    val isRightAligned = distRight < distLeft
+    val pivotFractionX = when {
+        popupContentSize.width <= 0 -> if (isRightAligned) 1f else 0f
+
+        parentBounds.left > popupLeft && parentBounds.right < popupRight ->
+            ((parentBounds.left + parentBounds.width / 2f - popupLeft) / popupContentSize.width).coerceIn(0f, 1f)
+
+        isRightAligned -> 1f
+
+        else -> 0f
+    }
+
+    return PopupLayoutPosition(
+        showBelow = showBelow,
+        showAbove = showAbove,
+        isRightAligned = isRightAligned,
+        pivotFractionX = pivotFractionX,
+        pivotFractionY = pivotFractionY,
+    )
+}
+
+internal fun resolveLocalTransformOrigin(
+    popupLayoutPosition: PopupLayoutPosition,
+): TransformOrigin = TransformOrigin(
+    pivotFractionX = popupLayoutPosition.pivotFractionX.coerceIn(0f, 1f),
+    pivotFractionY = popupLayoutPosition.pivotFractionY.coerceIn(0f, 1f),
+)
+
+internal class PopupPlacementHolder(
+    initialPosition: PopupLayoutPosition,
+    initialTransformOrigin: TransformOrigin,
+) {
+    var popupLayoutPosition by mutableStateOf(initialPosition)
+    var localTransformOrigin by mutableStateOf(initialTransformOrigin)
 }
 
 /**
@@ -601,6 +660,28 @@ fun ListPopupContent(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
+    ListPopupContentImpl(
+        fractionProgress = fractionProgress,
+        alphaProgress = alphaProgress,
+        popupLayoutPosition = { popupLayoutPosition },
+        localTransformOrigin = { localTransformOrigin },
+        modifier = modifier.onGloballyPositioned { coordinates ->
+            val size = coordinates.size
+            if (popupContentSize != size) onPopupContentSizeChange(size)
+        },
+        content = content,
+    )
+}
+
+@Composable
+internal fun ListPopupContentImpl(
+    fractionProgress: () -> Float,
+    alphaProgress: () -> Float,
+    popupLayoutPosition: () -> PopupLayoutPosition,
+    localTransformOrigin: () -> TransformOrigin,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
     val cornerRadius = 16.dp
     val backgroundColor = MiuixTheme.colorScheme.surfaceContainer
 
@@ -613,13 +694,9 @@ fun ListPopupContent(
                 scaleX = scale
                 scaleY = scale
                 alpha = alphaProgress()
-                transformOrigin = localTransformOrigin
+                transformOrigin = localTransformOrigin()
             }
             .then(modifier)
-            .onGloballyPositioned { coordinates ->
-                val size = coordinates.size
-                if (popupContentSize != size) onPopupContentSizeChange(size)
-            }
             .popupClipReveal(fractionProgress, popupLayoutPosition, cornerRadius, isSquircleEnabled())
             .background(color = backgroundColor),
     ) {
@@ -628,37 +705,100 @@ fun ListPopupContent(
 }
 
 /**
- * Directional clip-reveal used during popup enter/exit. The visible band grows along the popup's
- * spawn direction encoded by [popupLayoutPosition] as [fractionProgress] moves 0 → 1: from the top
- * when shown below the anchor, from the bottom when shown above, and outwards from the center
- * otherwise. The band itself is shaped as a squircle (via [addSquircleRect]) so the four corners
- * stay aligned with the surrounding [squircleSurface] / [squircleClip] during reveal — when
- * [squircleEnabled] is `false`, [addSquircleRect] falls back to a plain rounded rectangle to
- * match the squircle modifiers' fallback rendering.
+ * Directional clip-reveal used during popup enter/exit. As [fractionProgress] moves 0 → 1, the
+ * visible band expands from [PopupLayoutPosition.pivotFractionY] (`0f` = top, `1f` = bottom, or
+ * any intermediate anchor fraction). The band is shaped as a squircle (via [addSquircleRect]) so
+ * its corners stay aligned with [squircleSurface] / [squircleClip], falling back to a rounded
+ * rectangle when [squircleEnabled] is `false`.
  */
 fun Modifier.popupClipReveal(
     fractionProgress: () -> Float,
     popupLayoutPosition: PopupLayoutPosition,
     cornerRadius: Dp,
     squircleEnabled: Boolean,
-): Modifier = drawWithCache {
-    val path = Path()
-    val showBelow = popupLayoutPosition.showBelow
-    val showAbove = popupLayoutPosition.showAbove
-    onDrawWithContent {
+): Modifier = this then PopupClipRevealElement(
+    fractionProgress = fractionProgress,
+    popupLayoutPositionProvider = { popupLayoutPosition },
+    cornerRadius = cornerRadius,
+    squircleEnabled = squircleEnabled,
+)
+
+internal fun Modifier.popupClipReveal(
+    fractionProgress: () -> Float,
+    popupLayoutPosition: () -> PopupLayoutPosition,
+    cornerRadius: Dp,
+    squircleEnabled: Boolean,
+): Modifier = this then PopupClipRevealElement(
+    fractionProgress = fractionProgress,
+    popupLayoutPositionProvider = popupLayoutPosition,
+    cornerRadius = cornerRadius,
+    squircleEnabled = squircleEnabled,
+)
+
+private class PopupClipRevealElement(
+    private val fractionProgress: () -> Float,
+    private val popupLayoutPositionProvider: () -> PopupLayoutPosition,
+    private val cornerRadius: Dp,
+    private val squircleEnabled: Boolean,
+) : ModifierNodeElement<PopupClipRevealNode>() {
+    override fun create(): PopupClipRevealNode = PopupClipRevealNode(
+        fractionProgress = fractionProgress,
+        popupLayoutPositionProvider = popupLayoutPositionProvider,
+        cornerRadius = cornerRadius,
+        squircleEnabled = squircleEnabled,
+    )
+
+    override fun update(node: PopupClipRevealNode) {
+        node.fractionProgress = fractionProgress
+        node.popupLayoutPositionProvider = popupLayoutPositionProvider
+        node.cornerRadius = cornerRadius
+        node.squircleEnabled = squircleEnabled
+    }
+
+    override fun equals(other: Any?): Boolean {
+        if (this === other) return true
+        if (other !is PopupClipRevealElement) return false
+        return fractionProgress === other.fractionProgress &&
+            popupLayoutPositionProvider === other.popupLayoutPositionProvider &&
+            cornerRadius == other.cornerRadius &&
+            squircleEnabled == other.squircleEnabled
+    }
+
+    override fun hashCode(): Int {
+        var result = fractionProgress.hashCode()
+        result = 31 * result + popupLayoutPositionProvider.hashCode()
+        result = 31 * result + cornerRadius.hashCode()
+        result = 31 * result + squircleEnabled.hashCode()
+        return result
+    }
+
+    override fun InspectorInfo.inspectableProperties() {
+        name = "popupClipReveal"
+        properties["cornerRadius"] = cornerRadius
+        properties["squircleEnabled"] = squircleEnabled
+    }
+}
+
+private class PopupClipRevealNode(
+    var fractionProgress: () -> Float,
+    var popupLayoutPositionProvider: () -> PopupLayoutPosition,
+    var cornerRadius: Dp,
+    var squircleEnabled: Boolean,
+) : Modifier.Node(),
+    DrawModifierNode {
+    private val path = Path()
+
+    override fun ContentDrawScope.draw() {
         // Clamp — source spring overshoots; an oversized reveal path would cut downstream content.
         val progress = fractionProgress().coerceIn(0f, 1f)
-        if (progress <= 0f) return@onDrawWithContent
+        if (progress <= 0f) return
 
         val height = size.height
         val visibleHeight = height * progress
-        if (visibleHeight <= 0f) return@onDrawWithContent
+        if (visibleHeight <= 0f) return
 
-        val clipStart = when {
-            showBelow -> 0f
-            showAbove -> height * (1f - progress)
-            else -> height * (0.5f - 0.5f * progress)
-        }
+        val pivotY = popupLayoutPositionProvider().pivotFractionY.coerceIn(0f, 1f)
+        val clipStart = height * (1f - progress) * pivotY
 
         path.rewind()
         path.addSquircleRect(
@@ -669,13 +809,13 @@ fun Modifier.popupClipReveal(
         )
         if (clipStart == 0f) {
             clipPath(path) {
-                this@onDrawWithContent.drawContent()
+                this@draw.drawContent()
             }
         } else {
             translate(top = clipStart) {
                 clipPath(path) {
                     translate(top = -clipStart) {
-                        this@onDrawWithContent.drawContent()
+                        this@draw.drawContent()
                     }
                 }
             }

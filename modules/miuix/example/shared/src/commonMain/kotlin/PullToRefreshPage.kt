@@ -5,12 +5,12 @@
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.captionBar
-import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.computedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -30,7 +31,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import component.BackNavigationIcon
 import component.liquid.rememberCombinedBackdrop
@@ -51,13 +51,14 @@ import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassBottomSheet
 import top.yukonga.miuix.kmp.glass.GlassIconButton
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Refresh
-import top.yukonga.miuix.kmp.icon.glass.Refresh
+import top.yukonga.miuix.kmp.icon.symbol.Refresh
 import top.yukonga.miuix.kmp.interfaces.ExperimentalScrollBarApi
 import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
 import top.yukonga.miuix.kmp.preference.SliderPreference
 import top.yukonga.miuix.kmp.preference.WindowDropdownPreference
 import top.yukonga.miuix.kmp.squircle.squircleClip
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
+import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.PressFeedbackType
 import utils.AdaptiveTopAppBar
@@ -120,7 +121,7 @@ fun PullToRefreshPage(
                             if (appState.topAppBarStyle == 1) {
                                 GlassIconButton(onClick = { isRefreshing = true }) {
                                     Icon(
-                                        imageVector = MiuixIcons.Glass.Refresh,
+                                        imageVector = MiuixIcons.Symbol.Refresh.toImageVector(),
                                         contentDescription = "Refresh",
                                         modifier = Modifier.size(28.dp),
                                         tint = MiuixTheme.colorScheme.onBackground,
@@ -131,7 +132,7 @@ fun PullToRefreshPage(
                                     onClick = { isRefreshing = true },
                                 ) {
                                     Icon(
-                                        imageVector = MiuixIcons.Refresh,
+                                        painter = rememberSymbolPainter(MiuixIcons.Symbol.Refresh),
                                         contentDescription = "Refresh",
                                         modifier = Modifier.size(24.dp),
                                         tint = MiuixTheme.colorScheme.onBackground,
@@ -147,10 +148,7 @@ fun PullToRefreshPage(
         val contentPadding = pageContentPadding(
             innerPadding,
             padding,
-            true,
             extraTop = 12.dp,
-            extraStart = if (isWideScreen) 0.dp else WindowInsets.displayCutout.asPaddingValues().calculateLeftPadding(LayoutDirection.Ltr),
-            extraEnd = WindowInsets.displayCutout.asPaddingValues().calculateRightPadding(LayoutDirection.Ltr),
             extraBottom = 12.dp,
         )
         Box(modifier = if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier) {
@@ -171,15 +169,15 @@ fun PullToRefreshPage(
                             appState.showTopAppBar,
                             topAppBarScrollBehavior,
                         ),
+                        overscrollEffect = null,
                         contentPadding = contentPadding,
                     ) {
-                        item(key = "progress_card") {
+                        item(key = "progress_card", contentType = "progress_card") {
                             Card(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(horizontal = 12.dp)
                                     .padding(bottom = 8.dp),
-                                cornerRadius = 12.dp,
                                 insideMargin = PaddingValues(16.dp),
                                 colors = CardDefaults.defaultColors(
                                     color = MiuixTheme.colorScheme.surfaceContainer,
@@ -188,11 +186,7 @@ fun PullToRefreshPage(
                                 showIndication = true,
                                 onClick = { showSettings = true },
                             ) {
-                                Text(
-                                    text = "Pull Progress: ${(currentPullProgress * 100).toInt()}%",
-                                    style = MiuixTheme.textStyles.body1,
-                                    color = MiuixTheme.colorScheme.onSurface,
-                                )
+                                PullProgressText(progressProvider = { currentPullProgress })
                                 Text(
                                     text = "Threshold: ${(thresholdValue * 100).toInt()}%",
                                     style = MiuixTheme.textStyles.body2,
@@ -202,7 +196,8 @@ fun PullToRefreshPage(
                         }
                         items(
                             count = dropdownCount,
-                            key = { "dropdown_$it" },
+                            key = { it },
+                            contentType = { if (it % 2 == 0) "overlay_dropdown" else "window_dropdown" },
                         ) { i ->
                             val isFirst = i == 0
                             val isLast = i == dropdownCount - 1
@@ -244,6 +239,7 @@ fun PullToRefreshPage(
                         adapter = rememberScrollBarAdapter(lazyListState),
                         modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight(),
                         trackPadding = contentPadding,
+                        topAppBarScrollBehavior = topAppBarScrollBehavior.takeIf { appState.showTopAppBar },
                     )
                 }
             }
@@ -254,34 +250,55 @@ fun PullToRefreshPage(
             show = showSettings,
             backdrop = pageBackdrop,
             onDismissRequest = { showSettings = false },
-        ) {
-            Card(
-                insideMargin = PaddingValues(),
-                colors = CardDefaults.defaultColors(
-                    color = MiuixTheme.colorScheme.secondaryContainer,
-                ),
-            ) {
-                SliderPreference(
-                    title = "Refresh Threshold",
-                    summary = if (thresholdValue == 0f) {
-                        "Any pull triggers refresh."
-                    } else {
-                        "Pull ${(thresholdValue * 100).toInt()}% of the drag range to refresh."
-                    },
-                    value = thresholdValue,
-                    onValueChange = { thresholdValue = it },
-                    valueRange = 0f..1f,
-                    steps = 99,
-                    showKeyPoints = true,
-                    keyPoints = listOf(0f, 0.25f, 0.5f, 0.75f, 1f),
+        ) { innerPadding ->
+            Column(modifier = Modifier.padding(innerPadding)) {
+                Card(
+                    insideMargin = PaddingValues(),
+                    colors = CardDefaults.defaultColors(
+                        color = MiuixTheme.colorScheme.secondaryContainer,
+                    ),
+                ) {
+                    SliderPreference(
+                        title = "Refresh Threshold",
+                        summary = if (thresholdValue == 0f) {
+                            "Any pull triggers refresh."
+                        } else {
+                            "Pull ${(thresholdValue * 100).toInt()}% of the drag range to refresh."
+                        },
+                        value = thresholdValue,
+                        onValueChange = { thresholdValue = it },
+                        valueRange = 0f..1f,
+                        steps = 99,
+                        showKeyPoints = true,
+                        keyPoints = ThresholdKeyPoints,
+                    )
+                }
+                // The window-owned sheet excludes page/sidebar padding; overlapping safe areas use max.
+                Spacer(
+                    Modifier.padding(
+                        bottom = 12.dp + maxOf(
+                            WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(),
+                            WindowInsets.captionBar.asPaddingValues().calculateBottomPadding(),
+                        ),
+                    ),
                 )
             }
-            Spacer(
-                Modifier.padding(
-                    bottom = 12.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() +
-                        WindowInsets.captionBar.asPaddingValues().calculateBottomPadding(),
-                ),
-            )
         }
     }
 }
+
+@Composable
+private fun PullProgressText(
+    progressProvider: () -> Float,
+) {
+    val percent by remember(progressProvider) {
+        computedStateOf { (progressProvider() * 100).toInt() }
+    }
+    Text(
+        text = "Pull Progress: $percent%",
+        style = MiuixTheme.textStyles.body1,
+        color = MiuixTheme.colorScheme.onSurface,
+    )
+}
+
+private val ThresholdKeyPoints = listOf(0f, 0.25f, 0.5f, 0.75f, 1f)

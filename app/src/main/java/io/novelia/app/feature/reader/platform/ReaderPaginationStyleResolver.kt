@@ -20,7 +20,7 @@ import io.novelia.app.utils.textHeight
 /** Builds the direct renderer's shaping snapshot from persisted reader settings. */
 object ReaderPaginationStyleResolver {
     fun create(settings: ReaderSettingsSnapshot): ReaderAndroidPaginationStyle {
-        val isEInkMode = ThemeConfig.appTheme == "4"
+        val isEInkMode = ThemeConfig.isEInkMode
         val bodyStyle = ReaderTextStyle(
             colorArgb = settings.textColor,
             fontSizePx = settings.bookConfig.textSize.toFloat().spToPx(),

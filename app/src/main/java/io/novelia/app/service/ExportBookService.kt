@@ -17,6 +17,7 @@ import io.novelia.app.data.appDb
 import io.novelia.app.data.entities.Book
 import io.novelia.app.data.entities.BookChapter
 import io.novelia.app.domain.gateway.TranslationCacheGateway
+import io.novelia.app.domain.model.ExportIntegrityRules
 import io.novelia.app.exception.NoStackTraceException
 import io.novelia.app.help.book.BookHelp
 import io.novelia.app.help.book.ContentProcessor
@@ -42,6 +43,7 @@ import io.novelia.app.utils.find
 import io.novelia.app.utils.list
 import io.novelia.app.utils.mapAsync
 import io.novelia.app.utils.mapAsyncIndexed
+import io.novelia.app.utils.openInputStream
 import io.novelia.app.utils.openOutputStream
 import io.novelia.app.utils.postEvent
 import io.novelia.app.utils.servicePendingIntent
@@ -75,6 +77,7 @@ import splitties.init.appCtx
 import splitties.systemservices.notificationManager
 import java.nio.charset.Charset
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.coroutines.coroutineContext
 import kotlin.math.min
 
@@ -107,6 +110,8 @@ class ExportBookService : BaseService(), KoinComponent {
     }
 
     private val translationCacheRepository: TranslationCacheGateway by inject()
+    private val exportMissingImages = ConcurrentHashMap.newKeySet<String>()
+    private val exportIncompleteChapters = AtomicInteger(0)
 
     private val groupKey = "${appCtx.packageName}.exportBook"
     private val waitExportBooks = linkedMapOf<String, ExportConfig>()
@@ -206,6 +211,8 @@ class ExportBookService : BaseService(), KoinComponent {
                 val book = appDb.bookDao.getBook(bookUrl)
                 try {
                     book ?: throw NoStackTraceException("获取${bookUrl}书籍出错")
+                    exportMissingImages.clear()
+                    exportIncompleteChapters.set(0)
                     refreshChapterList(book)
                     notificationContentText = getString(
                         R.string.export_book_notification_content,
@@ -239,7 +246,11 @@ class ExportBookService : BaseService(), KoinComponent {
                             exportTxt(targetDir, book, ContentSource.Translation)
                         }
                     }
-                    exportMsg[book.bookUrl] = getString(R.string.export_success)
+                    exportMsg[book.bookUrl] = exportResultMessage(
+                        book = book,
+                        targetPath = targetPath,
+                        type = exportConfig.type,
+                    )
                 } catch (e: Throwable) {
                     ensureActive()
                     exportMsg[bookUrl] = e.localizedMessage ?: "ERROR"
@@ -370,6 +381,43 @@ class ExportBookService : BaseService(), KoinComponent {
 
     }
 
+    private fun exportResultMessage(
+        book: Book,
+        targetPath: String,
+        type: String,
+    ): String {
+        val exported = FileDoc.fromDir(targetPath).find(book.getExportFileName(type))
+        val validFile = exported != null && exported.size > 0 &&
+            (type != "epub" || runCatching {
+                exported.openInputStream().getOrThrow().use { input ->
+                    val header = ByteArray(4)
+                    var offset = 0
+                    while (offset < header.size) {
+                        val read = input.read(header, offset, header.size - offset)
+                        if (read <= 0) break
+                        offset += read
+                    }
+                    ExportIntegrityRules.isValidEpub(header.copyOf(offset))
+                }
+            }.getOrDefault(false))
+        val missingImages = exportMissingImages.size
+        val incompleteChapters = exportIncompleteChapters.get()
+        if (validFile && missingImages == 0 && incompleteChapters == 0) {
+            return getString(R.string.export_success)
+        }
+        val base = if (validFile) {
+            getString(R.string.export_success)
+        } else {
+            getString(R.string.export_integrity_invalid_file, type.uppercase())
+        }
+        val warning = getString(
+            R.string.export_integrity_warning,
+            incompleteChapters,
+            missingImages,
+        )
+        return "$base $warning"
+    }
+
     private fun notifyExportBookChanged(bookUrl: String) {
         postEvent(EventBus.EXPORT_BOOK, bookUrl)
         _exportBookUpdateFlow.tryEmit(bookUrl)
@@ -398,8 +446,10 @@ class ExportBookService : BaseService(), KoinComponent {
                 chineseConvert = false,
                 reSegment = false
             ).toString()
-        if (AppConfig.exportPictureFile && source == ContentSource.Original) {
-            //txt导出图片文件 - only for original source
+        if (content.isNullOrBlank() && !chapter.isVolume) {
+            exportIncompleteChapters.incrementAndGet()
+        }
+        if (source == ContentSource.Original) {
             val srcList = arrayListOf<SrcData>()
             content?.split("\n")?.forEachIndexed { index, text ->
                 val matcher = AppPattern.imgPattern.matcher(text)
@@ -407,13 +457,17 @@ class ExportBookService : BaseService(), KoinComponent {
                     matcher.group(1)?.let {
                         val src = NetworkUtils.getAbsoluteURL(chapter.url, it)
                         srcList.add(SrcData(chapter.title, index, src))
+                        if (!BookHelp.getImage(book, src).exists()) {
+                            exportMissingImages.add(src)
+                        }
                     }
                 }
             }
-            return Pair("\n\n$processedContent", srcList)
-        } else {
-            return Pair("\n\n$processedContent", null)
+            if (AppConfig.exportPictureFile) {
+                return Pair("\n\n$processedContent", srcList)
+            }
         }
+        return Pair("\n\n$processedContent", null)
     }
 
     /**

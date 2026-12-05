@@ -199,7 +199,7 @@ fun RoundDropdownMenu(
                 }
             }
         }
-        engine == ComposeEngine.Mochi && !LocalUseWindowPopupForMochiMenu.current -> AppMochiPopover(
+        engine == ComposeEngine.Mochi -> AppMochiPopover(
             expanded, onDismissRequest, modifier,
             width = if (mochiAnchorMaxWidth == Dp.Unspecified) 280.dp else mochiAnchorMaxWidth,
         ) {

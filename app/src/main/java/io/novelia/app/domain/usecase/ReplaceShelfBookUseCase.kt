@@ -63,7 +63,7 @@ class ReplaceShelfBookUseCase(
         bookDao.insert(newBook)
         if (options.migrateChapters) {
             bookChapterDao.insert(*chapters.toTypedArray())
-            ReadBook.onChapterListUpdated(newBook)
+            ReadBook.onChapterListUpdated(newBook, oldBookUrl)
         }
         // 旧书已从书架删除，它的阅读会话必须跟着改挂到新副本，否则新副本的时长会从零开始。
         runBlocking { readRecordRepository.reassignBookReadSessions(oldBook, newBook) }

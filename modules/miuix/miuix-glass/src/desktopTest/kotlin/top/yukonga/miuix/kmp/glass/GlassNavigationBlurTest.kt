@@ -19,14 +19,14 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.basic.Search
+import top.yukonga.miuix.kmp.icon.symbol.Search
+import top.yukonga.miuix.kmp.symbol.toImageVector
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -46,8 +46,8 @@ class GlassNavigationBlurTest {
                     Box(Modifier.fillMaxSize().layerBackdrop(backdrop).background(Color.Red))
                     GlassNavigationBar(
                         items = listOf(
-                            GlassNavigationItem(MiuixIcons.Basic.Search, "Home"),
-                            GlassNavigationItem(MiuixIcons.Basic.Search, "Settings"),
+                            GlassNavigationItem(MiuixIcons.Symbol.Search.toImageVector(), "Home"),
+                            GlassNavigationItem(MiuixIcons.Symbol.Search.toImageVector(), "Settings"),
                         ),
                         selectedIndex = selected.intValue,
                         onSelect = { selected.intValue = it },
@@ -72,7 +72,6 @@ class GlassNavigationBlurTest {
         assertEquals(before, onNodeWithTag("bar").fetchSemanticsNode().boundsInRoot)
         onNodeWithContentDescription("Settings").performTouchInput { click() }
         onNodeWithContentDescription("Settings").assertIsSelected()
-        saveImage("navigation-blur-disabled", onRoot().captureToImage())
         runOnIdle { blurEnabled.value = true }
         onNodeWithContentDescription("Settings").assertIsSelected()
         val restored = onNodeWithTag("bar").captureToImage().toPixelMap()

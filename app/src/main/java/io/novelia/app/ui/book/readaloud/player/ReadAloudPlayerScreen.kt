@@ -67,6 +67,7 @@ import dev.chrisbanes.haze.hazeSource
 import io.novelia.app.R
 import io.novelia.app.constant.ReadAloudBgMode
 import io.novelia.app.constant.Status
+import io.novelia.app.domain.model.readaloud.ReadAloudSpeedLimit
 import io.novelia.app.core.ui.player.PlayerMorphAppearance
 import io.novelia.app.core.ui.player.PlayerMorphCover
 import io.novelia.app.core.ui.player.TrackPlayerMorphCoverPage
@@ -230,9 +231,15 @@ private fun CoverPage(state: ReadAloudPlayerUiState, appearance: PlayerMorphAppe
                     ?: stringResource(R.string.system_tts),
                     onClick = { onIntent(ReadAloudPlayerIntent.OpenSheet(ReadAloudPlayerSheet.Engine)) })
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextCard(text = if (state.followSystem) stringResource(R.string.flow_sys) else
-                        stringResource(R.string.read_aloud_player_rate, (state.speechRate + 5) / 10f),
-                        onClick = { onIntent(ReadAloudPlayerIntent.OpenSheet(ReadAloudPlayerSheet.Speed)) })
+                    val speed = ReadAloudSpeedLimit.clampSliderValue(state.speechRate, state.maxPlaybackSpeed)
+                    TextCard(
+                        text = if (state.followSystem) {
+                            stringResource(R.string.flow_sys)
+                        } else {
+                            stringResource(R.string.read_aloud_player_rate, (speed + 5) / 10f)
+                        },
+                        onClick = { onIntent(ReadAloudPlayerIntent.OpenSheet(ReadAloudPlayerSheet.Speed)) },
+                    )
                     val timer = timerLabel(state)
                     if (timer != null) TextCard(text = timer,
                         onClick = { onIntent(ReadAloudPlayerIntent.OpenSheet(ReadAloudPlayerSheet.Timer)) })

@@ -9,6 +9,8 @@ import io.novelia.app.domain.model.DEFAULT_HOME_DASHBOARD_SECTIONS
 import io.novelia.app.domain.model.HomeDailyReadTime
 import io.novelia.app.domain.model.HomeDashboardSection
 import kotlinx.collections.immutable.ImmutableSet
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableSet
 
 @Stable
@@ -18,7 +20,7 @@ data class HomeUiState(
     val todayReadTimeMillis: Long = 0L,
     val dailyGoalMinutes: Int = DEFAULT_DAILY_READING_GOAL_MINUTES,
     val weeklyReadTimes: List<HomeDailyReadTime> = emptyList(),
-    val recentBook: HomeRecentBookUi? = null,
+    val recentBooks: ImmutableList<HomeRecentBookUi> = persistentListOf(),
     val selectedSourceSetUrl: String? = null,
     val visibleSections: ImmutableSet<HomeDashboardSection> =
         DEFAULT_HOME_DASHBOARD_SECTIONS.toImmutableSet(),
@@ -44,7 +46,11 @@ fun HomeRecentBookUi.displayCoverPath(): String? {
 }
 
 sealed interface HomeIntent {
-    data object RecentBookClick : HomeIntent
+    data class OpenRecentBook(
+        val bookUrl: String?,
+        val fallbackName: String,
+        val fallbackAuthor: String,
+    ) : HomeIntent
     data class SelectSourceSet(val sourceUrl: String) : HomeIntent
     data object DashboardSettingsClick : HomeIntent
     data class SetSectionVisible(

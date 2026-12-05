@@ -10,7 +10,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -30,6 +29,7 @@ import io.novelia.app.R
 import io.novelia.app.lib.theme.ThemeStore
 import io.novelia.app.lib.theme.primaryColor
 import io.novelia.app.ui.config.themeConfig.ThemeConfig
+import io.novelia.app.ui.theme.LegadoTheme
 import io.novelia.app.ui.theme.adaptiveContentPadding
 import io.novelia.app.ui.widget.components.AppScaffold
 import io.novelia.app.ui.widget.components.SplicedColumnGroup
@@ -66,7 +66,7 @@ fun CustomThemeScreen(
     val themeBackgroundColorNight = ThemeConfig.themeBackgroundColorNight
     val labelContainerColorNight = ThemeConfig.labelContainerColorNight
 
-    val primaryColor = MaterialTheme.colorScheme.primary
+    val primaryColor = LegadoTheme.colorScheme.primary
 
     // 自定义主题 seed color
     var showSeedColorPicker by remember { mutableStateOf(false) }
@@ -334,7 +334,7 @@ private fun ColorSwatch(colorValue: Int) {
             .background(Color(colorValue))
             .border(
                 1.dp,
-                MaterialTheme.colorScheme.outlineVariant,
+                LegadoTheme.colorScheme.outlineVariant,
                 CircleShape
             )
     )

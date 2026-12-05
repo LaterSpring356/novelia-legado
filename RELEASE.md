@@ -16,9 +16,9 @@ github    LaterSpring356/novelia-legado（公开镜像）
 - 发布镜像统一执行：
 
 ```powershell
-.\scripts\publish-github.ps1 -Tag 3.27.0-beta.1
+.\scripts\publish-github.ps1 -Tag 0.1.0-beta.1
 # 检查输出无误后再执行：
-.\scripts\publish-github.ps1 -Tag 3.27.0-beta.1 -Push
+.\scripts\publish-github.ps1 -Tag 0.1.0-beta.1 -Push
 ```
 
 ## 1. Preconditions
@@ -48,7 +48,7 @@ stable     release line and GitHub default branch
    - `app/upstream.properties`
    - `CHANGELOG.md`
 3. 确认 tag 基础版本与 `app/version.properties` 完全一致。
-4. 首个公开版本建议使用 `3.27.0-beta.1`。
+4. 首个公开版本建议使用 `0.1.0-beta.1`。
 
 ## 3. Tag Rules
 

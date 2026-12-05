@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -20,7 +21,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CardDefaults
@@ -29,16 +29,17 @@ import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.extended.Close
-import top.yukonga.miuix.kmp.icon.extended.Ok
+import top.yukonga.miuix.kmp.icon.symbol.Close1
+import top.yukonga.miuix.kmp.icon.symbol.Ok
 import top.yukonga.miuix.kmp.overlay.OverlayBottomSheet
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.preference.WindowDropdownPreference
+import top.yukonga.miuix.kmp.symbol.VariableSymbol
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.LocalDismissState
 import top.yukonga.miuix.kmp.theme.MiuixTheme
-import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 import top.yukonga.miuix.kmp.window.WindowBottomSheet
 
@@ -80,21 +81,25 @@ fun LazyListScope.bottomSheetSection() {
 
         SuperBottomSheetDemo(
             show = showSuperBottomSheet,
-            onDismissRequest = { showSuperBottomSheet = false },
+            onDismissRequest = {
+                showSuperBottomSheet = false
+                superBottomSheetHoldDown = false
+            },
             dropdownSelectedIndex = bottomSheetDropdownSelectedOption,
             onDropdownSelectedIndexChange = { bottomSheetDropdownSelectedOption = it },
             switchChecked = bottomSheetSuperSwitchState,
             onSwitchCheckedChange = { bottomSheetSuperSwitchState = it },
-            onDismissFinished = { superBottomSheetHoldDown = false },
         )
         WindowBottomSheetDemo(
             show = showWindowBottomSheet,
-            onDismissRequest = { showWindowBottomSheet = false },
+            onDismissRequest = {
+                showWindowBottomSheet = false
+                windowBottomSheetHoldDown = false
+            },
             dropdownSelectedIndex = bottomSheetDropdownSelectedOption,
             onDropdownSelectedIndexChange = { bottomSheetDropdownSelectedOption = it },
             switchChecked = bottomSheetSuperSwitchState,
             onSwitchCheckedChange = { bottomSheetSuperSwitchState = it },
-            onDismissFinished = { windowBottomSheetHoldDown = false },
         )
     }
 }
@@ -107,7 +112,6 @@ private fun SuperBottomSheetDemo(
     onDropdownSelectedIndexChange: (Int) -> Unit,
     switchChecked: Boolean,
     onSwitchCheckedChange: (Boolean) -> Unit,
-    onDismissFinished: () -> Unit,
 ) {
     var allowDismiss by remember { mutableStateOf(true) }
     var enableNestedScroll by remember { mutableStateOf(true) }
@@ -119,12 +123,11 @@ private fun SuperBottomSheetDemo(
         enableNestedScroll = enableNestedScroll,
         dimColor = MiuixTheme.colorScheme.windowDimming.copy(alpha = 0.2f),
         onDismissRequest = onDismissRequest,
-        onDismissFinished = onDismissFinished,
         startAction = {
-            BottomSheetActionButton(MiuixIcons.Close, "Cancel", onClick = onDismissRequest)
+            BottomSheetActionButton(MiuixIcons.Symbol.Close1, "Cancel", onClick = onDismissRequest)
         },
         endAction = {
-            BottomSheetActionButton(MiuixIcons.Ok, "Confirm", onClick = onDismissRequest)
+            BottomSheetActionButton(MiuixIcons.Symbol.Ok, "Confirm", onClick = onDismissRequest)
         },
     ) {
         BottomSheetContent(
@@ -153,7 +156,6 @@ private fun WindowBottomSheetDemo(
     onDropdownSelectedIndexChange: (Int) -> Unit,
     switchChecked: Boolean,
     onSwitchCheckedChange: (Boolean) -> Unit,
-    onDismissFinished: () -> Unit,
 ) {
     var allowDismiss by remember { mutableStateOf(true) }
     var enableNestedScroll by remember { mutableStateOf(true) }
@@ -164,14 +166,13 @@ private fun WindowBottomSheetDemo(
         allowDismiss = allowDismiss,
         enableNestedScroll = enableNestedScroll,
         onDismissRequest = onDismissRequest,
-        onDismissFinished = onDismissFinished,
         startAction = {
             val dismissState = LocalDismissState.current
-            BottomSheetActionButton(MiuixIcons.Close, "Cancel", onClick = { dismissState?.invoke() })
+            BottomSheetActionButton(MiuixIcons.Symbol.Close1, "Cancel", onClick = { dismissState?.invoke() })
         },
         endAction = {
             val dismissState = LocalDismissState.current
-            BottomSheetActionButton(MiuixIcons.Ok, "Confirm", onClick = { dismissState?.invoke() })
+            BottomSheetActionButton(MiuixIcons.Symbol.Ok, "Confirm", onClick = { dismissState?.invoke() })
         },
     ) {
         BottomSheetContent(
@@ -208,8 +209,7 @@ private fun BottomSheetContent(
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxWidth()
-            .scrollEndHaptic()
-            .overScrollVertical(),
+            .scrollEndHaptic(),
     ) {
         item {
             SmallTitle(
@@ -237,10 +237,9 @@ private fun BottomSheetContent(
             }
         }
         item {
-            var textFieldValue by remember { mutableStateOf("") }
+            val textFieldState = rememberTextFieldState()
             TextField(
-                value = textFieldValue,
-                onValueChange = { textFieldValue = it },
+                state = textFieldState,
                 label = "TextField",
                 modifier = Modifier.padding(bottom = 12.dp),
             )
@@ -269,7 +268,7 @@ private fun BottomSheetContent(
 
 @Composable
 private fun BottomSheetActionButton(
-    imageVector: ImageVector,
+    symbol: VariableSymbol,
     contentDescription: String,
     onClick: () -> Unit,
 ) {
@@ -277,7 +276,7 @@ private fun BottomSheetActionButton(
         onClick = onClick,
     ) {
         Icon(
-            imageVector = imageVector,
+            painter = rememberSymbolPainter(symbol),
             contentDescription = contentDescription,
             tint = MiuixTheme.colorScheme.onBackground,
         )

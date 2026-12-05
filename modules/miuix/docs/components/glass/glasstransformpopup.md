@@ -6,7 +6,7 @@ title: GlassTransformPopup
 
 `GlassTransformPopup` is a glass menu that transforms from an associated control.
 
-<div style="position: relative; height: 380px; border-radius: 10px; overflow: hidden; border: 1px solid #777;">
+<div style="position: relative; height: 280px; border-radius: 10px; overflow: hidden; border: 1px solid #777;">
     <iframe id="demoIframe" style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; border: none;" src="../../compose/index.html?id=glassTransformPopup" title="Demo" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin"></iframe>
 </div>
 
@@ -78,6 +78,7 @@ Without `glassPopupAnchorContent`, `anchorContent` represents the whole control 
 | simplified | Boolean | Omits the outgoing content copy during ordinary opening; the copy still participates in closing and predictive Back | false | No |
 | stacked | Boolean | Shrinks and masks this menu while a secondary menu is in front; its rows stop accepting input | false | No |
 | sizing | GlassPopupSizing | Width, height, and safe-margin limits | GlassPopupSizing() | No |
+| horizontalAlignment | Alignment.Horizontal | Horizontal alignment of the expanded panel relative to anchor | Alignment.End | No |
 | visuals | GlassPopupVisuals | Expanded panel appearance | GlassPopupDefaults.visuals() | No |
 | anchorAlpha | Float | Anchor background opacity when no shared button surface is available | 1f | No |
 | maskColor | Color | Wash over the primary menu while stacked | GlassPopupDefaults.maskColor() | No |

@@ -5,9 +5,13 @@ import io.novelia.app.data.dao.BookChapterDao
 import io.novelia.app.data.dao.BookDao
 import io.novelia.app.data.entities.Book
 import io.novelia.app.domain.gateway.BookCacheMaintenanceGateway
+import io.novelia.app.domain.gateway.PrivateAccessGateway
 import io.novelia.app.domain.model.CacheMaintenanceRules
 import io.novelia.app.domain.model.DeletedChapterCache
 import io.novelia.app.domain.model.OrphanedChapterGroup
+import io.novelia.app.domain.model.OrphanRecoveryItem
+import io.novelia.app.domain.model.OrphanRecoveryPreview
+import io.novelia.app.domain.model.RecoveredChapterCache
 import io.novelia.app.domain.model.RecountOutcome
 import io.novelia.app.domain.model.WordCountRecountTarget
 import io.novelia.app.help.book.BookHelp
@@ -27,6 +31,7 @@ import kotlin.coroutines.coroutineContext
 class BookCacheMaintenanceRepository(
     private val bookDao: BookDao,
     private val bookChapterDao: BookChapterDao,
+    private val privateAccess: PrivateAccessGateway? = null,
 ) : BookCacheMaintenanceGateway {
 
     override suspend fun scanOrphanedChapters(
@@ -81,6 +86,111 @@ class BookCacheMaintenanceRepository(
         DeletedChapterCache(deleted, freed)
     }
 
+    override suspend fun previewOrphanRecovery(
+        bookUrl: String,
+        entryNames: Set<String>,
+    ): OrphanRecoveryPreview = withContext(Dispatchers.IO) {
+        val book = bookDao.getBook(bookUrl)
+            ?: return@withContext OrphanRecoveryPreview(bookUrl, "", emptyList())
+        val facts = bookDao.privateFacts(bookUrl)
+        if (facts.isPrivate && !(privateAccess?.isGrantedNow(bookUrl, facts.groupMask) ?: false)) {
+            return@withContext OrphanRecoveryPreview(bookUrl, book.name, emptyList(), privateLocked = true)
+        }
+        val chapters = bookChapterDao.getChapterList(bookUrl)
+        val items = entryNames.sorted().mapNotNull { entryName ->
+            coroutineContext.ensureActive()
+            val source = File(bookDir(book), entryName)
+            if (!source.exists()) return@mapNotNull null
+            val chapter = recoveryChapterForEntry(chapters, entryName)
+            val target = chapter?.let { recoveryTarget(book, it, entryName) }
+            val conflict = target?.exists() == true || chapter == null
+            val identical = conflict && target?.isFile == true &&
+                source.isFile && source.readText() == target.readText()
+            OrphanRecoveryItem(
+                entryName = entryName,
+                chapterIndex = chapter?.index,
+                chapterTitle = chapter?.title,
+                conflict = conflict,
+                identical = identical,
+                sourcePreview = source.takeIf { it.isFile && it.name.endsWith(".nb") }
+                    ?.readText()
+                    ?.take(140),
+            )
+        }
+        OrphanRecoveryPreview(bookUrl, book.name, items)
+    }
+
+    override suspend fun recoverOrphanedChapters(
+        bookUrl: String,
+        entryNames: Set<String>,
+    ): RecoveredChapterCache = withContext(Dispatchers.IO) {
+        val book = bookDao.getBook(bookUrl)
+            ?: return@withContext RecoveredChapterCache(0, entryNames.size, 0)
+        if (book.bookUrl in busyBookUrls()) {
+            return@withContext RecoveredChapterCache(0, entryNames.size, 0)
+        }
+        val facts = bookDao.privateFacts(bookUrl)
+        if (facts.isPrivate && !(privateAccess?.isGrantedNow(bookUrl, facts.groupMask) ?: false)) {
+            return@withContext RecoveredChapterCache(0, entryNames.size, 0)
+        }
+        val chapters = bookChapterDao.getChapterList(bookUrl)
+        var restored = 0
+        var skipped = 0
+        var failed = 0
+        entryNames.forEach { entryName ->
+            coroutineContext.ensureActive()
+            val source = File(bookDir(book), entryName)
+            if (!source.exists()) {
+                failed++
+                return@forEach
+            }
+            val chapter = recoveryChapterForEntry(chapters, entryName)
+            val target = chapter?.let { recoveryTarget(book, it, entryName) }
+            if (target == null || target.exists()) {
+                skipped++
+                return@forEach
+            }
+            val copied = runCatching {
+                target.parentFile?.mkdirs()
+                if (source.isDirectory) {
+                    source.copyRecursively(target, overwrite = false)
+                } else {
+                    source.copyTo(target, overwrite = false)
+                }
+                target.exists()
+            }.getOrDefault(false)
+            if (copied) {
+                FileUtils.delete(source, true)
+                restored++
+            } else {
+                failed++
+            }
+        }
+        RecoveredChapterCache(restored, skipped, failed)
+    }
+
+    private fun recoveryChapterForEntry(
+        chapters: List<io.novelia.app.data.entities.BookChapter>,
+        entryName: String,
+    ): io.novelia.app.data.entities.BookChapter? {
+        val subject = CacheMaintenanceRules.subjectOfCachedEntry(entryName)
+        val index = subject.substringBefore('-').toIntOrNull() ?: return null
+        return chapters.firstOrNull { !it.isVolume && it.index == index }
+    }
+
+    private fun recoveryTarget(
+        book: Book,
+        chapter: io.novelia.app.data.entities.BookChapter,
+        entryName: String,
+    ): File {
+        val name = when {
+            entryName.endsWith(CacheMaintenanceRules.NoveliaTracksSuffix) ->
+                chapter.getFileName("novelia.tracks.json")
+            entryName.endsWith(CacheMaintenanceRules.ChapterContentSuffix) -> chapter.getFileName()
+            else -> chapter.getFileName().removeSuffix(".${CacheMaintenanceRules.ChapterContentSuffix}")
+        }
+        return File(bookDir(book), name)
+    }
     override suspend fun scanRecountTargets(
         onProgress: (scanned: Int, total: Int) -> Unit,
     ): List<WordCountRecountTarget> = withContext(Dispatchers.IO) {

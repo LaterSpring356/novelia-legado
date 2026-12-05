@@ -4,6 +4,7 @@
 package top.yukonga.miuix.kmp.blur
 
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RenderEffect
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -15,6 +16,7 @@ import top.yukonga.miuix.kmp.blur.internal.chain
 import top.yukonga.miuix.kmp.material.DefaultRuntimeShaderCache
 import top.yukonga.miuix.kmp.material.RuntimeShader
 import top.yukonga.miuix.kmp.material.RuntimeShaderCache
+import top.yukonga.miuix.kmp.material.internal.InternalGraphicsResourceApi
 import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.blur.internal.runtimeShaderEffect as createRuntimeShaderEffect
 
@@ -51,9 +53,14 @@ sealed interface BackdropEffectScope :
     var noiseCoefficient: Float
 }
 
+/** Effective shader cache used by this scope. Compare by identity when caching shader effects. */
+@InternalGraphicsResourceApi
+val BackdropEffectScope.effectShaderCache: RuntimeShaderCache
+    get() = impl.runtimeShaderCache
+
 /**
- * Applies brightness, contrast and saturation. Brightness works in linear (gamma 2.2) space via a
- * runtime shader — a linear `ColorMatrix` offset would shift hue.
+ * Applies brightness, contrast and saturation. Brightness works in approximate linear (gamma 2.0)
+ * space via a runtime shader — a linear `ColorMatrix` offset would shift hue.
  *
  * @param brightness Brightness in linear space; 0 leaves it unchanged.
  * @param contrast Contrast multiplier; 1 leaves it unchanged.
@@ -125,6 +132,23 @@ fun BackdropEffectScope.runtimeShaderEffect(
     renderEffect = renderEffect.chain(effect)
 }
 
+/**
+ * Builds a standalone [RenderEffect] from [key] / [shaderString] without chaining it onto
+ * [BackdropEffectScope.renderEffect], or returns `null` when runtime shaders are unsupported.
+ */
+fun BackdropEffectScope.buildRuntimeShaderEffect(
+    key: String,
+    shaderString: String,
+    uniformShaderName: String,
+    block: RuntimeShader.() -> Unit,
+): RenderEffect? {
+    if (!isRuntimeShaderSupported()) return null
+    return createRuntimeShaderEffect(
+        runtimeShader = obtainRuntimeShader(key, shaderString).apply(block),
+        uniformShaderName = uniformShaderName,
+    )
+}
+
 internal abstract class BackdropEffectScopeImpl :
     BackdropEffectScope,
     RuntimeShaderCache {
@@ -150,7 +174,7 @@ internal abstract class BackdropEffectScopeImpl :
     private val shaderWeightsByTaps: Array<FloatArray?> = arrayOfNulls(MAX_BLUR_TAPS + 1)
 
     internal fun obtainShaderOffsetsBuffer(tapCount: Int): FloatArray = shaderOffsetsByTaps[tapCount]
-        ?: FloatArray(tapCount * 2).also { shaderOffsetsByTaps[tapCount] = it }
+        ?: FloatArray(tapCount).also { shaderOffsetsByTaps[tapCount] = it }
 
     internal fun obtainShaderWeightsBuffer(tapCount: Int): FloatArray = shaderWeightsByTaps[tapCount]
         ?: FloatArray(tapCount).also { shaderWeightsByTaps[tapCount] = it }
@@ -178,17 +202,20 @@ internal abstract class BackdropEffectScopeImpl :
     internal var cachedColorContrast: Float = Float.NaN
     internal var cachedColorSaturation: Float = Float.NaN
     internal var cachedColorResult: RenderEffect? = null
+    internal var cachedRampBlendColors: BlurColors? = null
+    internal var cachedRampBlendGradVecX: Float = Float.NaN
+    internal var cachedRampBlendGradVecY: Float = Float.NaN
+    internal var cachedRampBlendGradOffset: Float = Float.NaN
+    internal var cachedRampBlendCurve: Float = Float.NaN
+    internal var cachedRampBlendResult: RenderEffect? = null
 
-    // progressiveBlur() builds a gradient-scaled variant; cache it on the same inputs plus the
-    // gradient (angle/start/end) so an animating radius over a fixed gradient rebuilds once per size.
+    // progressiveBlur() builds a gradient-scaled variant; cache it on the same inputs.
     internal var cachedProgRadiusX: Float = Float.NaN
     internal var cachedProgRadiusY: Float = Float.NaN
     internal var cachedProgSizeW: Float = Float.NaN
     internal var cachedProgSizeH: Float = Float.NaN
-
-    // Builders also read raw padding and component size; padded dimensions alone cannot tell them
-    // apart when a custom effects block changes padding independently of the radius.
-    internal var cachedProgPad: Float = Float.NaN
+    internal var cachedProgPadLeft: Float = Float.NaN
+    internal var cachedProgPadTop: Float = Float.NaN
     internal var cachedProgCompW: Float = Float.NaN
     internal var cachedProgCompH: Float = Float.NaN
     internal var cachedProgExp: Int = -1
@@ -196,33 +223,44 @@ internal abstract class BackdropEffectScopeImpl :
     internal var cachedProgStart: Float = Float.NaN
     internal var cachedProgEnd: Float = Float.NaN
     internal var cachedProgCurve: Float = Float.NaN
+    internal var cachedProgDitherCoeff: Float = Float.NaN
+    internal var cachedProgTintColor: Color = Color.Unspecified
     internal var cachedProgResult: RenderEffect? = null
 
-    /**
-     * True while the draw path renders the ramp as a multi-level composite: [progressiveBlur] then
-     * only records radii and skips its (never drawn) effect. Cleared when the composite is
-     * unsupported, so the fallback builds fully.
-     */
-    internal var progressiveCompositeActive: Boolean = false
+    /** True while the draw path runs the single-layer progressive ramp with folded post blend/fade. */
+    internal var progressiveRampActive: Boolean = false
 
-    /** Effects chained before [progressiveBlur] in composite mode; later ones stay post-blur. */
+    /** Recorded progressive inputs for [progressiveRampActive], cleared before each [apply]. */
+    internal var progRecordedRadiusX: Float = Float.NaN
+    internal var progRecordedRadiusY: Float = Float.NaN
+    internal var progRecordedExp: Int = -1
+    internal val progEdgePadding: FloatArray = FloatArray(4)
+
+    /** Normalized gradient uniforms computed for the current progressive pass. */
+    internal var progGradVecX: Float = 0f
+    internal var progGradVecY: Float = 0f
+    internal var progGradOffset: Float = 0f
+    internal var progClampedCurve: Float = 1f
+
+    /** Effects chained before [progressiveBlur] in ramp mode; later ones stay post-blur. */
     internal var progressivePreEffect: RenderEffect? = null
 
     /**
-     * A [blendColors] call directly after [progressiveBlur] in composite mode, recorded instead of
-     * built: the composite folds it into the stack's single ramp-weighted pass, where the SrcOver
-     * branch form would evaluate the level stack twice.
+     * A [blendColors] call directly after [progressiveBlur] in ramp mode, recorded instead of
+     * built so the ramp pass blends and fades clear pixels in one pass.
      */
     internal var progressivePostBlend: BlurColors? = null
-
-    /** Platform scratch for the composite's radius-independent caches; dropped on [reset]. */
-    internal var progressiveMaskScratch: Any? = null
 
     // Full-res noise pass cache, keyed on chain input identity + coefficient: keeps the chained
     // result stable across updateEffects() runs so the composite's post-chain identity check hits.
     internal var cachedNoiseChainInput: RenderEffect? = null
     internal var cachedNoiseChainCoeff: Float = Float.NaN
     internal var cachedNoiseChainResult: RenderEffect? = null
+
+    internal var maxPadLeft: Float = Float.POSITIVE_INFINITY
+    internal var maxPadTop: Float = Float.POSITIVE_INFINITY
+    internal var maxPadRight: Float = Float.POSITIVE_INFINITY
+    internal var maxPadBottom: Float = Float.POSITIVE_INFINITY
 
     override fun obtainRuntimeShader(key: String, string: String): RuntimeShader = runtimeShaderCache.obtainRuntimeShader(key, string)
 
@@ -257,18 +295,17 @@ internal abstract class BackdropEffectScopeImpl :
         // Stale pre-blur stash must not survive an effects block that stops calling progressiveBlur.
         progressivePreEffect = null
         progressivePostBlend = null
-        // Composite mode: clear the recorded radii so a stale ramp can't outlive an effects block
-        // that stops calling progressiveBlur; standalone mode keeps them (loop-effect cache key).
-        if (progressiveCompositeActive) {
-            cachedProgRadiusX = Float.NaN
-            cachedProgRadiusY = Float.NaN
-        }
+        progRecordedRadiusX = Float.NaN
+        progRecordedRadiusY = Float.NaN
+        progRecordedExp = -1
         effects()
         // blur() bakes its sampling clamp from the padding at its call site. If a later effect
         // raised the padding, re-run once (padding only grows, so one pass converges) — otherwise
         // the clamp sits inside the recording and the bottom/right edge smears.
+        val expectedPaddedW = size.width + minOf(padding, maxPadLeft) + minOf(padding, maxPadRight)
+        val expectedPaddedH = size.height + minOf(padding, maxPadTop) + minOf(padding, maxPadBottom)
         if (!blurBuiltPaddedW.isNaN() &&
-            (blurBuiltPaddedW != size.width + padding * 2f || blurBuiltPaddedH != size.height + padding * 2f)
+            (blurBuiltPaddedW != expectedPaddedW || blurBuiltPaddedH != expectedPaddedH)
         ) {
             val finalPadding = padding
             renderEffect = null
@@ -278,10 +315,9 @@ internal abstract class BackdropEffectScopeImpl :
             blurBuiltPaddedH = Float.NaN
             progressivePreEffect = null
             progressivePostBlend = null
-            if (progressiveCompositeActive) {
-                cachedProgRadiusX = Float.NaN
-                cachedProgRadiusY = Float.NaN
-            }
+            progRecordedRadiusX = Float.NaN
+            progRecordedRadiusY = Float.NaN
+            progRecordedExp = -1
             padding = finalPadding
             effects()
         }
@@ -310,11 +346,18 @@ internal abstract class BackdropEffectScopeImpl :
         cachedColorContrast = Float.NaN
         cachedColorSaturation = Float.NaN
         cachedColorResult = null
+        cachedRampBlendColors = null
+        cachedRampBlendGradVecX = Float.NaN
+        cachedRampBlendGradVecY = Float.NaN
+        cachedRampBlendGradOffset = Float.NaN
+        cachedRampBlendCurve = Float.NaN
+        cachedRampBlendResult = null
         cachedProgRadiusX = Float.NaN
         cachedProgRadiusY = Float.NaN
         cachedProgSizeW = Float.NaN
         cachedProgSizeH = Float.NaN
-        cachedProgPad = Float.NaN
+        cachedProgPadLeft = Float.NaN
+        cachedProgPadTop = Float.NaN
         cachedProgCompW = Float.NaN
         cachedProgCompH = Float.NaN
         cachedProgExp = -1
@@ -322,14 +365,25 @@ internal abstract class BackdropEffectScopeImpl :
         cachedProgStart = Float.NaN
         cachedProgEnd = Float.NaN
         cachedProgCurve = Float.NaN
+        cachedProgDitherCoeff = Float.NaN
+        cachedProgTintColor = Color.Unspecified
         cachedProgResult = null
-        progressiveCompositeActive = false
+        progressiveRampActive = false
+        progRecordedRadiusX = Float.NaN
+        progRecordedRadiusY = Float.NaN
+        progRecordedExp = -1
+        progGradVecX = 0f
+        progGradVecY = 0f
+        progGradOffset = 0f
+        progClampedCurve = 1f
         progressivePreEffect = null
         progressivePostBlend = null
-        progressiveMaskScratch = null
         cachedNoiseChainInput = null
-        cachedNoiseChainCoeff = Float.NaN
         cachedNoiseChainResult = null
+        maxPadLeft = Float.POSITIVE_INFINITY
+        maxPadTop = Float.POSITIVE_INFINITY
+        maxPadRight = Float.POSITIVE_INFINITY
+        maxPadBottom = Float.POSITIVE_INFINITY
     }
 }
 

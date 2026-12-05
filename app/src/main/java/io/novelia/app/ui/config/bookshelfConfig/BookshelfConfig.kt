@@ -10,6 +10,17 @@ import io.novelia.app.utils.GSON
 import io.novelia.app.utils.fromJsonObject
 import io.novelia.app.utils.postEvent
 
+enum class BookshelfHeaderStyle(val storageValue: String) {
+    Hidden("hidden"),
+    Dimensional("dimensional"),
+    Diagonal("diagonal");
+
+    companion object {
+        fun fromStorage(value: String?): BookshelfHeaderStyle =
+            entries.firstOrNull { it.storageValue == value } ?: Hidden
+    }
+}
+
 /** 书架 chrome：Tab 列表 vs 文件夹根层 */
 enum class BookshelfChromeMode { Tab, Folder }
 
@@ -354,6 +365,20 @@ object BookshelfConfig {
     private val _bookshelfCoverShadow = prefStateDelegate(PreferKey.bookshelfCoverShadow, false)
     var bookshelfCoverShadow by _bookshelfCoverShadow
     val bookshelfCoverShadowState: State<Boolean> get() = _bookshelfCoverShadow.state
+
+    var homeHeaderStyleValue by prefStateDelegate(
+        PreferKey.homeHeaderStyle,
+        BookshelfHeaderStyle.Dimensional.storageValue,
+    )
+    val homeHeaderStyle: BookshelfHeaderStyle
+        get() = BookshelfHeaderStyle.fromStorage(homeHeaderStyleValue)
+
+    var bookshelfHeaderStyleValue by prefStateDelegate(
+        PreferKey.bookshelfHeaderStyle,
+        BookshelfHeaderStyle.Hidden.storageValue,
+    )
+    val bookshelfHeaderStyle: BookshelfHeaderStyle
+        get() = BookshelfHeaderStyle.fromStorage(bookshelfHeaderStyleValue)
 
     /**
      * 书架卡片背景颜色

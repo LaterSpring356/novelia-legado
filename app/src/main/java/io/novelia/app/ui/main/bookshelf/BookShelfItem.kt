@@ -36,6 +36,7 @@ data class BookShelfItem(
     val wordCount: String? = null,
     val variable: String? = null,
     val customTag: String? = null,
+    val localFileSize: Long? = null,
 ) {
     fun getDisplayCover() = if (customCoverUrl.isNullOrEmpty()) coverUrl else customCoverUrl
 

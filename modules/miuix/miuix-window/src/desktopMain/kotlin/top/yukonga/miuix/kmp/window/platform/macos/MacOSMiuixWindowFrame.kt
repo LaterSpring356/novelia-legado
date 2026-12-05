@@ -3,13 +3,13 @@
 
 package top.yukonga.miuix.kmp.window.platform.macos
 
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.ui.awt.ComposeWindow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.FrameWindowScope
 import androidx.compose.ui.window.WindowPlacement
@@ -19,10 +19,11 @@ import top.yukonga.miuix.kmp.window.LocalMiuixWindowInfo
 import top.yukonga.miuix.kmp.window.LocalWindowState
 import top.yukonga.miuix.kmp.window.MiuixWindowInfo
 import top.yukonga.miuix.kmp.window.MiuixWindowProperties
+import top.yukonga.miuix.kmp.window.internal.ProvideWindowComponentFrame
 
 @Composable
 internal fun FrameWindowScope.MacOSMiuixWindowFrame(
-    properties: MiuixWindowProperties<ComposeWindow>,
+    properties: MiuixWindowProperties,
     content: @Composable FrameWindowScope.() -> Unit,
 ) {
     val isHitTestInCaptionBar = remember { mutableStateOf(false) }
@@ -90,6 +91,6 @@ internal fun FrameWindowScope.MacOSMiuixWindowFrame(
             )
         }
 
-        content()
+        ProvideWindowComponentFrame(WindowInsets(0, 0, 0, 0)) { content() }
     }
 }

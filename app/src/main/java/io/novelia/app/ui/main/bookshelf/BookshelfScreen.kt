@@ -40,6 +40,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
@@ -78,12 +79,14 @@ import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.UploadFile
 import androidx.compose.material.icons.outlined.ViewCarousel
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -124,6 +127,7 @@ import io.novelia.app.domain.model.PrivateUnlockTarget
 import io.novelia.app.help.security.BiometricUnlockLauncher
 import io.novelia.app.ui.config.bookshelfConfig.BookshelfChromeMode
 import io.novelia.app.ui.config.bookshelfConfig.BookshelfConfig
+import io.novelia.app.ui.config.bookshelfConfig.BookshelfHeaderStyle
 import io.novelia.app.ui.config.themeConfig.ThemeConfig
 import io.novelia.app.ui.main.bookCoverSharedElementKey
 import io.novelia.app.ui.main.bookWebSharedElementKey
@@ -131,6 +135,7 @@ import io.novelia.app.ui.main.novelia.bookcard.NoveliaBookCardContentType
 import io.novelia.app.ui.main.novelia.bookcard.NoveliaBookCardMapper
 import io.novelia.app.ui.main.novelia.bookcard.WebBookCard
 import io.novelia.app.ui.main.novelia.bookcard.WenkuBookCard
+import io.novelia.app.ui.theme.ComposeEngine
 import io.novelia.app.ui.theme.LegadoTheme
 import io.novelia.app.ui.theme.ThemeResolver
 import io.novelia.app.ui.theme.adaptiveContentPaddingBookshelf
@@ -1354,6 +1359,11 @@ fun BookshelfScreen(
     )
 }
 
+internal fun shouldUseBookshelfNativeKindTitle(
+    engine: ComposeEngine,
+    isLoading: Boolean,
+): Boolean = engine == ComposeEngine.Miuix && !isLoading
+
 @Composable
 private fun BookshelfTopBar(
     uiState: BookshelfUiState,
@@ -1370,26 +1380,50 @@ private fun BookshelfTopBar(
     val searchContentDescription = stringResource(R.string.search)
     val filterContentDescription = stringResource(R.string.bookshelf_filter)
     val searchFirst = BookshelfConfig.bookshelfSearchActionDirectToSearch
+    val isCoui = LegadoTheme.composeEngine == ComposeEngine.Coui
+    val useNativeKindTitle = shouldUseBookshelfNativeKindTitle(
+        LegadoTheme.composeEngine,
+        uiState.isLoading,
+    )
+    val kindTitle = "${stringResource(R.string.novelia_kind_web)} / ${
+        stringResource(R.string.novelia_kind_wenku)
+    }"
     GlassMediumFlexibleTopAppBar(
         modifier = Modifier.fillMaxWidth(),
-        title = if (uiState.isLoading) {
-            stringResource(R.string.loading)
-        } else {
-            uiState.title.ifEmpty { stringResource(R.string.bookshelf) }
+        // Miuix 只有字符串标题能进入 GlassTopAppBar 的原生 large/compact title 槽，
+        // 从而获得与上游一致的收缩、居中和状态栏 inset。Composable 标题会绕过该布局。
+        title = when {
+            uiState.isLoading -> stringResource(R.string.loading)
+            useNativeKindTitle -> kindTitle
+            else -> uiState.title.ifEmpty { stringResource(R.string.bookshelf) }
         },
         useCharMode = uiState.isLoading,
         subtitle = uiState.subtitle,
-        titleContent = if (uiState.isLoading) {
+        // COUI 的操作区较宽，用稍小一号标题避免横向截断。
+        titleContent = if (uiState.isLoading || useNativeKindTitle) {
             null
         } else {
             {
-                BookshelfKindTitle(
-                    kind = uiState.contentKind,
-                    enabled = !uiState.isEditMode,
-                    onToggle = onToggleContentKind,
-                )
+                if (isCoui) {
+                    CompositionLocalProvider(
+                        LocalTextStyle provides LegadoTheme.typography.headlineSmall
+                    ) {
+                        BookshelfKindTitle(
+                            kind = uiState.contentKind,
+                            enabled = !uiState.isEditMode,
+                            onToggle = onToggleContentKind,
+                        )
+                    }
+                } else {
+                    BookshelfKindTitle(
+                        kind = uiState.contentKind,
+                        enabled = !uiState.isEditMode,
+                        onToggle = onToggleContentKind,
+                    )
+                }
             }
         },
+        onTitleClick = if (useNativeKindTitle) onToggleContentKind else null,
         scrollBehavior = scrollBehavior,
         actions = {
             TopBarActionButton(
@@ -1904,6 +1938,20 @@ fun BookshelfPage(
             showFastScroll = showFastScroll,
             beyondBoundsItemCount = if (isGridMode) effectiveColumns * 2 else 0,
         ) {
+            val headerStyle = BookshelfConfig.bookshelfHeaderStyle
+            if (headerStyle != BookshelfHeaderStyle.Hidden) {
+                item(
+                    key = "bookshelf-header",
+                    span = { GridItemSpan(maxLineSpan) },
+                ) {
+                    BookshelfHeader(
+                        style = headerStyle,
+                        books = books.map { it.book },
+                        onOpen = onBookClick,
+                        modifier = Modifier.padding(horizontal = 8.dp),
+                    )
+                }
+            }
             if (series.isNotEmpty()) {
                 item(
                     key = "bookshelf-series-row",

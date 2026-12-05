@@ -24,11 +24,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.novelia.app.R
+import io.novelia.app.domain.model.readaloud.ReadAloudSpeedLimit
 import io.novelia.app.ui.book.read.ReadBookIntent
 import io.novelia.app.ui.book.read.ReadBookUiState
 import io.novelia.app.ui.widget.components.button.series.MediumTonalButton
 import io.novelia.app.ui.widget.components.settingItem.TinySliderSettingItem
 import io.novelia.app.ui.widget.components.settingItem.TinySwitchSettingItem
+import kotlin.math.roundToInt
 
 @Composable
 fun ReadAloudContent(
@@ -41,7 +43,11 @@ fun ReadAloudContent(
     modifier: Modifier = Modifier,
 ) {
     val timerMinute = state.readAloudTtsTimer
-    val ttsSpeechRate = state.readAloudTtsSpeechRate
+    val speedMax = ReadAloudSpeedLimit.sliderMax(state.readAloudMaxPlaybackSpeed)
+    val ttsSpeechRate = ReadAloudSpeedLimit.clampSliderValue(
+        state.readAloudTtsSpeechRate,
+        state.readAloudMaxPlaybackSpeed,
+    )
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -142,11 +148,11 @@ fun ReadAloudContent(
         TinySliderSettingItem(
             title = stringResource(R.string.read_aloud_speed),
             value = ttsSpeechRate.toFloat(),
-            valueRange = 0f..80f,
-            steps = 79,
+            valueRange = 0f..speedMax.toFloat(),
+            steps = (speedMax - 1).coerceAtLeast(0),
             enabled = !state.readAloudTtsFollowSys,
             onValueChange = {
-                onIntent(ReadBookIntent.SetReadAloudTtsSpeechRate(it.toInt()))
+                onIntent(ReadBookIntent.SetReadAloudTtsSpeechRate(it.roundToInt()))
             },
         )
 

@@ -74,6 +74,7 @@ WindowDialog(
 | maxWidth                   | Dp                     | Maximum width of the dialog                                   | DialogDefaults.MaxWidth          | No       |
 | largeScreen                | Boolean?               | Overrides the large-screen presentation (centered scale/fade instead of bottom slide-in). When null, detected from the window size | null | No |
 | cornerRadius               | Dp?                    | Overrides the dialog corner radius. When null, DialogDefaults.CornerRadius for the centered presentation, or derived from the screen corner radius (clamped to 32dp..48dp) when bottom-attached | null | No |
+| motion                     | DialogMotion           | Enter and exit motion; see DialogMotion                       | DialogMotion.Default             | No       |
 | content                    | @Composable () -> Unit | Dialog content                                                | -                                      | Yes      |
 
 ### DialogDefaults
@@ -94,6 +95,15 @@ WindowDialog(
 | titleColor()      | Color       | Get default title color             |
 | summaryColor()    | Color       | Get default summary color           |
 | backgroundColor() | Color       | Get default dialog background color |
+
+### DialogMotion
+
+Presets for how the dialog opens and closes. Both cover the bottom-attached and the centered (large-screen) presentation.
+
+| Preset  | Description |
+| ------- | ----------- |
+| Default | Standard system dialog motion |
+| Glass   | Glass dialog motion, used by `GlassDialog` |
 
 ### LocalDismissState
 

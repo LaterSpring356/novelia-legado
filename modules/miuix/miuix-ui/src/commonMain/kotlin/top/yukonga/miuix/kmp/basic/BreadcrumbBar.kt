@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -31,7 +32,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.computedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -56,7 +57,8 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.basic.ArrowRight
+import top.yukonga.miuix.kmp.icon.symbol.Next
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollHorizontal
 
@@ -124,12 +126,12 @@ fun BreadcrumbBar(
     }
 
     val hasScrollRange by remember(resolvedListState) {
-        derivedStateOf {
+        computedStateOf {
             resolvedListState.canScrollBackward || resolvedListState.canScrollForward
         }
     }
     val reverseScrolling by remember(resolvedListState) {
-        derivedStateOf { resolvedListState.layoutInfo.reverseLayout }
+        computedStateOf { resolvedListState.layoutInfo.reverseLayout }
     }
     val reverseDirection = ScrollableDefaults.reverseDirection(
         layoutDirection = LocalLayoutDirection.current,
@@ -306,18 +308,22 @@ private fun BreadcrumbSeparator(
     color: Color,
 ) {
     val layoutDirection = LocalLayoutDirection.current
+    val flipModifier = if (layoutDirection == LayoutDirection.Rtl) RtlFlipModifier else Modifier
+    val colorFilter = remember(color) { ColorFilter.tint(color) }
     Image(
         modifier = Modifier
             .padding(horizontal = 4.dp)
             .size(width = 10.dp, height = 16.dp)
-            .graphicsLayer {
-                scaleX = if (layoutDirection == LayoutDirection.Rtl) -1f else 1f
-            },
-        imageVector = MiuixIcons.Basic.ArrowRight,
+            .wrapContentSize(unbounded = true)
+            .size(width = 12.dp, height = 32.dp)
+            .then(flipModifier),
+        painter = rememberSymbolPainter(MiuixIcons.Symbol.Next),
         contentDescription = null,
-        colorFilter = ColorFilter.tint(color),
+        colorFilter = colorFilter,
     )
 }
+
+private val RtlFlipModifier = Modifier.graphicsLayer { scaleX = -1f }
 
 object BreadcrumbBarDefaults {
 

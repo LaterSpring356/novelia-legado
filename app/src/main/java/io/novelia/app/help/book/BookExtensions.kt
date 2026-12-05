@@ -10,6 +10,7 @@ import com.script.rhino.RhinoScriptEngine
 import io.novelia.app.constant.AppLog
 import io.novelia.app.constant.AppPattern
 import io.novelia.app.constant.BookType
+import io.novelia.app.data.AppDatabase
 import io.novelia.app.data.appDb
 import io.novelia.app.data.entities.BaseBook
 import io.novelia.app.data.entities.Book
@@ -458,8 +459,8 @@ fun applyTagGroupRules(
  * Apply tag group rules to a single book. Called from Book.save().
  * Lightweight: only processes the given book, not all books.
  */
-fun applyTagGroupRulesForBook(book: Book) {
-    val rules = appDb.tagGroupRuleDao.getAll()
+fun applyTagGroupRulesForBook(book: Book, database: AppDatabase = appDb) {
+    val rules = database.tagGroupRuleDao.getAll()
     if (rules.isEmpty()) return
 
     val compiledRules = rules.mapNotNull { rule ->
@@ -468,7 +469,7 @@ fun applyTagGroupRulesForBook(book: Book) {
     }
     if (compiledRules.isEmpty()) return
 
-    val groupDao = appDb.bookGroupDao
+    val groupDao = database.bookGroupDao
     val groupCache = mutableMapOf<String, Long>()
     for ((rule, _) in compiledRules) {
         if (rule.groupName !in groupCache) {
@@ -573,13 +574,6 @@ fun Book.isLocalModified(): Boolean {
 fun Book.releaseHtmlData() {
     infoHtml = null
     tocHtml = null
-}
-
-fun Book.isSameNameAuthor(other: Any?): Boolean {
-    if (other is BaseBook) {
-        return name == other.name && author == other.author
-    }
-    return false
 }
 
 fun Book.getExportFileName(suffix: String): String {

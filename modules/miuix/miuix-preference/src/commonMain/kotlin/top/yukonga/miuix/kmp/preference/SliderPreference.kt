@@ -12,8 +12,8 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.NonRestartableComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -34,7 +34,9 @@ import top.yukonga.miuix.kmp.basic.SliderColors
 import top.yukonga.miuix.kmp.basic.SliderDefaults
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.basic.ArrowRight
+import top.yukonga.miuix.kmp.icon.symbol.Next
+import top.yukonga.miuix.kmp.symbol.SymbolWeights
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -79,7 +81,6 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  * @param insideMargin The margin inside the [SliderPreference].
  */
 @Composable
-@NonRestartableComposable
 fun SliderPreference(
     value: Float,
     onValueChange: (Float) -> Unit,
@@ -108,7 +109,7 @@ fun SliderPreference(
     insideMargin: PaddingValues = BasicComponentDefaults.InsideMargin,
 ) {
     val currentOnValueChange by rememberUpdatedState(onValueChange)
-    val currentOnValueChangeFinished by rememberUpdatedState(onValueChangeFinished)
+    val stableOnValueChange = remember { { v: Float -> currentOnValueChange(v) } }
     val showArrow = onClick != null
     val showEndArea = valueText != null || endActions != null || showArrow
 
@@ -145,16 +146,35 @@ fun SliderPreference(
             null
         },
         bottomAction = {
-            Column {
-                bottomAction?.invoke()
+            if (bottomAction != null) {
+                Column {
+                    bottomAction.invoke()
+                    Slider(
+                        value = value,
+                        onValueChange = stableOnValueChange,
+                        modifier = Modifier.fillMaxWidth(),
+                        enabled = enabled,
+                        valueRange = valueRange,
+                        steps = steps,
+                        onValueChangeFinished = onValueChangeFinished,
+                        reverseDirection = reverseDirection,
+                        height = sliderHeight,
+                        colors = sliderColors,
+                        hapticEffect = hapticEffect,
+                        showKeyPoints = showKeyPoints,
+                        keyPoints = keyPoints,
+                        magnetThreshold = magnetThreshold,
+                    )
+                }
+            } else {
                 Slider(
                     value = value,
-                    onValueChange = { currentOnValueChange(it) },
+                    onValueChange = stableOnValueChange,
                     modifier = Modifier.fillMaxWidth(),
                     enabled = enabled,
                     valueRange = valueRange,
                     steps = steps,
-                    onValueChangeFinished = currentOnValueChangeFinished,
+                    onValueChangeFinished = onValueChangeFinished,
                     reverseDirection = reverseDirection,
                     height = sliderHeight,
                     colors = sliderColors,
@@ -208,7 +228,6 @@ fun SliderPreference(
  * @param insideMargin The margin inside the [RangeSliderPreference].
  */
 @Composable
-@NonRestartableComposable
 fun RangeSliderPreference(
     value: ClosedFloatingPointRange<Float>,
     onValueChange: (ClosedFloatingPointRange<Float>) -> Unit,
@@ -236,7 +255,7 @@ fun RangeSliderPreference(
     insideMargin: PaddingValues = BasicComponentDefaults.InsideMargin,
 ) {
     val currentOnValueChange by rememberUpdatedState(onValueChange)
-    val currentOnValueChangeFinished by rememberUpdatedState(onValueChangeFinished)
+    val stableOnValueChange = remember { { r: ClosedFloatingPointRange<Float> -> currentOnValueChange(r) } }
     val showArrow = onClick != null
     val showEndArea = valueText != null || endActions != null || showArrow
 
@@ -273,16 +292,34 @@ fun RangeSliderPreference(
             null
         },
         bottomAction = {
-            Column {
-                bottomAction?.invoke()
+            if (bottomAction != null) {
+                Column {
+                    bottomAction.invoke()
+                    RangeSlider(
+                        value = value,
+                        onValueChange = stableOnValueChange,
+                        modifier = Modifier.fillMaxWidth(),
+                        enabled = enabled,
+                        valueRange = valueRange,
+                        steps = steps,
+                        onValueChangeFinished = onValueChangeFinished,
+                        height = sliderHeight,
+                        colors = sliderColors,
+                        hapticEffect = hapticEffect,
+                        showKeyPoints = showKeyPoints,
+                        keyPoints = keyPoints,
+                        magnetThreshold = magnetThreshold,
+                    )
+                }
+            } else {
                 RangeSlider(
                     value = value,
-                    onValueChange = { currentOnValueChange(it) },
+                    onValueChange = stableOnValueChange,
                     modifier = Modifier.fillMaxWidth(),
                     enabled = enabled,
                     valueRange = valueRange,
                     steps = steps,
-                    onValueChangeFinished = currentOnValueChangeFinished,
+                    onValueChangeFinished = onValueChangeFinished,
                     height = sliderHeight,
                     colors = sliderColors,
                     hapticEffect = hapticEffect,
@@ -307,15 +344,18 @@ private fun RowScope.SliderPreferenceArrowIcon(
         ColorFilter.tint(actionColors.color(enabled = enabled))
     }
     val layoutDirection = LocalLayoutDirection.current
+    val flipModifier = if (layoutDirection == LayoutDirection.Rtl) RtlFlipModifier else Modifier
     Image(
         modifier = Modifier
             .size(width = 10.dp, height = 16.dp)
-            .graphicsLayer {
-                scaleX = if (layoutDirection == LayoutDirection.Rtl) -1f else 1f
-            }
-            .align(Alignment.CenterVertically),
-        imageVector = MiuixIcons.Basic.ArrowRight,
+            .align(Alignment.CenterVertically)
+            .wrapContentSize(unbounded = true)
+            .size(width = 12.dp, height = 32.dp)
+            .then(flipModifier),
+        painter = rememberSymbolPainter(MiuixIcons.Symbol.Next, weight = SymbolWeights.Light),
         contentDescription = null,
         colorFilter = tintFilter,
     )
 }
+
+private val RtlFlipModifier = Modifier.graphicsLayer { scaleX = -1f }

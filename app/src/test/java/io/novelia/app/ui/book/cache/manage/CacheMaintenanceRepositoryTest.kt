@@ -170,6 +170,49 @@ class CacheMaintenanceRepositoryTest {
         assertNull(db.bookDao.getBook(book.bookUrl)?.wordCount)
     }
 
+    @Test
+    fun `recovery preview maps an orphan to the current renamed chapter`() = runBlocking {
+        val current = chapter(index = 7, title = "renamed")
+        db.bookChapterDao.insert(current)
+        val oldChapter = chapter(index = 7, title = "old title")
+        val orphanName = oldChapter.getFileName()
+        writeFile(orphanName, "cached body")
+
+        val preview = repository.previewOrphanRecovery(book.bookUrl, setOf(orphanName))
+        val item = preview.items.single()
+        assertEquals(7, item.chapterIndex)
+        assertEquals("renamed", item.chapterTitle)
+        assertFalse(item.conflict)
+        assertEquals("cached body", item.sourcePreview)
+
+        val recovered = repository.recoverOrphanedChapters(book.bookUrl, setOf(orphanName))
+        assertEquals(1, recovered.restoredEntries)
+        assertEquals(0, recovered.skippedConflicts)
+        assertEquals("cached body", File(bookDir(), current.getFileName()).readText())
+        assertFalse(File(bookDir(), orphanName).exists())
+    }
+
+    @Test
+    fun `recovery never overwrites an existing target`() = runBlocking {
+        val current = chapter(index = 3, title = "current")
+        db.bookChapterDao.insert(current)
+        writeFile(current.getFileName(), "new body")
+        val oldChapter = chapter(index = 3, title = "old")
+        val orphanName = oldChapter.getFileName()
+        writeFile(orphanName, "old body")
+
+        val preview = repository.previewOrphanRecovery(book.bookUrl, setOf(orphanName))
+        val item = preview.items.single()
+        assertTrue(item.conflict)
+        assertFalse(item.identical)
+
+        val recovered = repository.recoverOrphanedChapters(book.bookUrl, setOf(orphanName))
+        assertEquals(0, recovered.restoredEntries)
+        assertEquals(1, recovered.skippedConflicts)
+        assertEquals("new body", File(bookDir(), current.getFileName()).readText())
+        assertEquals("old body", File(bookDir(), orphanName).readText())
+    }
+
     private fun chapter(index: Int, title: String) = BookChapter(
         url = "https://example.test/chapter/$index",
         title = title,
