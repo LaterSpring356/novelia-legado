@@ -194,6 +194,12 @@ ksp {
 }
 
 dependencies {
+    constraints {
+        // androidx.test 1.7.0 / Espresso 3.7.0 require concurrent-futures 1.2.0.
+        // Keep app and instrumentation runtime classpaths on the same version.
+        implementation("androidx.concurrent:concurrent-futures:1.2.0")
+        implementation("androidx.concurrent:concurrent-futures-ktx:1.2.0")
+    }
     baselineProfile(project(":baselineProfile"))
     coreLibraryDesugaring(libs.desugar)
     testImplementation(libs.junit)

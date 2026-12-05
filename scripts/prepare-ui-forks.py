@@ -10,7 +10,7 @@ import tomllib
 
 
 ROOT = Path(__file__).resolve().parents[1]
-REPOSITORY = ROOT / "build/ui-forks/maven"
+REPOSITORY = Path(os.environ.get("NOVELIA_UI_FORKS_MAVEN", ROOT / "build/ui-forks/maven")).resolve()
 FORKS = (
     ("coui", "io.github.itoseo", ("coui", "coui-material3", "coui-icons")),
     ("mochi", "io.github.feice11", ("mochi-compose", "mochi-ios")),
@@ -76,6 +76,19 @@ def validate_fork(name: str, versions: dict[str, str], *, strict_suffix: bool) -
     return commit
 
 
+def cached_artifacts_ready(commands: list[tuple]) -> bool:
+    """Return true only when every pinned fork artifact has complete Maven metadata."""
+    for _, _, group, artifacts, version in commands:
+        group_path = REPOSITORY / group.replace(".", "/")
+        for artifact in artifacts:
+            base = group_path / artifact / version
+            for extension in ("aar", "pom", "module"):
+                output = base / f"{artifact}-{version}.{extension}"
+                if not output.is_file() or output.stat().st_size == 0:
+                    return False
+    return True
+
+
 def prepare(check_only: bool) -> None:
     with (ROOT / "gradle/libs.versions.toml").open("rb") as source:
         versions = tomllib.load(source)["versions"]
@@ -117,6 +130,9 @@ def prepare(check_only: bool) -> None:
 
     print(f"Maven repository: {REPOSITORY}", flush=True)
     if check_only:
+        return
+    if cached_artifacts_ready(commands):
+        print("Pinned UI fork artifacts are already cached; skipping publication.", flush=True)
         return
     environment = android_environment()
     for directory, command, group, artifacts, version in commands:

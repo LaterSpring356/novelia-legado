@@ -2,6 +2,12 @@
 
 所有用户可见变化记录在此文件。发布时以对应 Git tag 和 GitHub Release 为准。
 
+## 0.1.0-beta.5
+
+- 发布构建、签名、APK/源码打包和 GitHub Release 上传迁移到 Gitea Actions。
+- GitHub Actions 工作流已移除；GitHub 只保留公开源码镜像与 Release 下载。
+- 修复 AndroidX 测试依赖 `concurrent-futures` 1.1.0 / 1.2.0 冲突。
+
 ## 0.1.0-beta.4
 
 - 修复 Auto Release workflow 的 YAML 步骤顺序错误，恢复 GitHub Actions 手动/tag 发布能力。

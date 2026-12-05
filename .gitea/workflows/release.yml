@@ -1,0 +1,275 @@
+name: Gitea Release
+
+on:
+  push:
+    tags:
+      - '*.*.*'
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Existing Novelia version tag to build and publish
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: gitea-release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  PUBLIC_GITHUB_REPOSITORY: LaterSpring356/novelia-legado
+  EXPECTED_CERT_SHA256: 93:A2:84:68:B0:F6:9E:8D:14:C8:A9:9A:B4:58:41:CE:F9:02:BB:BA:37:61:BB:FE:E0:2E:67:CB:A8:01:56:3E
+
+jobs:
+  release:
+    name: Build, sign and publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - name: Checkout release tag
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          submodules: false
+          ref: ${{ inputs.release_tag || github.ref }}
+
+      - name: Validate release tag
+        shell: bash
+        env:
+          INPUT_RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          set -euo pipefail
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            TAG="$INPUT_RELEASE_TAG"
+          else
+            TAG="$GITHUB_REF_NAME"
+          fi
+          TAG="$(printf '%s' "$TAG" | tr -d '[:space:]')"
+          if [[ ! "$TAG" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)(-beta\.([1-9][0-9]*))?$ ]]; then
+            echo "Unsupported release tag: $TAG" >&2
+            exit 1
+          fi
+
+          git fetch origin --tags --force
+          git fetch origin stable:refs/remotes/origin/stable --force
+          test "$(git rev-parse HEAD)" = "$(git rev-parse "${TAG}^{commit}")"
+          git merge-base --is-ancestor HEAD refs/remotes/origin/stable
+
+          TAG_MAJOR="${BASH_REMATCH[1]}"
+          TAG_MINOR="${BASH_REMATCH[2]}"
+          TAG_PATCH="${BASH_REMATCH[3]}"
+          BETA_NUMBER="${BASH_REMATCH[5]:-}"
+          read_property() {
+            awk -F= -v key="$1" '$1 == key { gsub(/[[:space:]]/, "", $2); print $2; exit }' "$2"
+          }
+          BASE_MAJOR="$(read_property VERSION_MAJOR app/version.properties)"
+          BASE_MINOR="$(read_property VERSION_MINOR app/version.properties)"
+          BASE_PATCH="$(read_property VERSION_PATCH app/version.properties)"
+          if [ "$TAG_MAJOR.$TAG_MINOR.$TAG_PATCH" != "$BASE_MAJOR.$BASE_MINOR.$BASE_PATCH" ]; then
+            echo "Tag $TAG does not match app/version.properties $BASE_MAJOR.$BASE_MINOR.$BASE_PATCH" >&2
+            exit 1
+          fi
+
+          if [ -n "$BETA_NUMBER" ]; then
+            PREVIOUS_BETA="$(git tag --list "$BASE_MAJOR.$BASE_MINOR.$BASE_PATCH-beta.*" --sort=-version:refname | grep -Fxv "$TAG" | head -n 1 || true)"
+            EXPECTED_BETA=1
+            if [[ "$PREVIOUS_BETA" =~ -beta\.([1-9][0-9]*)$ ]]; then
+              EXPECTED_BETA=$((${BASH_REMATCH[1]} + 1))
+            fi
+            if [ "$BETA_NUMBER" -ne "$EXPECTED_BETA" ]; then
+              echo "Beta tag must be sequential; expected beta.$EXPECTED_BETA, got beta.$BETA_NUMBER" >&2
+              exit 1
+            fi
+            RELEASE_SLOT="$BETA_NUMBER"
+            IS_RELEASE=false
+          else
+            RELEASE_SLOT=999
+            IS_RELEASE=true
+          fi
+
+          COMMIT="$(git rev-parse HEAD)"
+          COMMIT_COUNT="$(git rev-list --count HEAD)"
+          VERSION_CODE=$((100000 + COMMIT_COUNT * 1000 + RELEASE_SLOT))
+          LEGACY_MAX_VERSION_CODE=$((10000 + COMMIT_COUNT))
+          if [ "$LEGACY_MAX_VERSION_CODE" -lt 32640 ]; then
+            LEGACY_MAX_VERSION_CODE=32640
+          fi
+          if [ "$VERSION_CODE" -le "$LEGACY_MAX_VERSION_CODE" ]; then
+            echo "versionCode $VERSION_CODE does not exceed legacy maximum $LEGACY_MAX_VERSION_CODE" >&2
+            exit 1
+          fi
+          if [ "$VERSION_CODE" -gt 2100000000 ]; then
+            echo "versionCode exceeds Android limit: $VERSION_CODE" >&2
+            exit 1
+          fi
+
+          UPSTREAM_BASE="$(read_property UPSTREAM_BASE_COMMIT app/upstream.properties)"
+          if [[ ! "$UPSTREAM_BASE" =~ ^[0-9a-fA-F]{40}$ ]]; then
+            echo "app/upstream.properties does not contain a full UPSTREAM_BASE_COMMIT" >&2
+            exit 1
+          fi
+          PREVIOUS_TAG="$(git describe --tags --abbrev=0 --exclude="$TAG" HEAD 2>/dev/null || true)"
+
+          {
+            echo "RELEASE_TAG=$TAG"
+            echo "SOURCE_COMMIT=$COMMIT"
+            echo "COMMIT_COUNT=$COMMIT_COUNT"
+            echo "COMMIT_NUMBER=$COMMIT_COUNT"
+            echo "VERSION_CODE=$VERSION_CODE"
+            echo "APP_VERSION_CODE=$VERSION_CODE"
+            echo "APP_VERSION_NAME=$TAG"
+            echo "IS_RELEASE=$IS_RELEASE"
+            echo "PREVIOUS_TAG=$PREVIOUS_TAG"
+            echo "UPSTREAM_BASE=$UPSTREAM_BASE"
+          } >> "$GITHUB_ENV"
+
+          echo "release=$TAG source=$COMMIT commits=$COMMIT_COUNT versionCode=$VERSION_CODE"
+
+      - name: Checkout pinned UI forks from Gitea
+        shell: bash
+        env:
+          MIRROR_TOKEN: ${{ secrets.UI_MIRROR_TOKEN }}
+          GITEA_SERVER: ${{ github.server_url }}
+          REPO_OWNER: ${{ github.repository_owner }}
+        run: |
+          set -euo pipefail
+          auth="$(printf '%s:%s' "$REPO_OWNER" "$MIRROR_TOKEN" | base64 | tr -d '\n')"
+          git config --global "http.${GITEA_SERVER}/.extraheader" "Authorization: Basic ${auth}"
+          git config submodule.modules/coui.url "${GITEA_SERVER}/${REPO_OWNER}/coui.git"
+          git config submodule.modules/mochi.url "${GITEA_SERVER}/${REPO_OWNER}/mochi.git"
+          git submodule update --init --recursive
+          git config --global --unset-all "http.${GITEA_SERVER}/.extraheader" || true
+
+      - name: Set up JDK 21
+        shell: bash
+        run: bash scripts/setup-jdk21.sh
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Restore pinned UI fork cache
+        shell: bash
+        run: |
+          set -euo pipefail
+          cache="$HOME/.cache/novelia-ui-forks/maven"
+          mkdir -p "$cache" build/ui-forks
+          rm -rf build/ui-forks/maven
+          ln -s "$cache" build/ui-forks/maven
+          echo "NOVELIA_UI_FORKS_MAVEN=$cache" >> "$GITHUB_ENV"
+
+      - name: Prepare pinned UI forks
+        uses: ./.github/actions/prepare-ui-forks
+
+      - name: Configure release signing
+        shell: bash
+        env:
+          SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          for value in SIGNING_KEY KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
+            if [ -z "${!value:-}" ]; then
+              echo "Missing required release secret: $value" >&2
+              exit 1
+            fi
+          done
+          printf '%s' "$SIGNING_KEY" | base64 -d > app/my-release-key.jks
+          keytool -list -keystore app/my-release-key.jks -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" >/dev/null
+          {
+            echo ""
+            echo "RELEASE_STORE_FILE=my-release-key.jks"
+            echo "RELEASE_STORE_PASSWORD=${KEYSTORE_PASSWORD}"
+            echo "RELEASE_KEY_ALIAS=${KEY_ALIAS}"
+            echo "RELEASE_KEY_PASSWORD=${KEY_PASSWORD}"
+          } >> gradle.properties
+
+      - name: Prepare release build
+        shell: bash
+        run: |
+          set -euo pipefail
+          : > app/src/main/assets/18PlusList.txt
+          sed -i '/maven.aliyun.com/d' settings.gradle
+          sed -i 's/^org.gradle.jvmargs=.*/org.gradle.jvmargs=-Xmx8g -Xms1g -XX:MaxMetaspaceSize=1024m -XX:+HeapDumpOnOutOfMemoryError -Dfile.encoding=UTF-8 -XX:+UseG1GC/' gradle.properties
+          sed -i 's/^kotlin.daemon.jvmargs=.*/kotlin.daemon.jvmargs=-Xmx4g -Xms1g -XX:+UseG1GC -XX:MaxMetaspaceSize=512m/' gradle.properties
+          sed -i 's/^org.gradle.parallel=.*/org.gradle.parallel=true/' gradle.properties
+
+      - name: Build release
+        shell: bash
+        env:
+          NOVELIA_SOURCE_URL: https://github.com/LaterSpring356/novelia-legado
+        run: |
+          set -euo pipefail
+          chmod +x gradlew
+          ./gradlew assembleAppRelease \
+            --no-configuration-cache \
+            --max-workers=4 \
+            -Pandroid.r8.maxWorkers=2
+
+      - name: Verify and package artifacts
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK_ROOT="app/build/outputs/apk/app/release"
+          MAPPING="$(find app/build/outputs/mapping -name mapping.txt -print -quit)"
+          test -n "$MAPPING"
+          mkdir -p release-artifacts
+          for abi in universal arm64-v8a armeabi-v7a; do
+            apk="$(find "$APK_ROOT" -name "*${abi}*.apk" -print -quit)"
+            if [ -z "$apk" ]; then
+              echo "Missing APK for $abi" >&2
+              exit 1
+            fi
+            cp "$apk" "release-artifacts/novelia-${RELEASE_TAG}-${abi}.apk"
+          done
+          cp "$MAPPING" "release-artifacts/novelia-${RELEASE_TAG}-mapping.txt"
+
+          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
+          test -n "$SDK_ROOT"
+          APKSIGNER="$(find "$SDK_ROOT/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          test -x "$APKSIGNER"
+          for apk in release-artifacts/*.apk; do
+            certs="$("$APKSIGNER" verify --print-certs "$apk")"
+            if ! grep -Fqi "$EXPECTED_CERT_SHA256" <<< "$certs"; then
+              echo "Unexpected signing certificate in $apk" >&2
+              echo "$certs" >&2
+              exit 1
+            fi
+          done
+
+      - name: Build corresponding-source archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 scripts/build-source-bundle.py \
+            --tag "$RELEASE_TAG" \
+            --commit "$SOURCE_COMMIT" \
+            --output "release-artifacts/novelia-${RELEASE_TAG}-source.zip"
+          (
+            cd release-artifacts
+            sha256sum *.apk *.txt novelia-${RELEASE_TAG}-source.zip \
+              > "novelia-${RELEASE_TAG}-SHA256SUMS.txt"
+          )
+
+      - name: Publish GitHub release
+        shell: bash
+        env:
+          GH_RELEASE_TOKEN: ${{ secrets.GH_RELEASE_TOKEN }}
+        run: |
+          set -euo pipefail
+          mapfile -t assets < <(find release-artifacts -maxdepth 1 -type f -printf '%p\n' | sort)
+          args=()
+          for asset in "${assets[@]}"; do
+            args+=(--asset "$asset")
+          done
+          python3 scripts/publish-github-release.py \
+            --repository "$PUBLIC_GITHUB_REPOSITORY" \
+            --tag "$RELEASE_TAG" \
+            --source-commit "$SOURCE_COMMIT" \
+            --previous-tag "$PREVIOUS_TAG" \
+            --upstream-base "$UPSTREAM_BASE" \
+            --wait-seconds 1800 \
+            "${args[@]}"
