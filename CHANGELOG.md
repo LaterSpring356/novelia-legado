@@ -2,6 +2,11 @@
 
 所有用户可见变化记录在此文件。发布时以对应 Git tag 和 GitHub Release 为准。
 
+## 0.1.0-beta.4
+
+- 修复 Auto Release workflow 的 YAML 步骤顺序错误，恢复 GitHub Actions 手动/tag 发布能力。
+- 应用功能与 `0.1.0-beta.1` 相同。
+
 ## 0.1.0-beta.3
 
 - 修复 GitHub Actions 标准 runner 因 Gradle/Kotlin daemon 总内存超过 16 GiB 而丢失通信的问题。
