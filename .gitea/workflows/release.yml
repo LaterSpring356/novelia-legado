@@ -192,10 +192,15 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          ./gradlew --stop || true
+          pkill -u "$(id -u)" -f 'org.gradle.launcher.daemon.bootstrap.GradleDaemon' || true
+          pkill -u "$(id -u)" -f 'KotlinCompileDaemon' || true
+          sleep 2
+          free -h || true
           : > app/src/main/assets/18PlusList.txt
           sed -i '/maven.aliyun.com/d' settings.gradle
-          sed -i 's/^org.gradle.jvmargs=.*/org.gradle.jvmargs=-Xmx8g -Xms1g -XX:MaxMetaspaceSize=1024m -XX:+HeapDumpOnOutOfMemoryError -Dfile.encoding=UTF-8 -XX:+UseG1GC/' gradle.properties
-          sed -i 's/^kotlin.daemon.jvmargs=.*/kotlin.daemon.jvmargs=-Xmx4g -Xms1g -XX:+UseG1GC -XX:MaxMetaspaceSize=512m/' gradle.properties
+          sed -i 's/^org.gradle.jvmargs=.*/org.gradle.jvmargs=-Xmx6g -Xms1g -XX:MaxMetaspaceSize=1024m -XX:+HeapDumpOnOutOfMemoryError -Dfile.encoding=UTF-8 -XX:+UseG1GC/' gradle.properties
+          sed -i 's/^kotlin.daemon.jvmargs=.*/kotlin.daemon.jvmargs=-Xmx3g -Xms1g -XX:+UseG1GC -XX:MaxMetaspaceSize=512m/' gradle.properties
           sed -i 's/^org.gradle.parallel=.*/org.gradle.parallel=true/' gradle.properties
 
       - name: Build release
@@ -206,9 +211,10 @@ jobs:
           set -euo pipefail
           chmod +x gradlew
           ./gradlew assembleAppRelease \
+            --no-daemon \
             --no-configuration-cache \
-            --max-workers=4 \
-            -Pandroid.r8.maxWorkers=2 \
+            --max-workers=2 \
+            -Pandroid.r8.maxWorkers=1 \
             -x lintVitalAnalyzeAppRelease \
             -x lintVitalAppRelease
 
