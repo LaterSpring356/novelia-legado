@@ -235,6 +235,12 @@ jobs:
         uses: ./.github/actions/prepare-ui-forks
 
       - name: Remove Aliyun mirrors (unreliable in CI)
+      - name: Tune CI Gradle memory
+        run: |
+          sed -i 's/^org.gradle.jvmargs=.*/org.gradle.jvmargs=-Xmx6g -Xms1g -XX:MaxMetaspaceSize=1024m -XX:+HeapDumpOnOutOfMemoryError -Dfile.encoding=UTF-8 -XX:+UseG1GC/' gradle.properties
+          sed -i 's/^kotlin.daemon.jvmargs=.*/kotlin.daemon.jvmargs=-Xmx4g -Xms1g -XX:+UseG1GC -XX:MaxMetaspaceSize=512m/' gradle.properties
+          sed -i 's/^org.gradle.parallel=.*/org.gradle.parallel=false/' gradle.properties
+
         run: |
           sed -i '/maven.aliyun.com/d' settings.gradle
 
@@ -246,7 +252,7 @@ jobs:
           chmod +x gradlew
           # 将 type 首字母大写以匹配 Gradle Task
           TYPE_CAP=$(echo ${{ env.type }} | awk '{print toupper(substr($0,1,1))substr($0,2)}')
-          ./gradlew assemble${{ env.product }}${TYPE_CAP} --no-configuration-cache
+          ./gradlew assemble${{ env.product }}${TYPE_CAP} --no-configuration-cache --max-workers=2 -Pandroid.r8.maxWorkers=2
         env:
           COMMIT_NUMBER: ${{ env.COMMIT_NUMBER_VAL }}
           APP_VERSION_CODE: ${{ env.APP_VERSION_CODE_VAL }}

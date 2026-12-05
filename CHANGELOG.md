@@ -2,6 +2,12 @@
 
 所有用户可见变化记录在此文件。发布时以对应 Git tag 和 GitHub Release 为准。
 
+## 0.1.0-beta.3
+
+- 修复 GitHub Actions 标准 runner 因 Gradle/Kotlin daemon 总内存超过 16 GiB 而丢失通信的问题。
+- Release CI 使用 6 GiB Gradle heap、4 GiB Kotlin daemon、2 个 worker 和 60 分钟 job 上限。
+- 应用功能与 `0.1.0-beta.1` 相同。
+
 ## 0.1.0-beta.2
 
 - 修复 GitHub Actions 发行构建在默认 15 分钟限制内被取消的问题；Release job 现在显式允许 60 分钟构建时间。
