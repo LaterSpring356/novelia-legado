@@ -162,7 +162,8 @@ def get_or_create_release(
     prerelease: bool,
     token: str,
 ) -> dict[str, Any]:
-    lookup = f"{API_ROOT}/repos/{repository}/releases/tags/{parse.quote(tag, safe='')}"
+    encoded_tag = parse.quote(tag, safe="")
+    lookup = f"{API_ROOT}/repos/{repository}/releases/tags/{encoded_tag}"
     status, release = api_request("GET", lookup, token)
     if status == 200:
         status, updated = api_request(
@@ -275,38 +276,55 @@ def main() -> int:
     parser.add_argument("--upstream-base", required=True)
     parser.add_argument("--wait-seconds", type=int, default=0)
     parser.add_argument("--asset", action="append", default=[])
+    parser.add_argument("--create-only", action="store_true")
+    parser.add_argument("--upload-only", action="store_true")
     args = parser.parse_args()
+
+    if args.create_only and args.upload_only:
+        raise PublishError("--create-only and --upload-only are mutually exclusive")
 
     token = os.environ.get("GH_RELEASE_TOKEN", "").strip()
     if not token:
         raise PublishError("GH_RELEASE_TOKEN is not configured")
 
     assets = [Path(path).resolve() for path in args.asset]
-    if not assets or any(not path.is_file() for path in assets):
+    if args.upload_only:
+        if not assets or any(not path.is_file() for path in assets):
+            raise PublishError("Every upload-only release asset must be an existing file")
+    elif not args.create_only and (not assets or any(not path.is_file() for path in assets)):
         raise PublishError("Every release asset must be an existing file")
 
     if args.wait_seconds > 0:
         wait_for_tag(args.repository, args.tag, token, args.wait_seconds)
 
-    body = render_body(
-        args.repository,
-        args.tag,
-        args.source_commit,
-        args.previous_tag,
-        args.upstream_base,
-    )
-    title_prefix = "Pre-release" if "-beta." in args.tag else "Release"
-    release = get_or_create_release(
-        args.repository,
-        args.tag,
-        f"{title_prefix} {args.tag}",
-        body,
-        "-beta." in args.tag,
-        token,
-    )
-    remove_conflicting_assets(args.repository, release["id"], assets, token)
-    for asset in assets:
-        upload_asset(args.repository, release["id"], asset, token)
+    encoded_tag = parse.quote(args.tag, safe="")
+    lookup = f"{API_ROOT}/repos/{args.repository}/releases/tags/{encoded_tag}"
+    if args.upload_only:
+        status, release = api_request("GET", lookup, token)
+        if status != 200:
+            raise PublishError(f"GitHub release lookup failed ({status}): {release}")
+    else:
+        body = render_body(
+            args.repository,
+            args.tag,
+            args.source_commit,
+            args.previous_tag,
+            args.upstream_base,
+        )
+        title_prefix = "Pre-release" if "-beta." in args.tag else "Release"
+        release = get_or_create_release(
+            args.repository,
+            args.tag,
+            f"{title_prefix} {args.tag}",
+            body,
+            "-beta." in args.tag,
+            token,
+        )
+
+    if not args.create_only:
+        remove_conflicting_assets(args.repository, release["id"], assets, token)
+        for asset in assets:
+            upload_asset(args.repository, release["id"], asset, token)
 
     print(release.get("html_url", f"https://github.com/{args.repository}/releases/tag/{args.tag}"))
     return 0

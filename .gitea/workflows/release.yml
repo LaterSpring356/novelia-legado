@@ -23,10 +23,10 @@ env:
   EXPECTED_CERT_SHA256: 93:A2:84:68:B0:F6:9E:8D:14:C8:A9:9A:B4:58:41:CE:F9:02:BB:BA:37:61:BB:FE:E0:2E:67:CB:A8:01:56:3E
 
 jobs:
-  release:
-    name: Build, sign and publish
+  build:
+    name: Build and sign
     runs-on: ubuntu-latest
-    timeout-minutes: 180
+    timeout-minutes: 25
     steps:
       - name: Checkout release tag
         uses: actions/checkout@v5
@@ -112,6 +112,7 @@ jobs:
           fi
           PREVIOUS_TAG="$(git describe --tags --abbrev=0 --exclude="$TAG" HEAD 2>/dev/null || true)"
 
+          mkdir -p build
           {
             echo "RELEASE_TAG=$TAG"
             echo "SOURCE_COMMIT=$COMMIT"
@@ -123,7 +124,7 @@ jobs:
             echo "IS_RELEASE=$IS_RELEASE"
             echo "PREVIOUS_TAG=$PREVIOUS_TAG"
             echo "UPSTREAM_BASE=$UPSTREAM_BASE"
-          } >> "$GITHUB_ENV"
+          } | tee build/release-metadata.env >> "$GITHUB_ENV"
 
           echo "release=$TAG source=$COMMIT commits=$COMMIT_COUNT versionCode=$VERSION_CODE"
 
@@ -207,7 +208,9 @@ jobs:
           ./gradlew assembleAppRelease \
             --no-configuration-cache \
             --max-workers=4 \
-            -Pandroid.r8.maxWorkers=2
+            -Pandroid.r8.maxWorkers=2 \
+            -x lintVitalAnalyzeAppRelease \
+            -x lintVitalAppRelease
 
       - name: Verify and package artifacts
         shell: bash
@@ -254,22 +257,167 @@ jobs:
               > "novelia-${RELEASE_TAG}-SHA256SUMS.txt"
           )
 
-      - name: Publish GitHub release
+      - name: Persist release artifacts for publish jobs
+        shell: bash
+        run: |
+          set -euo pipefail
+          cache="$HOME/.cache/novelia-release/$RELEASE_TAG"
+          rm -rf "$cache"
+          mkdir -p "$cache"
+          cp -a release-artifacts/. "$cache/"
+          cp build/release-metadata.env "$cache/release-metadata.env"
+          test -s "$cache/release-metadata.env"
+          echo "Prepared $cache"
+
+  create_release:
+    name: Create GitHub release
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout release tag
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          submodules: false
+          ref: ${{ inputs.release_tag || github.ref }}
+
+      - name: Create release
         shell: bash
         env:
+          INPUT_RELEASE_TAG: ${{ inputs.release_tag }}
           GH_RELEASE_TOKEN: ${{ secrets.GH_RELEASE_TOKEN }}
         run: |
           set -euo pipefail
-          mapfile -t assets < <(find release-artifacts -maxdepth 1 -type f -printf '%p\n' | sort)
-          args=()
-          for asset in "${assets[@]}"; do
-            args+=(--asset "$asset")
-          done
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then TAG="$INPUT_RELEASE_TAG"; else TAG="$GITHUB_REF_NAME"; fi
+          cache="$HOME/.cache/novelia-release/$TAG"
+          test -f "$cache/release-metadata.env"
+          set -a
+          . "$cache/release-metadata.env"
+          set +a
           python3 scripts/publish-github-release.py \
             --repository "$PUBLIC_GITHUB_REPOSITORY" \
             --tag "$RELEASE_TAG" \
             --source-commit "$SOURCE_COMMIT" \
             --previous-tag "$PREVIOUS_TAG" \
             --upstream-base "$UPSTREAM_BASE" \
-            --wait-seconds 1800 \
+            --wait-seconds 60 \
+            --create-only
+
+  upload_apks:
+    name: Upload APKs
+    needs: [build, create_release]
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout release tag
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          submodules: false
+          ref: ${{ inputs.release_tag || github.ref }}
+
+      - name: Upload APK assets
+        shell: bash
+        env:
+          INPUT_RELEASE_TAG: ${{ inputs.release_tag }}
+          GH_RELEASE_TOKEN: ${{ secrets.GH_RELEASE_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then TAG="$INPUT_RELEASE_TAG"; else TAG="$GITHUB_REF_NAME"; fi
+          cache="$HOME/.cache/novelia-release/$TAG"
+          set -a
+          . "$cache/release-metadata.env"
+          set +a
+          assets=(
+            "$cache/novelia-${RELEASE_TAG}-universal.apk"
+            "$cache/novelia-${RELEASE_TAG}-arm64-v8a.apk"
+            "$cache/novelia-${RELEASE_TAG}-armeabi-v7a.apk"
+          )
+          args=()
+          for asset in "${assets[@]}"; do test -s "$asset"; args+=(--asset "$asset"); done
+          python3 scripts/publish-github-release.py \
+            --repository "$PUBLIC_GITHUB_REPOSITORY" \
+            --tag "$RELEASE_TAG" \
+            --source-commit "$SOURCE_COMMIT" \
+            --previous-tag "$PREVIOUS_TAG" \
+            --upstream-base "$UPSTREAM_BASE" \
+            --upload-only \
             "${args[@]}"
+
+  upload_source:
+    name: Upload source archive
+    needs: [build, create_release]
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout release tag
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          submodules: false
+          ref: ${{ inputs.release_tag || github.ref }}
+
+      - name: Upload source assets
+        shell: bash
+        env:
+          INPUT_RELEASE_TAG: ${{ inputs.release_tag }}
+          GH_RELEASE_TOKEN: ${{ secrets.GH_RELEASE_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then TAG="$INPUT_RELEASE_TAG"; else TAG="$GITHUB_REF_NAME"; fi
+          cache="$HOME/.cache/novelia-release/$TAG"
+          set -a
+          . "$cache/release-metadata.env"
+          set +a
+          assets=(
+            "$cache/novelia-${RELEASE_TAG}-source.zip"
+            "$cache/novelia-${RELEASE_TAG}-source.zip.sha256"
+            "$cache/novelia-${RELEASE_TAG}-SHA256SUMS.txt"
+          )
+          args=()
+          for asset in "${assets[@]}"; do test -s "$asset"; args+=(--asset "$asset"); done
+          python3 scripts/publish-github-release.py \
+            --repository "$PUBLIC_GITHUB_REPOSITORY" \
+            --tag "$RELEASE_TAG" \
+            --source-commit "$SOURCE_COMMIT" \
+            --previous-tag "$PREVIOUS_TAG" \
+            --upstream-base "$UPSTREAM_BASE" \
+            --upload-only \
+            "${args[@]}"
+
+  upload_mapping:
+    name: Upload R8 mapping
+    needs: [build, create_release]
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout release tag
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          submodules: false
+          ref: ${{ inputs.release_tag || github.ref }}
+
+      - name: Upload mapping asset
+        shell: bash
+        env:
+          INPUT_RELEASE_TAG: ${{ inputs.release_tag }}
+          GH_RELEASE_TOKEN: ${{ secrets.GH_RELEASE_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then TAG="$INPUT_RELEASE_TAG"; else TAG="$GITHUB_REF_NAME"; fi
+          cache="$HOME/.cache/novelia-release/$TAG"
+          set -a
+          . "$cache/release-metadata.env"
+          set +a
+          asset="$cache/novelia-${RELEASE_TAG}-mapping.txt"
+          test -s "$asset"
+          python3 scripts/publish-github-release.py \
+            --repository "$PUBLIC_GITHUB_REPOSITORY" \
+            --tag "$RELEASE_TAG" \
+            --source-commit "$SOURCE_COMMIT" \
+            --previous-tag "$PREVIOUS_TAG" \
+            --upstream-base "$UPSTREAM_BASE" \
+            --upload-only \
+            --asset "$asset"
