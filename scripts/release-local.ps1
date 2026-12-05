@@ -100,7 +100,15 @@ $adultFile = Join-Path $PWD "app/src/main/assets/18PlusList.txt"
 $adultBackup = [IO.File]::ReadAllBytes($adultFile)
 try {
     [IO.File]::WriteAllBytes($adultFile, [byte[]]::new(0))
-    & .\gradlew.bat :app:assembleAppRelease --no-configuration-cache --max-workers=4 -Pandroid.r8.maxWorkers=2 -x lintVitalAnalyzeAppRelease -x lintVitalAppRelease
+    $gradleArgs = @(
+        ':app:assembleAppRelease',
+        '--no-configuration-cache',
+        '--max-workers=4',
+        '-Pandroid.r8.maxWorkers=2',
+        '-x', 'lintVitalAnalyzeAppRelease',
+        '-x', 'lintVitalAppRelease'
+    )
+    & .\gradlew.bat @gradleArgs
     if ($LASTEXITCODE -ne 0) { throw "Gradle release build failed" }
 }
 finally {
