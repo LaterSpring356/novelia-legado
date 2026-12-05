@@ -1,0 +1,179 @@
+param(
+    [Parameter(Mandatory = $true)]
+    [string]$Tag,
+
+    [string]$GitHubRepository = "LaterSpring356/novelia-legado",
+    [string]$KeystorePath = $env:NOVELIA_KEYSTORE_PATH,
+    [string]$KeystorePassword = $env:NOVELIA_KEYSTORE_PASSWORD,
+    [string]$KeyAlias = $env:NOVELIA_KEY_ALIAS,
+    [string]$KeyPassword = $env:NOVELIA_KEY_PASSWORD,
+    [switch]$SkipUpload
+)
+
+Set-StrictMode -Version Latest
+$ErrorActionPreference = "Stop"
+
+function Invoke-Git {
+    param([Parameter(ValueFromRemainingArguments = $true)][string[]]$Arguments)
+    & git @Arguments
+    if ($LASTEXITCODE -ne 0) {
+        throw "git $($Arguments -join ' ') failed with exit code $LASTEXITCODE"
+    }
+}
+
+if (-not $KeyAlias) { $KeyAlias = "legado" }
+if (-not $KeyPassword) { $KeyPassword = $KeystorePassword }
+
+if (-not $KeystorePath -or -not (Test-Path -LiteralPath $KeystorePath)) {
+    throw "Set NOVELIA_KEYSTORE_PATH or pass -KeystorePath to the release keystore"
+}
+if (-not $KeystorePassword) { throw "Set NOVELIA_KEYSTORE_PASSWORD or pass -KeystorePassword" }
+if (-not (Get-Command python -ErrorAction SilentlyContinue)) { throw "python is required" }
+if (-not (Get-Command java -ErrorAction SilentlyContinue)) { throw "Java 21 is required" }
+
+$javaVersion = (& java -version 2>&1 | Select-String 'version "' | Select-Object -First 1).Line
+if ($javaVersion -notmatch '"21\.') { throw "JDK 21 is required: $javaVersion" }
+
+if ($Tag -notmatch '^([0-9]+)\.([0-9]+)\.([0-9]+)(-beta\.([1-9][0-9]*))?$') {
+    throw "Unsupported release tag: $Tag"
+}
+$tagMajor = $Matches[1]
+$tagMinor = $Matches[2]
+$tagPatch = $Matches[3]
+$betaNumber = $Matches[5]
+$releaseSlot = if ($betaNumber) { [int]$betaNumber } else { 999 }
+
+$dirty = (Invoke-Git status --porcelain --untracked-files=normal | Out-String).Trim()
+if ($dirty) { throw "working tree is not clean:`n$dirty" }
+
+Invoke-Git fetch origin --tags --prune | Out-Null
+$head = (Invoke-Git rev-parse HEAD | Out-String).Trim()
+$tagCommit = (Invoke-Git rev-parse "$Tag^{commit}" | Out-String).Trim()
+if ($head -ne $tagCommit) { throw "$Tag points to $tagCommit, expected HEAD $head" }
+Invoke-Git merge-base --is-ancestor HEAD origin/stable | Out-Null
+
+$versionLines = Get-Content app/version.properties
+function Read-Property([string]$name, [string[]]$lines) {
+    $line = $lines | Where-Object { $_ -match "^$([regex]::Escape($name))=" } | Select-Object -First 1
+    if (-not $line) { return "" }
+    return ($line -split '=', 2)[1].Trim()
+}
+$baseVersion = "$(Read-Property VERSION_MAJOR $versionLines).$(Read-Property VERSION_MINOR $versionLines).$(Read-Property VERSION_PATCH $versionLines)"
+if ("$tagMajor.$tagMinor.$tagPatch" -ne $baseVersion) { throw "Tag $Tag does not match version.properties $baseVersion" }
+
+if ($betaNumber) {
+    $previousBeta = (Invoke-Git tag --list "$baseVersion-beta.*" --sort=-version:refname | Where-Object { $_ -ne $Tag } | Select-Object -First 1)
+    $expectedBeta = 1
+    if ($previousBeta -match '-beta\.([1-9][0-9]*)$') { $expectedBeta = [int]$Matches[1] + 1 }
+    if ([int]$betaNumber -ne $expectedBeta) { throw "Expected beta.$expectedBeta, got beta.$betaNumber" }
+}
+
+$commitCount = [int]((Invoke-Git rev-list --count HEAD | Out-String).Trim())
+$versionCode = 100000 + $commitCount * 1000 + $releaseSlot
+$upstreamLines = Get-Content app/upstream.properties
+$upstreamBase = Read-Property UPSTREAM_BASE_COMMIT $upstreamLines
+$previousTag = (Invoke-Git describe --tags --abbrev=0 --exclude=$Tag HEAD | Out-String).Trim()
+if ($upstreamBase -notmatch '^[0-9a-fA-F]{40}$') { throw "Invalid UPSTREAM_BASE_COMMIT: $upstreamBase" }
+
+Write-Host "Local Gitea-workflow release"
+Write-Host "Tag          : $Tag"
+Write-Host "Source commit: $head"
+Write-Host "Commit count : $commitCount"
+Write-Host "Version code : $versionCode"
+Write-Host "Previous tag : $previousTag"
+Write-Host "Upstream base: $upstreamBase"
+
+Write-Host "Preparing pinned UI fork artifacts..."
+& python scripts/prepare-ui-forks.py
+if ($LASTEXITCODE -ne 0) { throw "prepare-ui-forks.py failed" }
+
+$env:COMMIT_NUMBER = "$commitCount"
+$env:APP_VERSION_CODE = "$versionCode"
+$env:APP_VERSION_NAME = $Tag
+$env:NOVELIA_SOURCE_URL = "https://github.com/$GitHubRepository"
+$env:ORG_GRADLE_PROJECT_RELEASE_STORE_FILE = ($KeystorePath -replace '\\', '/')
+$env:ORG_GRADLE_PROJECT_RELEASE_STORE_PASSWORD = $KeystorePassword
+$env:ORG_GRADLE_PROJECT_RELEASE_KEY_ALIAS = $KeyAlias
+$env:ORG_GRADLE_PROJECT_RELEASE_KEY_PASSWORD = $KeyPassword
+
+$adultFile = Join-Path $PWD "app/src/main/assets/18PlusList.txt"
+$adultBackup = [IO.File]::ReadAllBytes($adultFile)
+try {
+    [IO.File]::WriteAllBytes($adultFile, [byte[]]::new(0))
+    & .\gradlew.bat :app:assembleAppRelease --no-configuration-cache --max-workers=4 -Pandroid.r8.maxWorkers=2 -x lintVitalAnalyzeAppRelease -x lintVitalAppRelease
+    if ($LASTEXITCODE -ne 0) { throw "Gradle release build failed" }
+}
+finally {
+    [IO.File]::WriteAllBytes($adultFile, $adultBackup)
+}
+
+$apkRoot = Join-Path $PWD "app/build/outputs/apk/app/release"
+$mapping = Get-ChildItem app/build/outputs/mapping -Recurse -File -Filter mapping.txt | Select-Object -First 1
+if (-not $mapping) { throw "R8 mapping.txt was not produced" }
+
+$artifactDir = Join-Path $PWD "release-artifacts"
+if (Test-Path $artifactDir) { Remove-Item -LiteralPath $artifactDir -Recurse -Force }
+New-Item -ItemType Directory -Path $artifactDir | Out-Null
+
+foreach ($abi in @("universal", "arm64-v8a", "armeabi-v7a")) {
+    $apk = Get-ChildItem $apkRoot -File -Filter "*.apk" | Where-Object { $_.Name -like "*$abi*" } | Select-Object -First 1
+    if (-not $apk) { throw "Missing APK for $abi" }
+    Copy-Item -LiteralPath $apk.FullName -Destination (Join-Path $artifactDir "novelia-$Tag-$abi.apk")
+}
+Copy-Item -LiteralPath $mapping.FullName -Destination (Join-Path $artifactDir "novelia-$Tag-mapping.txt")
+
+$sdkRoot = Join-Path $env:LOCALAPPDATA "Android\Sdk"
+$apksigner = Join-Path $sdkRoot "build-tools\37.0.0\apksigner.bat"
+if (-not (Test-Path $apksigner)) { throw "apksigner not found at $apksigner" }
+$expectedCert = "93:A2:84:68:B0:F6:9E:8D:14:C8:A9:9A:B4:58:41:CE:F9:02:BB:BA:37:61:BB:FE:E0:2E:67:CB:A8:01:56:3E"
+foreach ($apk in Get-ChildItem $artifactDir -File -Filter "*.apk") {
+    $certs = (& $apksigner verify --print-certs $apk.FullName | Out-String)
+    if ($certs -notmatch [regex]::Escape($expectedCert)) {
+        throw "Unexpected signing certificate in $($apk.Name):`n$certs"
+    }
+}
+
+Write-Host "Building corresponding-source archive..."
+& python scripts/build-source-bundle.py --tag $Tag --commit $head --output (Join-Path $artifactDir "novelia-$Tag-source.zip") --force
+if ($LASTEXITCODE -ne 0) { throw "build-source-bundle.py failed" }
+
+$checksumPath = Join-Path $artifactDir "novelia-$Tag-SHA256SUMS.txt"
+$checksumLines = foreach ($file in Get-ChildItem $artifactDir -File | Sort-Object Name) {
+    $hash = (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+    "$hash  $($file.Name)"
+}
+Set-Content -LiteralPath $checksumPath -Value $checksumLines -Encoding ascii
+
+Write-Host "Artifacts:"
+Get-ChildItem $artifactDir -File | Select-Object Name, @{n = "MiB"; e = { [math]::Round($_.Length / 1MB, 1) } } | Format-Table -AutoSize
+
+if ($SkipUpload) {
+    Write-Host "Skipping GitHub upload (-SkipUpload)."
+    exit 0
+}
+
+$token = $env:GH_RELEASE_TOKEN
+if (-not $token) {
+    $credInput = "protocol=https`nhost=github.com`n`n"
+    $cred = $credInput | git credential fill 2>$null
+    $line = $cred | Select-String '^password=' | Select-Object -First 1
+    if ($line) { $token = $line.Line.Substring(9) }
+}
+if (-not $token) { throw "GitHub token not found; set GH_RELEASE_TOKEN" }
+$env:GH_RELEASE_TOKEN = $token
+
+$uploadArgs = @(
+    "scripts/publish-github-release.py",
+    "--repository", $GitHubRepository,
+    "--tag", $Tag,
+    "--source-commit", $head,
+    "--previous-tag", $previousTag,
+    "--upstream-base", $upstreamBase
+)
+foreach ($file in Get-ChildItem $artifactDir -File | Sort-Object Name) {
+    $uploadArgs += @("--asset", $file.FullName)
+}
+
+Write-Host "Uploading release to GitHub..."
+& python @uploadArgs
+if ($LASTEXITCODE -ne 0) { throw "GitHub release upload failed" }

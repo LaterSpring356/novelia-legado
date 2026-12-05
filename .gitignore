@@ -46,3 +46,4 @@ tools/
 # Python caches
 __pycache__/
 *.pyc
+/release-artifacts/
