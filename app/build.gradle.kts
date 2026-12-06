@@ -203,7 +203,7 @@ dependencies {
     baselineProfile(project(":baselineProfile"))
     coreLibraryDesugaring(libs.desugar)
     testImplementation(libs.junit)
-    testImplementation("org.robolectric:robolectric:4.16.1")
+    testImplementation("org.robolectric:robolectric:4.18.1")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.2")
     testImplementation("com.squareup.okhttp3:mockwebserver:5.3.2")
     testImplementation("androidx.test:core:1.5.0")
