@@ -1,7 +1,7 @@
 [versions]
 oxygenx = "0.0.2-local.10"
 
-adaptive = "1.3.0-beta02"
+adaptive = "1.4.0-alpha03"
 adaptiveLayout = "1.3.0-beta02"
 adaptiveNavigation = "1.3.0-beta02"
 animation = "1.11.2"
