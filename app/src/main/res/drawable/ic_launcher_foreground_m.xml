@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="1254"
+    android:viewportHeight="1254">
+    <group
+        android:translateX="175.56"
+        android:translateY="175.56"
+        android:scaleX="0.72"
+        android:scaleY="0.72">
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M0 286 M0 1253 M1055 1253 M1154 1208 M1037 1136 M1103 1108 M1155 1046 M1065 1051 M991 1006 M1011 878 M991 720 M1040 591 M1067 395 M1043 256 M982 263 M806 417 M593 289 M647 221 M748 209 M716 179 M558 172 M493 209 M481 270 M361 252 M336 63 M301 15 M187 110 M92 250 Z M662 974 M672 973 M673 982 M679 982 M680 978 M691 977 M695 973 M703 973 M704 986 M690 994 M675 995 M672 993 M672 985 M664 985 M662 983 Z M315 824 M318 829 M318 837 M315 839 M315 843 M312 844 M312 848 M299 849 M295 847 M294 836 M304 832 M304 827 M307 824 Z" />
+    </group>
+</vector>

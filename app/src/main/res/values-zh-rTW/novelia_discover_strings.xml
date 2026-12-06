@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="novelia_word_count_filter">原文字數</string>
+    <string name="novelia_word_count_filter_hint">按原文統計，選擇範圍後不包含字數未知的作品</string>
+    <string name="novelia_original_word_count">原文 %1$d 字</string>
+    <string name="novelia_filtered_page_empty">這批作品暫無符合條件的結果，可以繼續尋找</string>
+    <string name="novelia_continue_search">繼續尋找</string>
+    <string-array name="novelia_word_count_filters">
+        <item>不限</item>
+        <item>10萬以下</item>
+        <item>10–50萬</item>
+        <item>50–100萬</item>
+        <item>100萬及以上</item>
+    </string-array>
+</resources>

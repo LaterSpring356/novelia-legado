@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="novelia_translation_segments">段</string>
+    <string name="novelia_translation_chapters">章</string>
+    <string name="novelia_translation_original">原文</string>
+    <string name="novelia_translation_youdao">有道</string>
+    <string name="novelia_translation_baidu">百度</string>
+    <string name="novelia_translation_uploaded_volumes">中文上傳 %1$d 卷</string>
+    <string name="novelia_translation_unknown">翻譯狀態暫缺</string>
+    <string name="novelia_reading_shortcuts">閱讀工具</string>
+    <string name="novelia_read_history_hint">查看讀過的作品，繼續閱讀</string>
+    <string name="novelia_cache_hint">查看已下載內容，管理離線閱讀</string>
+    <string name="novelia_export_organized">按作者和書名整理</string>
+    <string name="novelia_tag_dict_availability">標籤建議來自已啟用的詞典。內置詞典提供約 2 萬條常用標籤翻譯，也可從檔案或 URL 匯入更多詞典；沒有建議時仍可直接輸入原文標籤。</string>
+    <string name="novelia_tag_dict_updates">URL 詞典可在對應詞典的選單中按「更新此詞典」；檔案詞典可重新匯入到原詞典。</string>
+    <string name="novelia_tag_dict_update_source">更新此詞典</string>
+    <string name="novelia_tag_dict_reimport_source">重新匯入此詞典</string>
+</resources>

@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="welcome_app_title">Welcome to Novelia</string>
+    <string name="welcome_step">Step %1$d of %2$d</string>
+    <string name="welcome_theme_title">Make yourself at home</string>
+    <string name="welcome_theme_summary">Choose an appearance and color palette you like.</string>
+    <string name="welcome_reading_title">Your reading preferences</string>
+    <string name="welcome_reading_summary">Choose the default language for books without individual settings. Bilingual modes show both the translation and the original.</string>
+    <string name="welcome_language">Reading language</string>
+    <string name="welcome_language_jp">Japanese</string>
+    <string name="welcome_language_zh">Chinese</string>
+    <string name="welcome_language_zh_jp">Chinese · Japanese</string>
+    <string name="welcome_language_jp_zh">Japanese · Chinese</string>
+    <string name="welcome_text_size">Primary text size · %1$d sp</string>
+    <string name="welcome_secondary_text_size">Secondary text size · %1$d sp</string>
+    <string name="welcome_preview">Reading preview</string>
+    <string name="welcome_sample_zh">翻开新的一页，故事就从这里开始。</string>
+    <string name="welcome_sample_jp">新しいページを開くと、物語はここから始まる。</string>
+    <string name="welcome_reading_later">Translation availability varies by book. You can change language and typography later in the reading menu.</string>
+    <string name="welcome_tutorial_title">A few reading essentials</string>
+    <string name="welcome_tutorial_summary">Try the buttons below to practice turning pages and opening the menu.</string>
+    <string name="welcome_practice_page">Practice · Page %1$d / 3</string>
+    <string name="welcome_practice_previous">Previous page</string>
+    <string name="welcome_practice_menu">Tap center</string>
+    <string name="welcome_practice_next">Next page</string>
+    <string name="welcome_practice_menu_open">Menu opened. Tap the center again to close it.</string>
+    <string name="welcome_turn_title">Turn pages</string>
+    <string name="welcome_turn_summary">By default, tap the left side for the previous page and the right side for the next. You can also swipe to turn pages.</string>
+    <string name="welcome_menu_title">Open the reading menu</string>
+    <string name="welcome_menu_summary">Tap the center of the page to open or close the menu. Use it to open the chapter list, change typography, or start read aloud.</string>
+    <string name="welcome_selection_title">Select text</string>
+    <string name="welcome_selection_summary">Touch and hold text, then drag the selection handles. The selection menu offers copying and dictionary lookup.</string>
+    <string name="welcome_display_title">Switch languages</string>
+    <string name="welcome_display_summary">Open Novelia display in the reading menu to switch between Chinese, Japanese, and bilingual modes, or choose translation engines.</string>
+    <string name="welcome_previous">Back</string>
+    <string name="welcome_next">Next</string>
+    <string name="welcome_finish">Start reading</string>
+    <string name="welcome_saving">Saving…</string>
+    <string name="welcome_loading">Loading preferences…</string>
+    <string name="welcome_load_failed">Could not load preferences. Please retry.</string>
+    <string name="welcome_save_failed">Could not save preferences. Please retry.</string>
+    <string name="welcome_retry">Retry</string>
+</resources>

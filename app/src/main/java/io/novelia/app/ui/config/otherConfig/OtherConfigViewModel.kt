@@ -1,0 +1,154 @@
+package io.novelia.app.ui.config.otherConfig
+
+import android.content.ComponentName
+import android.content.Context
+import android.content.pm.PackageManager
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import io.novelia.app.constant.PreferKey
+import io.novelia.app.data.repository.ReadAloudPreferences
+import io.novelia.app.data.repository.ReadAloudSettingsRepository
+import io.novelia.app.help.DirectLinkUpload
+import io.novelia.app.receiver.SharedReceiverActivity
+import io.novelia.app.ui.config.downloadCacheConfig.DownloadCacheConfig
+import io.novelia.app.utils.FileUtils
+import io.novelia.app.utils.putPrefString
+import io.novelia.app.utils.restart
+import io.novelia.app.utils.toastOnUi
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import splitties.init.appCtx
+
+class OtherConfigViewModel(
+    private val readAloudSettingsRepository: ReadAloudSettingsRepository
+) : ViewModel() {
+
+    private val packageManager = appCtx.packageManager
+    private val componentName = ComponentName(
+        appCtx,
+        SharedReceiverActivity::class.java.name
+    )
+
+    init {
+        viewModelScope.launch(Dispatchers.IO) {
+            OtherConfig.processText = isProcessTextEnabled()
+        }
+    }
+
+    val readAloudPreferences = readAloudSettingsRepository.preferences.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = ReadAloudPreferences()
+    )
+
+    fun setMediaButtonOnExit(value: Boolean) {
+        viewModelScope.launch {
+            readAloudSettingsRepository.setMediaButtonOnExit(value)
+        }
+    }
+
+    fun setReadAloudByMediaButton(value: Boolean) {
+        viewModelScope.launch {
+            readAloudSettingsRepository.setReadAloudByMediaButton(value)
+        }
+    }
+
+    fun setIgnoreAudioFocus(value: Boolean) {
+        viewModelScope.launch {
+            readAloudSettingsRepository.setIgnoreAudioFocus(value)
+        }
+    }
+
+    fun setReadAloudDetachReminder(value: Boolean) {
+        viewModelScope.launch {
+            readAloudSettingsRepository.setReadAloudDetachReminderEnabled(value)
+        }
+    }
+
+    fun isProcessTextEnabled(): Boolean {
+        return packageManager.getComponentEnabledSetting(componentName) != PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+    }
+
+    fun setProcessTextEnable(enable: Boolean) {
+        val state = if (enable) {
+            PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+        } else {
+            PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+        }
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching {
+                packageManager.setComponentEnabledSetting(
+                    componentName,
+                    state,
+                    PackageManager.DONT_KILL_APP
+                )
+                OtherConfig.processText = enable
+            }.onFailure {
+                appCtx.toastOnUi(it.localizedMessage)
+            }
+        }
+    }
+
+    fun clearWebViewData(context: Context) {
+        viewModelScope.launch(Dispatchers.IO) {
+            FileUtils.delete(context.getDir("webview", Context.MODE_PRIVATE))
+            FileUtils.delete(context.getDir("hws_webview", Context.MODE_PRIVATE), true)
+            delay(3000)
+            appCtx.restart()
+        }
+    }
+
+    fun saveUserAgent(input: String) {
+        DownloadCacheConfig.userAgent = input
+    }
+
+    fun updateLocalBookDir(path: String) {
+        OtherConfig.defaultBookTreeUri = path
+    }
+
+    var uploadUrl by mutableStateOf("")
+    var downloadUrlRule by mutableStateOf("")
+    var summary by mutableStateOf("")
+    var compress by mutableStateOf(false)
+
+    fun initDirectLinkRule() {
+        val rule = DirectLinkUpload.getRule()
+        upView(rule)
+    }
+
+    fun upView(rule: DirectLinkUpload.Rule) {
+        uploadUrl = rule.uploadUrl
+        downloadUrlRule = rule.downloadUrlRule
+        summary = rule.summary
+        compress = rule.compress
+    }
+
+    fun saveDirectLinkRule(): Boolean {
+        if (uploadUrl.isBlank() || downloadUrlRule.isBlank() || summary.isBlank()) return false
+        val rule = DirectLinkUpload.Rule(uploadUrl, downloadUrlRule, summary, compress)
+        DirectLinkUpload.putConfig(rule)
+        return true
+    }
+
+    fun testRule(onResult: (String) -> Unit) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val rule = DirectLinkUpload.Rule(uploadUrl, downloadUrlRule, summary, compress)
+            runCatching {
+                DirectLinkUpload.upLoad("test.json", "{}", "application/json", rule)
+            }.onSuccess {
+                onResult(it)
+            }.onFailure {
+                onResult(it.localizedMessage ?: "ERROR")
+            }
+        }
+    }
+
+
+}
+

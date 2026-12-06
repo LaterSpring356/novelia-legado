@@ -1,0 +1,157 @@
+package io.novelia.app.ui.widget.components.rules
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.NoteAdd
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ContentPaste
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Save
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import io.novelia.app.R
+import io.novelia.app.ui.theme.LegadoTheme
+import io.novelia.app.ui.widget.components.AppFloatingActionButton
+import io.novelia.app.ui.widget.components.AppTextField
+import io.novelia.app.ui.widget.components.button.series.MediumPlainButton
+import io.novelia.app.ui.widget.components.modalBottomSheet.AppModalBottomSheet
+import io.novelia.app.ui.widget.components.modalBottomSheet.SheetAction
+import io.novelia.app.ui.widget.components.modalBottomSheet.SheetActionStyle
+import io.novelia.app.ui.widget.components.modalBottomSheet.SheetMenuAction
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.coroutines.launch
+
+/**
+ * 通用编辑数据包装，用于适配不同的规则
+ */
+data class RuleEditFields(
+    val name: String = "",
+    val rule1: String = "",
+    val rule2: String = "",
+    val extra: String = ""
+)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun <T> RuleEditSheet(
+    show: Boolean,
+    rule: T?,
+    title: String,
+    label1: String,
+    label2: String,
+    onDismissRequest: () -> Unit,
+    onSave: (T) -> Unit,
+    onCopy: (T) -> Unit,
+    onPaste: () -> T?,
+    toFields: (T?) -> RuleEditFields,
+    fromFields: (RuleEditFields, T?) -> T
+) {
+    val scope = rememberCoroutineScope()
+
+    val initialFields = remember(rule) { toFields(rule) }
+    var name by remember(initialFields) { mutableStateOf(initialFields.name) }
+    var rule1 by remember(initialFields) { mutableStateOf(initialFields.rule1) }
+    var rule2 by remember(initialFields) { mutableStateOf(initialFields.rule2) }
+
+
+    fun getCurrentEntity() = fromFields(RuleEditFields(name, rule1, rule2), rule)
+
+    AppModalBottomSheet(
+        title = title,
+        startSheetAction = SheetAction(
+            onClick = onDismissRequest,
+            icon = Icons.Default.Close,
+            contentDescription = stringResource(R.string.close),
+            style = SheetActionStyle.PLAIN,
+        ),
+        endSheetAction = SheetAction(
+            icon = Icons.Default.MoreVert,
+            contentDescription = stringResource(R.string.menu),
+            style = SheetActionStyle.PLAIN,
+            menu = persistentListOf(
+                SheetMenuAction(
+                    id = "copy-rule",
+                    label = stringResource(R.string.copy_rule),
+                    icon = Icons.AutoMirrored.Filled.NoteAdd,
+                    onClick = { onCopy(getCurrentEntity()) },
+                ),
+                SheetMenuAction(
+                    id = "paste-rule",
+                    label = stringResource(R.string.paste_rule),
+                    icon = Icons.Default.ContentPaste,
+                    onClick = {
+                        scope.launch {
+                            onPaste()?.let { pasted ->
+                                val fields = toFields(pasted)
+                                name = fields.name
+                                rule1 = fields.rule1
+                                rule2 = fields.rule2
+                            }
+                        }
+                    },
+                ),
+            ),
+        ),
+        show = show,
+        onDismissRequest = onDismissRequest
+    ) {
+        Box(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 120.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                AppTextField(
+                    modifier = Modifier.fillMaxWidth(),
+                    value = name,
+                    onValueChange = { name = it },
+                    backgroundColor = LegadoTheme.colorScheme.surface,
+                    label = stringResource(R.string.name),
+                    singleLine = true
+                )
+                AppTextField(
+                    modifier = Modifier.fillMaxWidth(),
+                    value = rule1,
+                    onValueChange = { rule1 = it },
+                    backgroundColor = LegadoTheme.colorScheme.surface,
+                    label = label1
+                )
+                AppTextField(
+                    modifier = Modifier.fillMaxWidth(),
+                    value = rule2,
+                    onValueChange = { rule2 = it },
+                    backgroundColor = LegadoTheme.colorScheme.surface,
+                    label = label2,
+                    minLines = 3
+                )
+            }
+
+            AppFloatingActionButton(
+                onClick = { onSave(getCurrentEntity()) },
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(16.dp),
+                icon = Icons.Default.Save
+            )
+        }
+    }
+}
+
