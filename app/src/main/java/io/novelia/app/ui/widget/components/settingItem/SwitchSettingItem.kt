@@ -1,0 +1,55 @@
+package io.novelia.app.ui.widget.components.settingItem
+
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import io.novelia.app.ui.theme.ComposeEngine
+import io.novelia.app.ui.theme.LegadoTheme
+import io.novelia.app.ui.widget.components.AdaptiveSwitch
+import io.novelia.app.ui.widget.components.SplicedColumnDivider
+import top.yukonga.miuix.kmp.preference.SwitchPreference
+
+
+@Composable
+fun SwitchSettingItem(
+    title: String,
+    description: String? = null,
+    checked: Boolean,
+    imageVector: ImageVector? = null,
+    color: Color? = null,
+    enabled: Boolean = true,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    val composeEngine = LegadoTheme.composeEngine
+    SplicedColumnDivider()
+
+    when (composeEngine) {
+        ComposeEngine.Miuix -> SwitchPreference(
+            title = title,
+            summary = description,
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            enabled = enabled,
+        )
+        ComposeEngine.Material, ComposeEngine.Mochi, ComposeEngine.Coui, ComposeEngine.Oxygen -> SettingItem(
+            title = title,
+            description = description,
+            imageVector = imageVector,
+            color = color,
+            enabled = enabled,
+            semanticRole = Role.Switch,
+            semanticToggleState = checked,
+            onClick = { if (enabled) onCheckedChange(!checked) },
+            trailingContent = {
+                AdaptiveSwitch(
+                    checked = checked,
+                    onCheckedChange = onCheckedChange,
+                    enabled = enabled,
+                    includeStateSemantics = false,
+                )
+            }
+        )
+    }
+}
+

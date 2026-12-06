@@ -1,0 +1,74 @@
+name: Android CI
+
+on:
+  push:
+    branches: [dev]
+  pull_request:
+    branches: [dev, stable]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Compile and test
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          submodules: false
+
+      - name: Checkout pinned UI forks from Gitea
+        shell: bash
+        env:
+          MIRROR_TOKEN: ${{ secrets.UI_MIRROR_TOKEN }}
+          GITEA_SERVER: ${{ github.server_url }}
+          REPO_OWNER: ${{ github.repository_owner }}
+        run: |
+          set -euo pipefail
+          auth="$(printf '%s:%s' "$REPO_OWNER" "$MIRROR_TOKEN" | base64 | tr -d '\n')"
+          git config --global "http.${GITEA_SERVER}/.extraheader" "Authorization: Basic ${auth}"
+          git config submodule.modules/coui.url "${GITEA_SERVER}/${REPO_OWNER}/coui.git"
+          git config submodule.modules/mochi.url "${GITEA_SERVER}/${REPO_OWNER}/mochi.git"
+          git submodule update --init --recursive
+          git config --global --unset-all "http.${GITEA_SERVER}/.extraheader" || true
+
+      - name: Set up JDK 21
+        shell: bash
+        run: bash scripts/setup-jdk21.sh
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Verify host toolchain
+        shell: bash
+        run: |
+          git --version
+          node --version
+          python3 --version
+          zip -v | head -1
+
+      - name: Restore pinned UI fork cache
+        shell: bash
+        run: |
+          set -euo pipefail
+          cache="$HOME/.cache/novelia-ui-forks/maven"
+          mkdir -p "$cache" build/ui-forks
+          rm -rf build/ui-forks/maven
+          ln -s "$cache" build/ui-forks/maven
+          echo "NOVELIA_UI_FORKS_MAVEN=$cache" >> "$GITHUB_ENV"
+
+      - name: Prepare pinned UI forks
+        uses: ./.github/actions/prepare-ui-forks
+
+      - name: Test and build
+        shell: bash
+        run: bash scripts/ci-verify.sh

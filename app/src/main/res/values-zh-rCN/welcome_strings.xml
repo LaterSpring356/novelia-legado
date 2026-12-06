@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="welcome_app_title">欢迎使用 Novelia</string>
+    <string name="welcome_step">第 %1$d / %2$d 步</string>
+    <string name="welcome_theme_title">主题样式</string>
+    <string name="welcome_theme_summary">选择喜欢的外观和配色，让阅读更舒适。</string>
+    <string name="welcome_reading_title">阅读偏好</string>
+    <string name="welcome_reading_summary">为尚未单独设置的书籍选择默认语言。双语模式会同时显示译文与日文原文。</string>
+    <string name="welcome_language">阅读语言</string>
+    <string name="welcome_language_jp">日文</string>
+    <string name="welcome_language_zh">中文</string>
+    <string name="welcome_language_zh_jp">中日</string>
+    <string name="welcome_language_jp_zh">日中</string>
+    <string name="welcome_text_size">主文字号 · %1$d sp</string>
+    <string name="welcome_secondary_text_size">辅文字号 · %1$d sp</string>
+    <string name="welcome_preview">阅读预览</string>
+    <string name="welcome_sample_zh">翻开新的一页，故事就从这里开始。</string>
+    <string name="welcome_sample_jp">新しいページを開くと、物語はここから始まる。</string>
+    <string name="welcome_reading_later">译文以书籍实际提供的内容为准。之后可在阅读菜单中调整语言和排版。</string>
+    <string name="welcome_tutorial_title">阅读操作</string>
+    <string name="welcome_tutorial_summary">点击下方练习区，试试翻页和呼出菜单。</string>
+    <string name="welcome_practice_page">操作练习 · 第 %1$d / 3 页</string>
+    <string name="welcome_practice_previous">上一页</string>
+    <string name="welcome_practice_menu">点击中央</string>
+    <string name="welcome_practice_next">下一页</string>
+    <string name="welcome_practice_menu_open">已呼出菜单，再点中央即可收起。</string>
+    <string name="welcome_turn_title">翻页</string>
+    <string name="welcome_turn_summary">默认点击页面左侧回到上一页，点击右侧进入下一页；也可以滑动翻页。</string>
+    <string name="welcome_menu_title">呼出阅读菜单</string>
+    <string name="welcome_menu_summary">点击页面中央打开或收起菜单，可进入目录、调整排版或开始朗读。</string>
+    <string name="welcome_selection_title">选中文字</string>
+    <string name="welcome_selection_summary">长按正文后拖动选择手柄，可在弹出的菜单中复制或查词。</string>
+    <string name="welcome_display_title">切换阅读语言</string>
+    <string name="welcome_display_summary">在阅读菜单的“Novelia 显示”中，可切换中文、日文、双语模式和翻译引擎。</string>
+    <string name="welcome_previous">上一步</string>
+    <string name="welcome_next">下一步</string>
+    <string name="welcome_finish">开始阅读</string>
+    <string name="welcome_saving">正在保存…</string>
+    <string name="welcome_loading">正在加载偏好…</string>
+    <string name="welcome_load_failed">加载偏好失败，请重试。</string>
+    <string name="welcome_save_failed">保存偏好失败，请重试。</string>
+    <string name="welcome_retry">重试</string>
+</resources>

@@ -1,0 +1,239 @@
+package io.novelia.app.model
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.drawable.Drawable
+import androidx.annotation.Keep
+import androidx.core.graphics.drawable.toDrawable
+import com.bumptech.glide.RequestBuilder
+import com.bumptech.glide.load.DataSource
+import com.bumptech.glide.load.engine.GlideException
+import com.bumptech.glide.load.resource.bitmap.CenterCrop
+import com.bumptech.glide.load.resource.drawable.DrawableTransitionOptions
+import com.bumptech.glide.request.RequestListener
+import com.bumptech.glide.request.RequestOptions
+import com.bumptech.glide.request.target.Target
+import io.novelia.app.R
+import io.novelia.app.ui.config.coverConfig.CoverConfig
+import io.novelia.app.data.entities.BaseSource
+import io.novelia.app.data.entities.Book
+import io.novelia.app.help.CacheManager
+import io.novelia.app.help.DefaultData
+import io.novelia.app.help.config.AppConfig
+import io.novelia.app.help.glide.BlurTransformation
+import io.novelia.app.help.glide.ImageLoader
+import io.novelia.app.help.glide.OkHttpModelLoader
+import io.novelia.app.model.analyzeRule.AnalyzeRule
+import io.novelia.app.model.analyzeRule.AnalyzeRule.Companion.setCoroutineContext
+import io.novelia.app.model.analyzeRule.AnalyzeUrl
+import io.novelia.app.utils.BitmapUtils
+import io.novelia.app.utils.GSON
+import io.novelia.app.utils.fromJsonObject
+import kotlinx.coroutines.currentCoroutineContext
+import splitties.init.appCtx
+import java.io.File
+import kotlin.random.Random
+
+@Keep
+object BookCover {
+
+    private const val coverRuleConfigKey = "legadoCoverRuleConfig"
+    const val configFileName = "coverRule.json"
+
+    val defaultDrawable: Drawable
+        @SuppressLint("UseCompatLoadingForDrawables")
+        get() {
+            val isNightTheme = AppConfig.isNightTheme
+            val pathStr = if (isNightTheme) CoverConfig.defaultCoverDark else CoverConfig.defaultCover
+            val paths = pathStr.split(",").filter { it.isNotBlank() }
+
+            if (paths.isNullOrEmpty()) {
+                return appCtx.resources.getDrawable(R.drawable.image_cover_default, null)
+            }
+
+            val randomPath = paths[Random.nextInt(paths.size)]
+            return kotlin.runCatching {
+                BitmapUtils.decodeBitmap(randomPath, 600, 900)!!.toDrawable(appCtx.resources)
+            }.getOrDefault(appCtx.resources.getDrawable(R.drawable.image_cover_default, null))
+        }
+
+    fun getRandomDefaultPath(
+        seed: Any? = null,
+        isNight: Boolean = AppConfig.isNightTheme
+    ): String? {
+        val pathStr = if (isNight) CoverConfig.defaultCoverDark else CoverConfig.defaultCover
+        val paths = pathStr.split(",").filter { it.isNotBlank() }
+        if (paths.isNullOrEmpty()) return null
+        val random = if (seed != null) Random(seed.hashCode()) else Random
+        return paths[random.nextInt(paths.size)]
+    }
+
+    // 缓存随机封面 Drawable，避免重复解码
+    private val randomDrawableCache = mutableMapOf<String, Drawable>()
+
+    fun getRandomDefaultDrawable(
+        seed: Any? = null,
+        isNight: Boolean = AppConfig.isNightTheme
+    ): Drawable {
+        val randomPath = getRandomDefaultPath(seed, isNight)
+            ?: return appCtx.resources.getDrawable(R.drawable.image_cover_default, null)
+
+        // 生成缓存键
+        val cacheKey = "$randomPath-${isNight}"
+
+        // 从缓存中获取，如果没有则解码并缓存
+        val drawable = randomDrawableCache.getOrPut(cacheKey) {
+            kotlin.runCatching {
+                BitmapUtils.decodeBitmap(randomPath, 600, 900)!!.toDrawable(appCtx.resources)
+            }.getOrDefault(appCtx.resources.getDrawable(R.drawable.image_cover_default, null))
+        }
+
+        // 返回克隆的实例并 mutate，防止多个 View 共享状态（如 bounds）导致显示异常
+        return drawable.constantState?.newDrawable()?.mutate() ?: drawable
+    }
+
+    /**
+     * 加载封面
+     */
+    fun load(
+        context: Context,
+        path: String?,
+        loadOnlyWifi: Boolean = false,
+        sourceOrigin: String? = null,
+        onLoadFinish: (() -> Unit)? = null,
+    ): RequestBuilder<Drawable> {
+        val currentDefault = getRandomDefaultDrawable()
+        if (AppConfig.useDefaultCover) {
+            return ImageLoader.load(context, currentDefault)
+                .centerCrop()
+        }
+        var options = RequestOptions().set(OkHttpModelLoader.loadOnlyWifiOption, loadOnlyWifi)
+        if (sourceOrigin != null) {
+            options = options.set(OkHttpModelLoader.sourceOriginOption, sourceOrigin)
+        }
+        var builder = ImageLoader.load(context, path)
+            .apply(options)
+        if (onLoadFinish != null) {
+            builder = builder.addListener(object : RequestListener<Drawable> {
+                override fun onLoadFailed(
+                    e: GlideException?,
+                    model: Any?,
+                    target: Target<Drawable?>,
+                    isFirstResource: Boolean,
+                ): Boolean {
+                    onLoadFinish.invoke()
+                    return false
+                }
+
+                override fun onResourceReady(
+                    resource: Drawable,
+                    model: Any,
+                    target: Target<Drawable?>?,
+                    dataSource: DataSource,
+                    isFirstResource: Boolean,
+                ): Boolean {
+                    onLoadFinish.invoke()
+                    return false
+                }
+            })
+        }
+        return builder.placeholder(currentDefault)
+            .error(currentDefault)
+            .centerCrop()
+    }
+
+
+
+    /**
+     * 加载模糊封面
+     */
+    fun loadBlur(
+        context: Context,
+        path: String?,
+        loadOnlyWifi: Boolean = false,
+        sourceOrigin: String? = null,
+    ): RequestBuilder<Drawable> {
+        val currentDefault = getRandomDefaultDrawable()
+        val loadBlur = ImageLoader.load(context, currentDefault)
+            .transform(BlurTransformation(25), CenterCrop())
+        if (AppConfig.useDefaultCover) {
+            return loadBlur
+        }
+        var options = RequestOptions().set(OkHttpModelLoader.loadOnlyWifiOption, loadOnlyWifi)
+        if (sourceOrigin != null) {
+            options = options.set(OkHttpModelLoader.sourceOriginOption, sourceOrigin)
+        }
+        return ImageLoader.load(context, path)
+            .apply(options)
+            .transform(BlurTransformation(25), CenterCrop())
+            .transition(DrawableTransitionOptions.withCrossFade(1500))
+            .thumbnail(loadBlur)
+    }
+
+    fun getCoverRule(): CoverRule {
+        return getConfig() ?: DefaultData.coverRule
+    }
+
+    fun getConfig(): CoverRule? {
+        return GSON.fromJsonObject<CoverRule>(CacheManager.get(coverRuleConfigKey))
+            .getOrNull()
+    }
+
+    suspend fun searchCover(book: Book): String? {
+        val config = getCoverRule()
+        if (!config.enable || config.searchUrl.isBlank() || config.coverRule.isBlank()) {
+            return null
+        }
+        val analyzeUrl = AnalyzeUrl(
+            config.searchUrl,
+            book.name,
+            source = config,
+            coroutineContext = currentCoroutineContext(),
+            hasLoginHeader = false
+        )
+        val res = analyzeUrl.getStrResponseAwait()
+        val analyzeRule = AnalyzeRule(book)
+        analyzeRule.setCoroutineContext(currentCoroutineContext())
+        analyzeRule.setContent(res.body)
+        analyzeRule.setRedirectUrl(res.url)
+        return analyzeRule.getString(config.coverRule, isUrl = true)
+    }
+
+    fun saveCoverRule(config: CoverRule) {
+        val json = GSON.toJson(config)
+        saveCoverRule(json)
+    }
+
+    fun saveCoverRule(json: String) {
+        CacheManager.put(coverRuleConfigKey, json)
+    }
+
+    fun delCoverRule() {
+        CacheManager.delete(coverRuleConfigKey)
+    }
+
+    @Keep
+    data class CoverRule(
+        var enable: Boolean = true,
+        var searchUrl: String,
+        var coverRule: String,
+        override var concurrentRate: String? = null,
+        override var loginUrl: String? = null,
+        override var loginUi: String? = null,
+        override var header: String? = null,
+        override var jsLib: String? = null,
+        override var enabledCookieJar: Boolean? = false,
+    ) : BaseSource {
+
+        override fun getTag(): String {
+            return searchUrl
+        }
+
+        override fun getKey(): String {
+            return searchUrl
+        }
+    }
+
+}
+

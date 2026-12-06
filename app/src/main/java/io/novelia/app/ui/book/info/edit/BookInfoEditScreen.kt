@@ -1,0 +1,456 @@
+package io.novelia.app.ui.book.info.edit
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.filled.ImageSearch
+import androidx.compose.material.icons.filled.Replay
+import androidx.compose.material.icons.filled.Save
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.ExposedDropdownMenuAnchorType
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
+import io.novelia.app.R
+import io.novelia.app.ui.config.themeConfig.ThemeConfig
+import io.novelia.app.ui.theme.LegadoTheme
+import io.novelia.app.ui.theme.fadingEdge
+import io.novelia.app.ui.widget.components.AppScaffold
+import io.novelia.app.ui.widget.components.AppTextField
+import io.novelia.app.ui.widget.components.alert.AppAlertDialog
+import io.novelia.app.ui.widget.components.button.series.MediumOutlinedButton
+import io.novelia.app.ui.widget.components.image.cover.CoilBookCover
+import io.novelia.app.ui.widget.components.menuItem.RoundDropdownMenu
+import io.novelia.app.ui.widget.components.menuItem.RoundDropdownMenuItem
+import io.novelia.app.ui.widget.components.settingItem.SwitchSettingItem
+import io.novelia.app.ui.widget.components.text.AnimatedTextLine
+import io.novelia.app.ui.widget.components.topbar.GlassMediumFlexibleTopAppBar
+import io.novelia.app.ui.widget.components.topbar.GlassTopAppBarDefaults
+import io.novelia.app.ui.widget.components.topbar.TopBarNavigationButton
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.toImmutableList
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.collectLatest
+import sh.calvin.reorderable.ReorderableItem
+import sh.calvin.reorderable.rememberReorderableLazyListState
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun BookInfoEditScreen(
+    state: BookInfoEditUiState,
+    onIntent: (BookInfoEditIntent) -> Unit,
+    effects: Flow<BookInfoEditEffect>,
+    onEffect: (BookInfoEditEffect) -> Unit,
+) {
+    val scrollBehavior = GlassTopAppBarDefaults.defaultScrollBehavior()
+    val currentOnEffect by rememberUpdatedState(onEffect)
+
+    LaunchedEffect(effects) {
+        effects.collectLatest { effect ->
+            currentOnEffect(effect)
+        }
+    }
+
+    AppScaffold(
+        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        topBar = {
+            GlassMediumFlexibleTopAppBar(
+                title = stringResource(id = R.string.book_info_edit),
+                navigationIcon = {
+                    TopBarNavigationButton(
+                        onClick = { onIntent(BookInfoEditIntent.Cancel) }
+                    )
+                },
+                actions = {
+                    TopBarNavigationButton(
+                        onClick = { onIntent(BookInfoEditIntent.Save) },
+                        imageVector = Icons.Default.Save
+                    )
+                },
+                scrollBehavior = scrollBehavior
+            )
+        },
+        content = { paddingValues ->
+            if (state.isLoaded) {
+                BookInfoEditContent(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(paddingValues)
+                        .consumeWindowInsets(paddingValues)
+                        .imePadding()
+                        .verticalScroll(rememberScrollState()),
+                    uiState = state,
+                    onIntent = onIntent,
+                )
+            }
+        }
+    )
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun BookInfoEditContent(
+    modifier: Modifier = Modifier,
+    uiState: BookInfoEditUiState,
+    onIntent: (BookInfoEditIntent) -> Unit,
+) {
+    Column(
+        modifier = modifier.padding(16.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            CoilBookCover(
+                name = uiState.name,
+                author = uiState.author,
+                path = uiState.coverUrl,
+                modifier = Modifier
+                    .width(110.dp)
+            )
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    MediumOutlinedButton(
+                        onClick = { onIntent(BookInfoEditIntent.OpenChangeCoverSources) },
+                        icon = Icons.Default.ImageSearch
+                    )
+                    MediumOutlinedButton(
+                        onClick = { onIntent(BookInfoEditIntent.SelectCoverImage) },
+                        icon = Icons.Default.FolderOpen
+                    )
+                    MediumOutlinedButton(
+                        onClick = { onIntent(BookInfoEditIntent.ResetCover) },
+                        icon = Icons.Default.Replay
+                    )
+                }
+                Spacer(modifier = Modifier.height(4.dp))
+                BookTypeDropdown(
+                    bookTypes = listOf(
+                        BookInfoEditType.TEXT to stringResource(R.string.book_type_text),
+                        BookInfoEditType.AUDIO to stringResource(R.string.book_type_audio),
+                        BookInfoEditType.IMAGE to stringResource(R.string.book_type_image)
+                    ),
+                    selectedType = uiState.selectedType,
+                    onTypeSelected = { onIntent(BookInfoEditIntent.UpdateBookType(it)) }
+                )
+            }
+        }
+        Spacer(modifier = Modifier.height(16.dp))
+        SwitchSettingItem(
+            title = stringResource(R.string.fixed_book_type),
+            description = stringResource(R.string.fixed_book_type_summary),
+            checked = uiState.fixedType,
+            onCheckedChange = { onIntent(BookInfoEditIntent.UpdateFixedType(it)) }
+        )
+        Spacer(modifier = Modifier.height(16.dp))
+        val bookInfoInputColor = ThemeConfig.bookInfoInputColor
+        val inputBackgroundColor = if (bookInfoInputColor != 0) {
+            Color(bookInfoInputColor)
+        } else {
+            Color.Unspecified
+        }
+        AppTextField(
+            value = uiState.name,
+            onValueChange = { onIntent(BookInfoEditIntent.UpdateName(it)) },
+            label = stringResource(R.string.book_name),
+            backgroundColor = inputBackgroundColor,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        AppTextField(
+            value = uiState.author,
+            onValueChange = { onIntent(BookInfoEditIntent.UpdateAuthor(it)) },
+            label = stringResource(R.string.author),
+            backgroundColor = inputBackgroundColor,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        AppTextField(
+            value = uiState.coverUrl ?: "",
+            onValueChange = { onIntent(BookInfoEditIntent.UpdateCoverUrl(it)) },
+            label = stringResource(R.string.cover_url),
+            backgroundColor = inputBackgroundColor,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        KindEditor(
+            kindList = uiState.kindList,
+            onKindListChange = { onIntent(BookInfoEditIntent.UpdateKinds(it)) },
+            onReset = { onIntent(BookInfoEditIntent.ResetKinds) },
+            backgroundColor = inputBackgroundColor
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        AppTextField(
+            value = uiState.intro ?: "",
+            onValueChange = { onIntent(BookInfoEditIntent.UpdateIntro(it)) },
+            label = stringResource(R.string.book_intro),
+            backgroundColor = inputBackgroundColor,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        AppTextField(
+            value = uiState.remark ?: "",
+            onValueChange = { onIntent(BookInfoEditIntent.UpdateRemark(it)) },
+            label = stringResource(R.string.book_remark),
+            backgroundColor = inputBackgroundColor,
+            modifier = Modifier.fillMaxWidth()
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun BookTypeDropdown(
+    bookTypes: List<Pair<BookInfoEditType, String>>,
+    selectedType: BookInfoEditType,
+    onTypeSelected: (BookInfoEditType) -> Unit
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val selectedTypeLabel = bookTypes.firstOrNull { it.first == selectedType }?.second.orEmpty()
+
+    val textFieldState = rememberTextFieldState(
+        initialText = selectedTypeLabel
+    )
+
+    LaunchedEffect(selectedTypeLabel) {
+        textFieldState.setTextAndPlaceCursorAtEnd(selectedTypeLabel)
+    }
+
+    val bookInfoInputColor = ThemeConfig.bookInfoInputColor
+    val inputBackgroundColor = if (bookInfoInputColor != 0) {
+        Color(bookInfoInputColor)
+    } else {
+        Color.Unspecified
+    }
+
+    ExposedDropdownMenuBox(
+        modifier = Modifier.padding(horizontal = 8.dp),
+        expanded = expanded,
+        onExpandedChange = { expanded = !expanded }
+    ) {
+        AppTextField(
+            state = textFieldState,
+            readOnly = true,
+            lineLimits = TextFieldLineLimits.SingleLine,
+            label = stringResource(R.string.book_type_label),
+            backgroundColor = inputBackgroundColor,
+            trailingIcon = {
+                ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded)
+            },
+            modifier = Modifier
+                .fillMaxWidth()
+                .menuAnchor(
+                    ExposedDropdownMenuAnchorType.PrimaryEditable,
+                    enabled = true
+                ),
+        )
+
+        RoundDropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false }
+        ) {
+            bookTypes.forEach { (type, label) ->
+                RoundDropdownMenuItem(
+                    text = label,
+                    onClick = {
+                        onTypeSelected(type)
+                        expanded = false
+                    }
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun KindEditor(
+    kindList: ImmutableList<String>,
+    onKindListChange: (ImmutableList<String>) -> Unit,
+    onReset: () -> Unit,
+    backgroundColor: Color
+) {
+    var editingIndex by remember { mutableStateOf<Int?>(null) }
+    var editText by remember { mutableStateOf("") }
+    val hapticFeedback = LocalHapticFeedback.current
+
+    val listState = rememberLazyListState()
+    val reorderableState = rememberReorderableLazyListState(listState) { from, to ->
+        val mutable = kindList.toMutableList()
+        mutable.add(to.index, mutable.removeAt(from.index))
+        onKindListChange(mutable.toImmutableList())
+    }
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        LazyRow(
+            state = listState,
+            modifier = Modifier
+                .weight(1f)
+                .fadingEdge(listState),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            items(kindList.size, key = { kindList[it] }) { index ->
+                val kind = kindList[index]
+                ReorderableItem(reorderableState, key = kind) { isDragging ->
+                    KindChip(
+                        text = kind,
+                        isDragging = isDragging,
+                        onClick = {
+                            editingIndex = index
+                            editText = kind
+                        },
+                        modifier = Modifier
+                            .longPressDraggableHandle(
+                                onDragStarted = {
+                                    hapticFeedback.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
+                                },
+                                onDragStopped = {
+                                    hapticFeedback.performHapticFeedback(HapticFeedbackType.GestureEnd)
+                                }
+                            )
+                            .animateItem()
+                    )
+                }
+            }
+        }
+        Spacer(modifier = Modifier.width(8.dp))
+        MediumOutlinedButton(
+            onClick = {
+                onReset()
+            },
+            icon = Icons.Default.Replay
+        )
+        Spacer(modifier = Modifier.width(8.dp))
+        MediumOutlinedButton(
+            onClick = {
+                editingIndex = -1
+                editText = ""
+            },
+            icon = Icons.Default.Add
+        )
+    }
+
+    if (editingIndex != null) {
+        val isAdding = editingIndex == -1
+        AppAlertDialog(
+            show = true,
+            onDismissRequest = { editingIndex = null },
+            title = if (isAdding) {
+                stringResource(R.string.add_tag)
+            } else {
+                stringResource(R.string.edit_tag)
+            },
+            content = {
+                AppTextField(
+                    value = editText,
+                    onValueChange = { editText = it },
+                    label = stringResource(R.string.tag),
+                    backgroundColor = backgroundColor,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            confirmText = stringResource(android.R.string.ok),
+            onConfirm = {
+                val trimmed = editText.trim()
+                if (trimmed.isNotBlank()) {
+                    val mutable = kindList.toMutableList()
+                    if (isAdding) {
+                        if (trimmed !in kindList) mutable.add(trimmed)
+                    } else {
+                        mutable[editingIndex!!] = trimmed
+                    }
+                    onKindListChange(mutable.toImmutableList())
+                }
+                editingIndex = null
+            },
+            dismissText = if (isAdding) stringResource(android.R.string.cancel) else stringResource(
+                R.string.delete
+            ),
+            onDismiss = if (isAdding) {
+                { editingIndex = null }
+            } else {
+                {
+                    onKindListChange(
+                        kindList.toMutableList().apply { removeAt(editingIndex!!) }.toImmutableList()
+                    )
+                    editingIndex = null
+                }
+            }
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun KindChip(
+    text: String,
+    isDragging: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        shape = RoundedCornerShape(8.dp),
+        color = LegadoTheme.colorScheme.surfaceContainer,
+        contentColor = LegadoTheme.colorScheme.onSurface,
+        shadowElevation = if (isDragging) 8.dp else 0.dp,
+        modifier = modifier
+            .zIndex(if (isDragging) 1f else 0f)
+            .clickable(onClick = onClick)
+    ) {
+        AnimatedTextLine(
+            text = text,
+            style = LegadoTheme.typography.labelLargeEmphasized,
+            color = LegadoTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+        )
+    }
+}

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="novelia_word_count_filter">Original word count</string>
+    <string name="novelia_word_count_filter_hint">Uses original character counts. Books with unknown counts are excluded when a range is selected.</string>
+    <string name="novelia_original_word_count">Original: %1$d characters</string>
+    <string name="novelia_filtered_page_empty">No matching books in this batch. You can keep searching.</string>
+    <string name="novelia_continue_search">Keep searching</string>
+    <string-array name="novelia_word_count_filters">
+        <item>Any</item>
+        <item>Under 100k</item>
+        <item>100k–500k</item>
+        <item>500k–1m</item>
+        <item>1m and above</item>
+    </string-array>
+</resources>
