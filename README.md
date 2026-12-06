@@ -27,7 +27,6 @@
   <img src="https://img.shields.io/badge/下载_Android_版-GitHub_Releases-2563eb?style=for-the-badge" alt="下载 Android 版" />
 </a>
 
-<p><sub><code>stable</code> 构建为正式版；<code>dev</code> 构建为开发测试版，并在 Releases 中标记为 Pre-release。</sub></p>
 
 </div>
 
