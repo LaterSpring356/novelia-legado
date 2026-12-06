@@ -133,10 +133,11 @@ Copy-Item -LiteralPath $mapping.FullName -Destination (Join-Path $artifactDir "n
 $sdkRoot = Join-Path $env:LOCALAPPDATA "Android\Sdk"
 $apksigner = Join-Path $sdkRoot "build-tools\37.0.0\apksigner.bat"
 if (-not (Test-Path $apksigner)) { throw "apksigner not found at $apksigner" }
-$expectedCert = "93:A2:84:68:B0:F6:9E:8D:14:C8:A9:9A:B4:58:41:CE:F9:02:BB:BA:37:61:BB:FE:E0:2E:67:CB:A8:01:56:3E"
+$expectedCert = "93A28468B0F69E8D14C8A99AB45841CEF902BBBA3761BBFEE02E67CBA801563E"
 foreach ($apk in Get-ChildItem $artifactDir -File -Filter "*.apk") {
     $certs = (& $apksigner verify --print-certs $apk.FullName | Out-String)
-    if ($certs -notmatch [regex]::Escape($expectedCert)) {
+    $normalizedCerts = ($certs -replace "[:\s]", "").ToUpperInvariant()
+    if ($normalizedCerts -notmatch $expectedCert) {
         throw "Unexpected signing certificate in $($apk.Name):`n$certs"
     }
 }
