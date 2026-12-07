@@ -55,6 +55,32 @@ class BookshelfTopBarMiuixTest {
         )
     }
 
+    @Test
+    fun `miuix kind title click reaches native title text`() {
+        val flexible = projectPath(
+            "app/src/main/java/io/novelia/app/ui/widget/components/topbar/GlassMediumFlexibleTopAppBar.kt"
+        ).readText()
+        val native = projectPath(
+            "app/src/main/java/io/novelia/app/ui/widget/components/topbar/MiuixNativeTopBar.kt"
+        ).readText()
+        val basic = projectPath(
+            "modules/miuix/miuix-ui/src/commonMain/kotlin/top/yukonga/miuix/kmp/basic/TopAppBar.kt"
+        ).readText()
+
+        assertTrue(
+            "Miuix flexible top bar must forward title click",
+            flexible.contains("onTitleClick = onTitleClick"),
+        )
+        assertTrue(
+            "Miuix native glass bar must forward title click",
+            native.contains("onTitleClick = onTitleClick"),
+        )
+        assertTrue(
+            "Miuix title text must consume the title click",
+            basic.contains("Modifier.clickable(onClick = onTitleClick)"),
+        )
+    }
+
     private fun projectPath(relativePath: String): File {
         val candidates = listOf(relativePath, relativePath.removePrefix("app/"))
         var directory: File? = File("").absoluteFile

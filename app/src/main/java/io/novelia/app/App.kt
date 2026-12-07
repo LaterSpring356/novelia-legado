@@ -37,6 +37,7 @@ import io.novelia.app.help.AppFreezeMonitor
 import io.novelia.app.help.CrashHandler
 import io.novelia.app.help.DefaultData
 import io.novelia.app.help.DispatchersMonitor
+import io.novelia.app.help.LauncherIconHelp
 import io.novelia.app.help.LifecycleHelp
 import io.novelia.app.help.RuleBigDataHelp
 import io.novelia.app.help.StartupTaskQueue
@@ -116,6 +117,7 @@ class App : Application(), ImageLoaderFactory {
         }
         oldConfig = Configuration(resources.configuration)
         registerActivityLifecycleCallbacks(LifecycleHelp)
+        LauncherIconHelp.changeIcon(getPrefString(PreferKey.launcherIcon, "launcherw"))
         defaultSharedPreferences.registerOnSharedPreferenceChangeListener(AppConfig)
         // Rhino 的全局 ContextFactory 必须在任何线程执行 Context.enter() 之前安装：
         // 它只在 RhinoScriptEngine 的 object init 里通过 ContextFactory.initGlobal 生效，

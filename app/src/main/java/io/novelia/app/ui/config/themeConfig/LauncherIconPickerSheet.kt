@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import io.novelia.app.R
 import io.novelia.app.ui.main.Launcher0
+import io.novelia.app.ui.main.LauncherB
 import io.novelia.app.ui.main.Launcher1
 import io.novelia.app.ui.main.Launcher2
 import io.novelia.app.ui.main.Launcher3
@@ -141,7 +142,7 @@ object LauncherIcons {
             value = "ic_launcher",
             label = "iconMain",
             resId = R.mipmap.ic_launcher,
-            component = ComponentName(appCtx, LauncherW::class.java)
+            component = ComponentName(appCtx, LauncherB::class.java)
         ),
         LauncherIconItem(
             value = "launcherw",

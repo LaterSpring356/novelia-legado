@@ -151,9 +151,6 @@ finally {
 }
 
 $apkRoot = Join-Path $PWD "app/build/outputs/apk/app/release"
-$mapping = Get-ChildItem app/build/outputs/mapping -Recurse -File -Filter mapping.txt | Select-Object -First 1
-if (-not $mapping) { throw "R8 mapping.txt was not produced" }
-
 $artifactDir = Join-Path $PWD "release-artifacts"
 if (Test-Path $artifactDir) { Remove-Item -LiteralPath $artifactDir -Recurse -Force }
 New-Item -ItemType Directory -Path $artifactDir | Out-Null
@@ -163,7 +160,6 @@ foreach ($abi in @("universal", "arm64-v8a", "armeabi-v7a")) {
     if (-not $apk) { throw "Missing APK for $abi" }
     Copy-Item -LiteralPath $apk.FullName -Destination (Join-Path $artifactDir "novelia-$Tag-$abi.apk")
 }
-Copy-Item -LiteralPath $mapping.FullName -Destination (Join-Path $artifactDir "novelia-$Tag-mapping.txt")
 
 $buildTools = Get-ChildItem (Join-Path $env:ANDROID_HOME "build-tools") -Directory | Sort-Object Name -Descending
 $apksigner = $buildTools | ForEach-Object { Join-Path $_.FullName "apksigner.bat" } | Where-Object { Test-Path $_ } | Select-Object -First 1
@@ -229,7 +225,7 @@ Write-Host "Publishing reviewed $releaseChannel source mirror to GitHub..."
 & .\scripts\publish-github.ps1 -Tag $Tag -Channel $releaseChannel -Push
 if ($LASTEXITCODE -ne 0) { throw "GitHub source mirror failed" }
 
-$assetFiles = Get-ChildItem $artifactDir -File | Where-Object { $_.FullName -ne $resolvedNotesPath } | Sort-Object Name
+$assetFiles = Get-ChildItem $artifactDir -File | Where-Object { $_.FullName -ne $resolvedNotesPath -and $_.Name -notlike "*-mapping.txt" } | Sort-Object Name
 $uploadArgs = @(
     "scripts/publish-github-release.py",
     "--repository", $GitHubRepository,
@@ -247,3 +243,16 @@ foreach ($file in $assetFiles) {
 Write-Host "Publishing reviewed release to GitHub..."
 & python @uploadArgs
 if ($LASTEXITCODE -ne 0) { throw "GitHub release upload failed" }
+
+Write-Host "Release upload completed. Cleaning release-artifacts only..."
+$workspaceRoot = [System.IO.Path]::GetFullPath($PWD.Path)
+$artifactRoot = [System.IO.Path]::GetFullPath($artifactDir)
+$workspacePrefix = $workspaceRoot.TrimEnd([System.IO.Path]::DirectorySeparatorChar) + [System.IO.Path]::DirectorySeparatorChar
+if (-not $artifactRoot.StartsWith($workspacePrefix, [System.StringComparison]::OrdinalIgnoreCase)) {
+    throw "Refusing to clean release artifacts outside workspace: $artifactRoot"
+}
+if (Test-Path -LiteralPath $artifactRoot) {
+    Remove-Item -LiteralPath $artifactRoot -Recurse -Force
+    Write-Host "Removed release artifacts: $artifactRoot"
+}
+Write-Host "Build outputs and Gradle/Kotlin/R8 caches were preserved."

@@ -205,7 +205,7 @@ object ThemeConfig {
         postEvent(EventBus.RECREATE, "")
     }
 
-    var launcherIcon by prefDelegate(PreferKey.launcherIcon, "ic_launcher")
+    var launcherIcon by prefDelegate(PreferKey.launcherIcon, "launcherw")
 
     var enableCustomTagColors by prefDelegate(PreferKey.enableCustomTagColors, false)
 

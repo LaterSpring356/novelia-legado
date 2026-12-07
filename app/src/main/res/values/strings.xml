@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!--App-->
-    <string name="app_name">Novelia Legado</string>
-    <string name="app_name_a">Novelia Legado·A</string>
+    <string name="app_name">Novelia</string>
+    <string name="app_name_a">Novelia·A</string>
     <string name="receiving_shared_label">Legado·search</string>
     <string name="tip_perm_request_storage">Legado needs storage access to find and read books. Please go "App Settings" to allow "Storage Permission".</string>
 
@@ -156,8 +156,8 @@
     <string name="offline_cache_t">Offline cache</string>
     <string name="offline_cache_s">Cache the selected chapter(s) to Storage</string>
     <string name="change_origin">Change Origin</string>
-    <string name="about_description">Novelia Legado reader, based on Legado and HapeLee/legado-with-MD3.</string>
-    <string name="app_share_description">Novelia Legado reader, based on Legado and HapeLee/legado-with-MD3. https://github.com/LaterSpring356/novelia-legado</string>
+    <string name="about_description">Novelia reader, based on Legado and the HapeLee MD3 branch.</string>
+    <string name="app_share_description">Novelia reader, based on Legado and HapeLee/legado-with-MD3. https://github.com/LaterSpring356/novelia-legado</string>
     <string name="version_name">Version %s</string>
     <string name="pt_background_verification">Background-verification</string>
     <string name="ps_background_verification">You can operate freely when verifying the book source</string>
@@ -1718,8 +1718,6 @@
     <string name="about_update_action">Download Update</string>
     <string name="about_updates">Updates</string>
     <string name="about_update_notes">Update notes</string>
-    <string name="about_upstream_legado">Upstream Legado</string>
-    <string name="about_upstream_md3">Upstream MD3</string>
     <string name="about_release_stable">Stable</string>
     <string name="about_release_prerelease">Pre-release</string>
     <string name="about_release_page">GitHub Releases</string>

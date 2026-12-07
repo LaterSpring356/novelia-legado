@@ -3,9 +3,6 @@
 package io.novelia.app.constant
 
 object NoveliaCompliance {
-    const val UpstreamLegadoUrl = "https://github.com/gedoor/legado"
-    const val UpstreamMd3Url = "https://github.com/HapeLee/legado-with-MD3"
-
     private val ReleaseTag = Regex("""^(\d+)\.(\d+)\.(\d+)(?:-beta\.(\d+))?$""")
 
     fun sourceCodeUrl(repositoryUrl: String, versionName: String): String {

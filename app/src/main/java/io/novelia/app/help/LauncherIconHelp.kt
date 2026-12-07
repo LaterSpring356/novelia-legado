@@ -3,6 +3,7 @@ package io.novelia.app.help
 import android.content.ComponentName
 import android.content.pm.PackageManager
 import io.novelia.app.ui.main.Launcher0
+import io.novelia.app.ui.main.LauncherB
 import io.novelia.app.ui.main.Launcher1
 import io.novelia.app.ui.main.Launcher2
 import io.novelia.app.ui.main.Launcher3
@@ -20,6 +21,7 @@ import splitties.init.appCtx
 object LauncherIconHelp {
     private val packageManager: PackageManager = appCtx.packageManager
     private val componentNames = arrayListOf(
+        ComponentName(appCtx, LauncherB::class.java.name),
         ComponentName(appCtx, LauncherW::class.java.name),
         ComponentName(appCtx, Launcher0::class.java.name),
         ComponentName(appCtx, Launcher1::class.java.name),
@@ -32,38 +34,38 @@ object LauncherIconHelp {
 
     fun changeIcon(icon: String?) {
         if (icon.isNullOrEmpty()) return
-        var hasEnabled = false
+        val target = when (icon) {
+            "ic_launcher" -> ComponentName(appCtx, LauncherB::class.java)
+            "launcherw" -> ComponentName(appCtx, LauncherW::class.java)
+            "launcher0" -> ComponentName(appCtx, Launcher0::class.java)
+            "launcher1" -> ComponentName(appCtx, Launcher1::class.java)
+            "launcher2" -> ComponentName(appCtx, Launcher2::class.java)
+            "launcher3" -> ComponentName(appCtx, Launcher3::class.java)
+            "launcher4" -> ComponentName(appCtx, Launcher4::class.java)
+            "launcher5" -> ComponentName(appCtx, Launcher5::class.java)
+            "launcher6" -> ComponentName(appCtx, Launcher6::class.java)
+            else -> null
+        }
         componentNames.forEach {
-            if (icon.equals(it.className.substringAfterLast("."), true)) {
-                hasEnabled = true
-                //启用
-                packageManager.setComponentEnabledSetting(
-                    it,
-                    PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
-                    PackageManager.DONT_KILL_APP
-                )
+            packageManager.setComponentEnabledSetting(
+                it,
+                if (it == target) {
+                    PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+                } else {
+                    PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+                },
+                PackageManager.DONT_KILL_APP
+            )
+        }
+        packageManager.setComponentEnabledSetting(
+            ComponentName(appCtx, MainActivity::class.java.name),
+            if (target == null) {
+                PackageManager.COMPONENT_ENABLED_STATE_ENABLED
             } else {
-                //禁用
-                packageManager.setComponentEnabledSetting(
-                    it,
-                    PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
-                    PackageManager.DONT_KILL_APP
-                )
-            }
-        }
-        if (hasEnabled) {
-            packageManager.setComponentEnabledSetting(
-                ComponentName(appCtx, MainActivity::class.java.name),
-                PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
-                PackageManager.DONT_KILL_APP
-            )
-        } else {
-            packageManager.setComponentEnabledSetting(
-                ComponentName(appCtx, MainActivity::class.java.name),
-                PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
-                PackageManager.DONT_KILL_APP
-            )
-        }
+                PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+            },
+            PackageManager.DONT_KILL_APP
+        )
     }
 
 }

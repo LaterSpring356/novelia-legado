@@ -1012,6 +1012,7 @@ internal fun resolvePlaybackPlayerEntry(source: PlaybackCapsuleSource?): Playbac
     null -> PlaybackPlayerEntry.None
 }
 
+class LauncherB : MainActivity()
 class LauncherW : MainActivity()
 class Launcher1 : MainActivity()
 class Launcher2 : MainActivity()

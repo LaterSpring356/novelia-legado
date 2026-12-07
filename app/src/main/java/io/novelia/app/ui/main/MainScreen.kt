@@ -65,6 +65,7 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlin.math.abs
 import kotlin.math.max
+import kotlin.math.min
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
@@ -240,6 +241,7 @@ fun MainScreen(
     val uiWarm by MainUiWarmup.isWarm.collectAsStateWithLifecycle()
     // Keep opened destinations composed without changing the pager cache window per transition.
     val keepAlivePages = remember { mutableStateSetOf<Int>() }
+    val precomposedPages = remember { mutableStateSetOf<Int>() }
 
     val initialPage = remember(destinations, mainUiState.defaultHomePage) {
         val index = destinations.indexOfFirst {
@@ -321,6 +323,33 @@ fun MainScreen(
 
     LaunchedEffect(preloadPolicy.mainPageKeepAlive) {
         trimKeepAlivePages(pagerState.settledPage, pendingExpandPage)
+    }
+
+    LaunchedEffect(
+        uiWarm,
+        pagerState.settledPage,
+        destinations.size,
+        preloadPolicy.mainPageNeighborPrecompose,
+    ) {
+        if (!uiWarm) return@LaunchedEffect
+        if (preloadPolicy.mainPageNeighborPrecompose <= 0) {
+            precomposedPages.clear()
+            return@LaunchedEffect
+        }
+        delay(800)
+        val center = pagerState.settledPage
+        for (page in destinations.indices.sortedBy { abs(it - center) }) {
+            if (page == center || page in precomposedPages) continue
+            while (pendingExpandPage != -1 || pagerState.isScrollInProgress) {
+                delay(250)
+            }
+            if (pagerState.settledPage != center) return@LaunchedEffect
+            precomposedPages.add(page)
+            withFrameNanos { }
+            withFrameNanos { }
+            delay(200)
+        }
+        precomposedPages.retainAll { it in destinations.indices }
     }
 
     fun requestBookshelfScrollToTop(index: Int) {
@@ -674,7 +703,20 @@ fun MainScreen(
                         }
                         val idleNeighborDistance = preloadPolicy.mainPageNeighborPrecompose
                             .coerceIn(0, maxBeyond)
-                        maxOf(targetDistance, idleNeighborDistance).coerceAtMost(maxBeyond)
+                        val transitionDistance = if (pendingExpandPage in destinations.indices) {
+                            if (targetDistance > 1) {
+                                0
+                            } else {
+                                maxOf(targetDistance, idleNeighborDistance)
+                            }
+                        } else {
+                            idleNeighborDistance
+                        }
+                        val precomposeDistance = precomposedPages.maxOfOrNull {
+                            abs(it - settledPage)
+                        } ?: 0
+                        maxOf(transitionDistance, precomposeDistance)
+                            .coerceAtMost(maxBeyond)
                     } else {
                         0
                     }
@@ -702,11 +744,22 @@ fun MainScreen(
                         val pageLifecycleOwner = rememberMainPageLifecycleOwner(
                             isActive = isActive
                         )
+                        val tabTransitionTarget = pendingExpandPage.takeIf { it in destinations.indices }
+                        val transitionCurrentPage = pagerState.currentPage
+                        val inTabTransitionPath = tabTransitionTarget?.let { target ->
+                            page in min(transitionCurrentPage, target)..max(transitionCurrentPage, target) &&
+                                abs(page - transitionCurrentPage) <= 1
+                        } == true
                         val showFullPage = isActive ||
                             page in keepAlivePages ||
+                            page in precomposedPages ||
                             page == pendingExpandPage ||
                             (pagerState.isScrollInProgress &&
-                                abs(page - pagerState.currentPage) <= 1)
+                                if (tabTransitionTarget != null) {
+                                    inTabTransitionPath
+                                } else {
+                                    abs(page - transitionCurrentPage) <= 1
+                                })
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()

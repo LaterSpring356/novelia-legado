@@ -1,19 +1,18 @@
 package io.novelia.app.ui.about
 
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -22,15 +21,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.novelia.app.R
@@ -38,9 +34,11 @@ import io.novelia.app.constant.AppConst.appInfo
 import io.novelia.app.ui.theme.LegadoTheme
 import io.novelia.app.ui.theme.ThemeResolver
 import io.novelia.app.ui.widget.components.AppScaffold
+import io.novelia.app.ui.widget.components.button.AppIconButton
 import io.novelia.app.ui.widget.components.SettingItemWithDivider
 import io.novelia.app.ui.widget.components.SplicedColumnGroup
 import io.novelia.app.ui.widget.components.card.TextCard
+import io.novelia.app.ui.widget.components.icon.AppIcon
 import io.novelia.app.ui.widget.components.log.CrashLogSheet
 import io.novelia.app.ui.widget.components.settingItem.SettingItem
 import io.novelia.app.ui.widget.components.text.AppText
@@ -82,22 +80,77 @@ fun AboutScreen(
 @Composable
 internal fun AboutAppIcon(
     modifier: Modifier = Modifier,
-    cornerRadius: Dp = 24.dp,
 ) {
-    Box(
+    Image(
+        painter = painterResource(
+            if (LegadoTheme.isDark) R.drawable.ic_launcher else R.drawable.ic_launcher_white,
+        ),
+        contentDescription = null,
+        contentScale = ContentScale.Fit,
+        modifier = modifier,
+    )
+}
+
+@Composable
+internal fun AboutHeaderActions(
+    onIntent: (AboutIntent) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val sourceCodeDescription = stringResource(R.string.about_source_code)
+    val releaseDescription = stringResource(R.string.about_release_page)
+    val checkUpdateDescription = stringResource(R.string.check_update)
+    Row(
         modifier = modifier
-            .clip(RoundedCornerShape(cornerRadius))
-            .background(if (LegadoTheme.isDark) Color(0xFF24242D) else Color.White),
-        contentAlignment = Alignment.Center,
+            .fillMaxWidth()
+            .padding(vertical = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Image(
-            painter = painterResource(R.drawable.ic_launcher_foreground_nv),
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier
-                .fillMaxSize()
-                .scale(1.3f),
-        )
+        AppIconButton(
+            onClick = { onIntent(AboutIntent.OpenSourceCode) },
+            modifier = Modifier.size(48.dp),
+            colors = IconButtonDefaults.filledTonalIconButtonColors(),
+            miuixBackgroundColor = LegadoTheme.colorScheme.surfaceContainer,
+            miuixCornerRadius = 16.dp,
+            miuixMinHeight = 48.dp,
+            miuixMinWidth = 48.dp,
+        ) {
+            AppIcon(
+                painter = painterResource(R.drawable.ic_github),
+                contentDescription = sourceCodeDescription,
+                modifier = Modifier.size(22.dp),
+            )
+        }
+        AppIconButton(
+            onClick = { onIntent(AboutIntent.OpenRelease) },
+            modifier = Modifier.size(48.dp),
+            colors = IconButtonDefaults.filledTonalIconButtonColors(),
+            miuixBackgroundColor = LegadoTheme.colorScheme.surfaceContainer,
+            miuixCornerRadius = 16.dp,
+            miuixMinHeight = 48.dp,
+            miuixMinWidth = 48.dp,
+        ) {
+            AppIcon(
+                painter = painterResource(R.drawable.ic_web_outline),
+                contentDescription = releaseDescription,
+                modifier = Modifier.size(22.dp),
+            )
+        }
+        AppIconButton(
+            onClick = { onIntent(AboutIntent.CheckUpdate) },
+            modifier = Modifier.size(48.dp),
+            colors = IconButtonDefaults.filledTonalIconButtonColors(),
+            miuixBackgroundColor = LegadoTheme.colorScheme.surfaceContainer,
+            miuixCornerRadius = 16.dp,
+            miuixMinHeight = 48.dp,
+            miuixMinWidth = 48.dp,
+        ) {
+            AppIcon(
+                painter = painterResource(R.drawable.ic_import),
+                contentDescription = checkUpdateDescription,
+                modifier = Modifier.size(22.dp),
+            )
+        }
     }
 }
 
@@ -114,14 +167,6 @@ private fun MaterialAboutScreen(
     val licenseTitle = stringResource(R.string.about_license_title)
     val noticeTitle = stringResource(R.string.about_notice_title)
     val disclaimerTitle = stringResource(R.string.about_disclaimer_title)
-    val updateStatus = when {
-        state.checkingUpdate -> stringResource(R.string.checking_update)
-        state.updateCheckFailed -> stringResource(R.string.about_update_failed)
-        state.latestRelease == null -> stringResource(R.string.about_no_data)
-        state.updateAvailable -> state.latestRelease.tagName
-        else -> stringResource(R.string.about_up_to_date)
-    }
-
     AppScaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
@@ -149,9 +194,10 @@ private fun MaterialAboutScreen(
                 style = LegadoTheme.typography.bodyLarge,
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .wrapContentWidth(Alignment.CenterHorizontally)
+                    .padding(horizontal = 24.dp)
             )
             TextCard(
                 text = versionName,
@@ -165,23 +211,18 @@ private fun MaterialAboutScreen(
                 text = stringResource(R.string.about_description),
                 style = LegadoTheme.typography.bodyLarge,
                 fontSize = 12.sp,
+                lineHeight = 18.sp,
+                textAlign = TextAlign.Center,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .wrapContentWidth(Alignment.CenterHorizontally)
-                    .padding(bottom = 4.dp)
+                    .padding(horizontal = 24.dp)
             )
+            AboutHeaderActions(onIntent = onIntent)
 
             SplicedColumnGroup(
                 modifier = Modifier.padding(horizontal = 16.dp),
-                title = stringResource(R.string.about_updates),
+                title = ""
             ) {
-                SettingItemWithDivider {
-                    SettingItem(
-                        title = stringResource(R.string.check_update),
-                        description = updateStatus,
-                        onClick = { onIntent(AboutIntent.CheckUpdate) }
-                    )
-                }
                 state.latestRelease?.let { release ->
                     SettingItemWithDivider {
                         SettingItem(
@@ -200,30 +241,6 @@ private fun MaterialAboutScreen(
                         }
                     }
                 }
-                SettingItemWithDivider {
-                    SettingItem(
-                        title = stringResource(R.string.about_release_page),
-                        onClick = { onIntent(AboutIntent.OpenRelease) }
-                    )
-                }
-                SettingItemWithDivider {
-                    SettingItem(
-                        title = stringResource(R.string.about_upstream_legado),
-                        onClick = { onIntent(AboutIntent.OpenUpstreamLegado) }
-                    )
-                }
-                SettingItemWithDivider {
-                    SettingItem(
-                        title = stringResource(R.string.about_upstream_md3),
-                        onClick = { onIntent(AboutIntent.OpenUpstreamMd3) }
-                    )
-                }
-            }
-
-            SplicedColumnGroup(
-                modifier = Modifier.padding(horizontal = 16.dp),
-                title = ""
-            ) {
                 SettingItemWithDivider {
                     SettingItem(
                         title = stringResource(R.string.license),

@@ -52,8 +52,6 @@ class AboutViewModel(application: Application) : BaseViewModel(application) {
             AboutIntent.CheckUpdate -> checkForUpdates()
             AboutIntent.OpenRelease -> openRelease()
             AboutIntent.ShowUpdateNotes -> showUpdateNotes()
-            AboutIntent.OpenUpstreamLegado -> openUrl(NoveliaCompliance.UpstreamLegadoUrl)
-            AboutIntent.OpenUpstreamMd3 -> openUrl(NoveliaCompliance.UpstreamMd3Url)
             is AboutIntent.ShowMdFile -> showMdFile(intent.title, intent.fileName)
             is AboutIntent.ShowCrashLogs -> showCrashLogs()
             AboutIntent.OpenSourceCode -> _effects.tryEmit(

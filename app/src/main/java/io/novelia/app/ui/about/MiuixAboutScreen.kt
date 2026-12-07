@@ -185,14 +185,6 @@ private fun AboutContent(
     val licenseTitle = stringResource(R.string.about_license_title)
     val noticeTitle = stringResource(R.string.about_notice_title)
     val disclaimerTitle = stringResource(R.string.about_disclaimer_title)
-    val updateStatus = when {
-        state.checkingUpdate -> stringResource(R.string.checking_update)
-        state.updateCheckFailed -> stringResource(R.string.about_update_failed)
-        state.latestRelease == null -> stringResource(R.string.about_no_data)
-        state.updateAvailable -> state.latestRelease.tagName
-        else -> stringResource(R.string.about_up_to_date)
-    }
-
     val backdrop = rememberBlurBackdrop()
     var blurRadius by remember { mutableFloatStateOf(60f) }
     var noiseCoefficient by remember { mutableFloatStateOf(BlurDefaults.NoiseCoefficient) }
@@ -358,12 +350,6 @@ private fun AboutContent(
                         .fillParentMaxHeight()
                         .padding(bottom = scrollPadding.calculateBottomPadding()),
                 ) {
-                    Text(
-                        modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 4.dp),
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        text = stringResource(R.string.about_updates),
-                        fontSize = 14.sp,
-                    )
                     Card(
                         modifier = Modifier
                             .padding(top = 12.dp)
@@ -393,7 +379,6 @@ private fun AboutContent(
                     ) {
                         ArrowPreference(
                             title = stringResource(R.string.check_update),
-                            summary = updateStatus,
                             onClick = { onIntent(AboutIntent.CheckUpdate) },
                         )
                         state.latestRelease?.let { release ->
@@ -415,14 +400,6 @@ private fun AboutContent(
                         ArrowPreference(
                             title = stringResource(R.string.about_release_page),
                             onClick = { onIntent(AboutIntent.OpenRelease) },
-                        )
-                        ArrowPreference(
-                            title = stringResource(R.string.about_upstream_legado),
-                            onClick = { onIntent(AboutIntent.OpenUpstreamLegado) },
-                        )
-                        ArrowPreference(
-                            title = stringResource(R.string.about_upstream_md3),
-                            onClick = { onIntent(AboutIntent.OpenUpstreamMd3) },
                         )
                     }
 

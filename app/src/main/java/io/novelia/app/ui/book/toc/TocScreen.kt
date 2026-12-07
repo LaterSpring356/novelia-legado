@@ -198,21 +198,31 @@ fun TocScreen(
 
     val isOnTocPage = pagerState.currentPage == 0
     val collapsedVolumes by viewModel.collapsedVolumes.collectAsStateWithLifecycle()
-    val stickyVolume by remember(state.items, collapsedVolumes, isOnTocPage, listState) {
+    val volumeAncestorIndices = remember(state.items) {
+        val ancestors = IntArray(state.items.size) { -1 }
+        val volumes = ArrayDeque<Int>()
+        state.items.forEachIndexed { index, item ->
+            while (volumes.isNotEmpty() && state.items[volumes.last()].tocLevel >= item.tocLevel) {
+                volumes.removeLast()
+            }
+            ancestors[index] = if (item.isVolume) index else volumes.lastOrNull() ?: -1
+            if (item.isVolume) volumes.addLast(index)
+        }
+        ancestors
+    }
+    val stickyVolume by remember(
+        state.items,
+        collapsedVolumes,
+        isOnTocPage,
+        volumeAncestorIndices,
+    ) {
         derivedStateOf {
             if (!isOnTocPage || state.items.isEmpty()) return@derivedStateOf null
             val firstVisibleIndex = listState.firstVisibleItemIndex
             if (firstVisibleIndex !in state.items.indices) return@derivedStateOf null
 
-            val firstVisibleItem = state.items[firstVisibleIndex]
-            val volumeIndex = if (firstVisibleItem.isVolume) {
-                firstVisibleIndex
-            } else {
-                (firstVisibleIndex - 1 downTo 0).firstOrNull {
-                    val candidate = state.items[it]
-                    candidate.isVolume && candidate.tocLevel < firstVisibleItem.tocLevel
-                }
-            } ?: return@derivedStateOf null
+            val volumeIndex = volumeAncestorIndices[firstVisibleIndex]
+            if (volumeIndex < 0) return@derivedStateOf null
             val volumeItem = state.items[volumeIndex]
             val isCollapsed = collapsedVolumes.contains(volumeItem.id)
             val shouldStick =
@@ -657,56 +667,52 @@ fun ChapterListContent(
         contentPadding = contentPadding
     ) {
 
-        state.items.forEach { uiItem ->
-
+        items(
+            items = state.items,
+            key = { uiItem -> if (uiItem.isVolume) "volume-${uiItem.id}" else uiItem.id },
+            contentType = { uiItem -> if (uiItem.isVolume) "toc-volume" else "toc-chapter" },
+        ) { uiItem ->
             if (uiItem.isVolume) {
-
-                item(key = "volume-${uiItem.id}") {
-                    CollapsibleHeader(
-                        modifier = Modifier
-                            .animateItem()
-                            .fillMaxWidth(),
-                        title = uiItem.title,
-                        isCollapsed = collapsedVolumes.contains(uiItem.id),
-                        onToggle = { viewModel.toggleVolume(uiItem.id) },
-                        leadingContent = {
-                            repeat(uiItem.tocLevel.coerceIn(0, 6) + 1) {
-                                Box(
-                                    modifier = Modifier
-                                        .padding(horizontal = 2.dp)
-                                        .size(6.dp)
-                                        .clip(CircleShape)
-                                        .background(LegadoTheme.colorScheme.secondary),
-                                )
-                            }
-                        },
-                    )
-                }
-
-            } else {
-
-                item(key = uiItem.id) {
-                    ChapterItem(
-                        modifier = Modifier
-                            .animateItem()
-                            .fillMaxWidth()
-                            .tocIndent(uiItem.tocLevel),
-                        item = uiItem,
-                        showWordCount = state.showWordCount,
-                        onClick = {
-                            if (state.selectedIds.isNotEmpty())
-                                viewModel.toggleSelection(uiItem.id)
-                            else
-                                onChapterClick(uiItem.id)
-                        },
-                        onLongClick = {
-                            viewModel.toggleSelection(uiItem.id)
-                        },
-                        onDownloadClick = {
-                            viewModel.downloadChapter(uiItem.id)
+                CollapsibleHeader(
+                    modifier = Modifier
+                        .animateItem()
+                        .fillMaxWidth(),
+                    title = uiItem.title,
+                    isCollapsed = collapsedVolumes.contains(uiItem.id),
+                    onToggle = { viewModel.toggleVolume(uiItem.id) },
+                    leadingContent = {
+                        repeat(uiItem.tocLevel.coerceIn(0, 6) + 1) {
+                            Box(
+                                modifier = Modifier
+                                    .padding(horizontal = 2.dp)
+                                    .size(6.dp)
+                                    .clip(CircleShape)
+                                    .background(LegadoTheme.colorScheme.secondary),
+                            )
                         }
-                    )
-                }
+                    },
+                )
+            } else {
+                ChapterItem(
+                    modifier = Modifier
+                        .animateItem()
+                        .fillMaxWidth()
+                        .tocIndent(uiItem.tocLevel),
+                    item = uiItem,
+                    showWordCount = state.showWordCount,
+                    onClick = {
+                        if (state.selectedIds.isNotEmpty())
+                            viewModel.toggleSelection(uiItem.id)
+                        else
+                            onChapterClick(uiItem.id)
+                    },
+                    onLongClick = {
+                        viewModel.toggleSelection(uiItem.id)
+                    },
+                    onDownloadClick = {
+                        viewModel.downloadChapter(uiItem.id)
+                    }
+                )
             }
         }
     }

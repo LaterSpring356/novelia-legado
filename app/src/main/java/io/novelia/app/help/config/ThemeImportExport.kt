@@ -575,7 +575,7 @@ data class ThemeExportData(
     val materialVersion: String = "material3",
     val customMode: String? = "tonalSpot",
     val customContrast: String = "Default",
-    val launcherIcon: String = "ic_launcher",
+    val launcherIcon: String = "launcherw",
     val isPredictiveBackEnabled: Boolean = true,
     val fontScale: Int = 10,
 

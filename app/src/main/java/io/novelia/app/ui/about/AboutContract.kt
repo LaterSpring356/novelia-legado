@@ -33,8 +33,6 @@ sealed interface AboutIntent {
     data object CheckUpdate : AboutIntent
     data object OpenRelease : AboutIntent
     data object ShowUpdateNotes : AboutIntent
-    data object OpenUpstreamLegado : AboutIntent
-    data object OpenUpstreamMd3 : AboutIntent
     data class ShowMdFile(val title: String, val fileName: String) : AboutIntent
     data object ShowCrashLogs : AboutIntent
     data object OpenSourceCode : AboutIntent
