@@ -45,6 +45,8 @@ import io.novelia.app.ui.book.info.edit.BookInfoEditIntent
 import io.novelia.app.ui.book.info.edit.BookInfoEditScreen
 import io.novelia.app.ui.book.info.edit.BookInfoEditViewModel
 import io.novelia.app.ui.book.readaloud.cache.TtsCacheRouteScreen
+import io.novelia.app.ui.book.readaloud.cast.CastHubRouteScreen
+import io.novelia.app.ui.book.readaloud.cast.VoiceEffectRouteScreen
 import io.novelia.app.ui.book.info.BookInfoViewModel
 import io.novelia.app.ui.book.manage.BookshelfManageRouteScreen
 import io.novelia.app.ui.book.read.ReadBookController
@@ -446,6 +448,12 @@ fun MainActivity.mainEntryProvider(
     entry<MainRouteTtsCache> {
         TtsCacheRouteScreen(onBackClick = { onNavigateBack() })
     }
+    entry<MainRouteVoiceEffect> {
+        VoiceEffectRouteScreen(onBackClick = { onNavigateBack() })
+    }
+    entry<MainRouteCastHub> {
+        CastHubRouteScreen(onBackClick = { onNavigateBack() })
+    }
 
     entry<MainRouteDictRule> {
         DictRuleRouteScreen(onBackClick = { onNavigateBack() })
@@ -699,7 +707,7 @@ fun MainActivity.mainEntryProvider(
         }
     }
 
-    entry<MainRouteSearchContent> { route ->
+    entry<MainRouteSearchContent>(metadata = ModalOverlaySceneStrategy.modalOverlay()) { route ->
         val viewModel = koinViewModel<SearchContentViewModel>(
             key = "SearchContent:${route.bookUrl}",
             parameters = { parametersOf(route) }
@@ -707,6 +715,7 @@ fun MainActivity.mainEntryProvider(
         SearchContentScreen(
             viewModel = viewModel,
             onBack = { onNavigateBack() },
+            asBottomSheet = true,
         )
     }
 

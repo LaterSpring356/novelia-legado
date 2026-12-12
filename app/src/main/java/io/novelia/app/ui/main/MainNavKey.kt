@@ -48,6 +48,12 @@ data class MainRouteTxtTocRulePreview(
 data object MainRouteTtsCache : MainRoute
 
 @Serializable
+data object MainRouteVoiceEffect : MainRoute
+
+@Serializable
+data object MainRouteCastHub : MainRoute
+
+@Serializable
 data object MainRouteDictRule : MainRoute
 
 @Serializable

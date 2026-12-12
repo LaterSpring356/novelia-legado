@@ -47,24 +47,31 @@ object LauncherIconHelp {
             else -> null
         }
         componentNames.forEach {
-            packageManager.setComponentEnabledSetting(
-                it,
-                if (it == target) {
-                    PackageManager.COMPONENT_ENABLED_STATE_ENABLED
-                } else {
-                    PackageManager.COMPONENT_ENABLED_STATE_DISABLED
-                },
-                PackageManager.DONT_KILL_APP
-            )
+            val desiredState = if (it == target) {
+                PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+            } else {
+                PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+            }
+            setComponentEnabledIfNeeded(it, desiredState)
         }
-        packageManager.setComponentEnabledSetting(
+        setComponentEnabledIfNeeded(
             ComponentName(appCtx, MainActivity::class.java.name),
             if (target == null) {
                 PackageManager.COMPONENT_ENABLED_STATE_ENABLED
             } else {
                 PackageManager.COMPONENT_ENABLED_STATE_DISABLED
             },
-            PackageManager.DONT_KILL_APP
+        )
+    }
+
+    private fun setComponentEnabledIfNeeded(component: ComponentName, desiredState: Int) {
+        if (packageManager.getComponentEnabledSetting(component) == desiredState) {
+            return
+        }
+        packageManager.setComponentEnabledSetting(
+            component,
+            desiredState,
+            PackageManager.DONT_KILL_APP,
         )
     }
 

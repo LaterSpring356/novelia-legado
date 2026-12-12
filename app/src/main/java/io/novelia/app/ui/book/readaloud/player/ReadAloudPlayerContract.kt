@@ -96,6 +96,8 @@ sealed interface ReadAloudPlayerIntent {
     data class MediaControl(val value: Boolean) : ReadAloudPlayerIntent
     data class MediaButtonPerNext(val value: Boolean) : ReadAloudPlayerIntent
     data object OpenCache : ReadAloudPlayerIntent
+    data object OpenVoiceEffect : ReadAloudPlayerIntent
+    data object OpenCastHub : ReadAloudPlayerIntent
     data object OpenSystemSettings : ReadAloudPlayerIntent
     data object OpenClassicControls : ReadAloudPlayerIntent
 }
@@ -103,6 +105,8 @@ sealed interface ReadAloudPlayerIntent {
 sealed interface ReadAloudPlayerEffect {
     data class ShowToast(val message: String) : ReadAloudPlayerEffect
     data object OpenCache : ReadAloudPlayerEffect
+    data object OpenVoiceEffect : ReadAloudPlayerEffect
+    data object OpenCastHub : ReadAloudPlayerEffect
     data object OpenSystemSettings : ReadAloudPlayerEffect
     data class OpenClassicControls(val bookUrl: String) : ReadAloudPlayerEffect
 }

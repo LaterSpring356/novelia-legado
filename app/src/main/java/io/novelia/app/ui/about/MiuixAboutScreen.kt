@@ -377,8 +377,18 @@ private fun AboutContent(
                             Color.Transparent,
                         ),
                     ) {
+                        val checkSummary = when {
+                            state.checkingUpdate -> "正在检查更新…"
+                            state.updateCheckFailed -> "检查失败，点击重试"
+                            state.latestRelease != null && state.updateAvailable ->
+                                "发现新版本：${state.latestRelease.tagName}"
+                            state.latestRelease != null ->
+                                "已是最新（${state.latestRelease.tagName}）"
+                            else -> null
+                        }
                         ArrowPreference(
                             title = stringResource(R.string.check_update),
+                            summary = checkSummary,
                             onClick = { onIntent(AboutIntent.CheckUpdate) },
                         )
                         state.latestRelease?.let { release ->
@@ -386,7 +396,11 @@ private fun AboutContent(
                                 if (release.prerelease) R.string.about_release_prerelease else R.string.about_release_stable
                             )
                             ArrowPreference(
-                                title = stringResource(R.string.about_new_version),
+                                title = if (state.updateAvailable) {
+                                    stringResource(R.string.about_new_version)
+                                } else {
+                                    "最新版本"
+                                },
                                 summary = "${release.tagName} · $releaseType",
                                 onClick = { onIntent(AboutIntent.OpenRelease) },
                             )

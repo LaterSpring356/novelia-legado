@@ -27,13 +27,17 @@ object ReadStyleResolver {
         val value: String
     )
 
-    fun currentMode(): ReadStyleMode {
-        return when {
-            ReadConfig.isEInkMode -> ReadStyleMode.EInk
-            ReadConfig.isNightTheme -> ReadStyleMode.Night
-            else -> ReadStyleMode.Day
-        }
-    }
+    fun currentMode(): ReadStyleMode =
+        resolveReadStyleMode(
+            isEInkMode = ReadConfig.isEInkMode,
+            isNightTheme = ReadConfig.isNightTheme,
+        )
+
+    fun currentMode(isNightTheme: Boolean): ReadStyleMode =
+        resolveReadStyleMode(
+            isEInkMode = ReadConfig.isEInkMode,
+            isNightTheme = isNightTheme,
+        )
 
     fun isNightTheme(): Boolean {
         return ReadConfig.isNightTheme
@@ -62,12 +66,16 @@ object ReadStyleResolver {
         }
     }
 
-    fun currentBackground(config: ReadBookConfig.Config): ReadBackground {
-        return when (currentMode()) {
-            ReadStyleMode.EInk -> ReadBackground(config.bgTypeEInk, config.bgStrEInk)
-            ReadStyleMode.Night -> ReadBackground(config.bgTypeNight, config.bgStrNight)
-            ReadStyleMode.Day -> ReadBackground(config.bgType, config.bgStr)
-        }
+    fun currentBackground(config: ReadBookConfig.Config): ReadBackground =
+        currentBackground(config, currentMode())
+
+    fun currentBackground(
+        config: ReadBookConfig.Config,
+        mode: ReadStyleMode,
+    ): ReadBackground = when (mode) {
+        ReadStyleMode.EInk -> ReadBackground(config.bgTypeEInk, config.bgStrEInk)
+        ReadStyleMode.Night -> ReadBackground(config.bgTypeNight, config.bgStrNight)
+        ReadStyleMode.Day -> ReadBackground(config.bgType, config.bgStr)
     }
 
     fun backgroundPath(config: ReadBookConfig.Config, bgIndex: Int): String? {
@@ -139,5 +147,18 @@ object ReadStyleResolver {
         )
         return fallbackColor.toDrawable()
     }
+}
+
+/**
+ * 统一解析当前阅读配色模式（上游 9355ddbde1）：
+ * 夜间优先于电纸书，确保电纸书模式下切换深色/夜间主题时阅读正文能跟随亮暗切换。
+ */
+internal fun resolveReadStyleMode(
+    isEInkMode: Boolean,
+    isNightTheme: Boolean,
+): ReadStyleResolver.ReadStyleMode = when {
+    isNightTheme -> ReadStyleResolver.ReadStyleMode.Night
+    isEInkMode -> ReadStyleResolver.ReadStyleMode.EInk
+    else -> ReadStyleResolver.ReadStyleMode.Day
 }
 

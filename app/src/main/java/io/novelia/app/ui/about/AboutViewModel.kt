@@ -43,13 +43,13 @@ class AboutViewModel(application: Application) : BaseViewModel(application) {
     val effects = _effects.asSharedFlow()
 
     init {
-        checkForUpdates()
+        checkForUpdates(userInitiated = false)
     }
 
     fun onIntent(intent: AboutIntent) {
         when (intent) {
             is AboutIntent.DismissSheet -> _uiState.update { it.copy(sheet = AboutSheet.None) }
-            AboutIntent.CheckUpdate -> checkForUpdates()
+            AboutIntent.CheckUpdate -> checkForUpdates(userInitiated = true)
             AboutIntent.OpenRelease -> openRelease()
             AboutIntent.ShowUpdateNotes -> showUpdateNotes()
             is AboutIntent.ShowMdFile -> showMdFile(intent.title, intent.fileName)
@@ -69,12 +69,19 @@ class AboutViewModel(application: Application) : BaseViewModel(application) {
         }
     }
 
-    private fun checkForUpdates() {
+    private fun checkForUpdates(userInitiated: Boolean) {
         if (_uiState.value.checkingUpdate) return
         _uiState.update { it.copy(checkingUpdate = true, updateCheckFailed = false) }
         execute {
-            GitHubReleaseClient.latestRelease(BuildConfig.SOURCE_CODE_URL)
+            GitHubReleaseClient.latestRelease(
+                repositoryUrl = BuildConfig.SOURCE_CODE_URL,
+                currentVersion = BuildConfig.VERSION_NAME,
+            )
         }.onSuccess { release ->
+            val updateAvailable = release != null && NoveliaCompliance.isNewerVersion(
+                release.tagName,
+                BuildConfig.VERSION_NAME,
+            )
             _uiState.update { state ->
                 if (release == null) {
                     state.copy(
@@ -92,18 +99,27 @@ class AboutViewModel(application: Application) : BaseViewModel(application) {
                             htmlUrl = release.htmlUrl,
                             prerelease = release.prerelease,
                         ),
-                        updateAvailable = NoveliaCompliance.isNewerVersion(
-                            release.tagName,
-                            BuildConfig.VERSION_NAME,
-                        ),
+                        updateAvailable = updateAvailable,
                         checkingUpdate = false,
                         updateCheckFailed = false,
                     )
                 }
             }
-        }.onError {
+            if (userInitiated) {
+                val toast = when {
+                    release == null -> "当前已是最新版本"
+                    updateAvailable -> "发现新版本：${release.tagName}"
+                    else -> "当前已是最新版本（${release.tagName}）"
+                }
+                _effects.tryEmit(AboutEffect.ShowToast(toast))
+            }
+        }.onError { error ->
             _uiState.update {
                 it.copy(checkingUpdate = false, updateCheckFailed = true)
+            }
+            if (userInitiated) {
+                val detail = error.localizedMessage?.takeIf { it.isNotBlank() } ?: "网络异常"
+                _effects.tryEmit(AboutEffect.ShowToast("检查更新失败：$detail"))
             }
         }
     }

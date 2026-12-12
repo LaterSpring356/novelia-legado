@@ -14,7 +14,6 @@
 * document 文件选择界面
 * config 配置界面
 * main 主界面
-* qrCode 二维码扫描界面
 * replaceRule 替换净化界面
 * rss\article 订阅条目界面
 * rss\read 订阅阅读界面

@@ -34,7 +34,23 @@ import io.novelia.app.data.dao.SearchKeywordDao
 import io.novelia.app.data.dao.SearchQueryPresetDao
 import io.novelia.app.data.dao.TxtTocRuleDao
 import io.novelia.app.data.dao.ExactChapterPageCountDao
+import io.novelia.app.data.dao.BgmPoolDao
+import io.novelia.app.data.dao.CastCharacterDao
+import io.novelia.app.data.dao.RegexCastRuleDao
+import io.novelia.app.data.dao.VoiceEffectDao
+import io.novelia.app.data.dao.VoicePoolDao
+import io.novelia.app.data.entities.BgmPoolEntity
+import io.novelia.app.data.entities.BgmPoolMember
+import io.novelia.app.data.entities.BgmSceneMark
 import io.novelia.app.data.entities.Book
+import io.novelia.app.data.entities.BookCastMemory
+import io.novelia.app.data.entities.CastCharacter
+import io.novelia.app.data.entities.ChapterRoleAssignment
+import io.novelia.app.data.entities.RegexCastGroup
+import io.novelia.app.data.entities.RegexCastRule
+import io.novelia.app.data.entities.VoiceEffectPreset
+import io.novelia.app.data.entities.VoicePoolEntity
+import io.novelia.app.data.entities.VoicePoolMember
 import io.novelia.app.data.entities.ExactChapterPageCountEntity
 import io.novelia.app.data.entities.BookChapter
 import io.novelia.app.data.entities.BookGroup
@@ -81,7 +97,7 @@ val appDb by lazy {
 }
 
 @Database(
-    version = 109,
+    version = 111,
     exportSchema = true,
     entities = [Book::class, BookGroup::class, BookSeries::class, BookChapter::class,
         ReplaceRule::class, SearchBook::class, SearchKeyword::class, Cookie::class,
@@ -94,7 +110,11 @@ val appDb by lazy {
         AiTaskPreset::class, AiArtifact::class, AiChatConversation::class,
         AiChatMessage::class, AiMemory::class, HighlightTagRule::class, TagGroupRule::class,
         NoveliaSearchHistory::class, SearchQueryPresetEntity::class,
-        ExactChapterPageCountEntity::class],
+        ExactChapterPageCountEntity::class, VoiceEffectPreset::class,
+        VoicePoolEntity::class, VoicePoolMember::class,
+        RegexCastGroup::class, RegexCastRule::class,
+        CastCharacter::class, BookCastMemory::class, ChapterRoleAssignment::class,
+        BgmPoolEntity::class, BgmPoolMember::class, BgmSceneMark::class],
     autoMigrations = [
         AutoMigration(from = 43, to = 44),
         AutoMigration(from = 44, to = 45),
@@ -161,7 +181,11 @@ val appDb by lazy {
         // highlightRules 新增三列夜间颜色；null = 跟随同名白天颜色。
         AutoMigration(from = 104, to = 105),
         // books 新增手动系列关联，新增 book_series 表。
-        AutoMigration(from = 107, to = 108)
+        AutoMigration(from = 107, to = 108),
+        // 新增听书变声器预设表 voice_effect_presets（Cast M1）。
+        AutoMigration(from = 109, to = 110),
+        // 新增音色池、正则分角色、多角色档案与记忆、BGM 场景池表（Cast M2-M4）。
+        AutoMigration(from = 110, to = 111)
     ]
 )
 
@@ -194,6 +218,11 @@ abstract class AppDatabase : RoomDatabase() {
     abstract val aiChatDao: AiChatDao
     abstract val aiMemoryDao: AiMemoryDao
     abstract val exactChapterPageCountDao: ExactChapterPageCountDao
+    abstract val voiceEffectDao: VoiceEffectDao
+    abstract val voicePoolDao: VoicePoolDao
+    abstract val regexCastRuleDao: RegexCastRuleDao
+    abstract val castCharacterDao: CastCharacterDao
+    abstract val bgmPoolDao: BgmPoolDao
 
     companion object {
 

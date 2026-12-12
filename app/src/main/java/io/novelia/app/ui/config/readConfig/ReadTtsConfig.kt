@@ -27,6 +27,12 @@ object ReadTtsConfig {
         null
     )
 
+    /** 全局激活的变声器预设名（空串 = 关闭）。 */
+    var voiceEffectPreset by prefDelegate<String>(
+        PreferKey.voiceEffectPreset,
+        ""
+    )
+
     /** 朗读语言偏好（follow/zh/jp），见 [TtsReadLanguage]。 */
     var ttsReadLanguage by prefDelegate<String>(
         PreferKey.ttsReadLanguage,

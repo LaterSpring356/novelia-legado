@@ -9,6 +9,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -22,9 +23,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material.icons.filled.Book
@@ -94,6 +94,11 @@ fun HomeDashboardRouteScreen(
 ) {
     val context = LocalContext.current
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val startupSplashGate = io.novelia.app.ui.main.LocalStartupSplashGate.current
+
+    if (state.isLoaded) {
+        startupSplashGate?.markReady()
+    }
 
     LaunchedEffect(viewModel, context) {
         viewModel.effects.collectLatest { effect ->
@@ -190,26 +195,21 @@ private fun HomeDashboardScreen(
             }
         },
     ) { paddingValues ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(
-                    top = paddingValues.calculateTopPadding() + 8.dp,
-                    start = 16.dp,
-                    end = 16.dp,
-                    bottom = 120.dp,
-                ),
-        ) {
-            HomeDashboardContent(
-                state = state,
-                onIntent = onIntent,
-                onNavigateToReadRecord = onNavigateToReadRecord,
-                onNavigateToReadRecordOverview = onNavigateToReadRecordOverview,
-                sharedTransitionScope = sharedTransitionScope,
-                animatedVisibilityScope = animatedVisibilityScope,
-            )
-        }
+        HomeDashboardContent(
+            state = state,
+            onIntent = onIntent,
+            onNavigateToReadRecord = onNavigateToReadRecord,
+            onNavigateToReadRecordOverview = onNavigateToReadRecordOverview,
+            contentPadding = PaddingValues(
+                top = paddingValues.calculateTopPadding() + 8.dp,
+                start = 16.dp,
+                end = 16.dp,
+                bottom = 120.dp,
+            ),
+            modifier = Modifier.fillMaxSize(),
+            sharedTransitionScope = sharedTransitionScope,
+            animatedVisibilityScope = animatedVisibilityScope,
+        )
 
         HomeDialogs(
             dialog = state.activeDialog,
@@ -232,20 +232,42 @@ private fun HomeDashboardContent(
     onIntent: (HomeIntent) -> Unit,
     onNavigateToReadRecord: () -> Unit,
     onNavigateToReadRecordOverview: () -> Unit,
+    contentPadding: PaddingValues,
     modifier: Modifier = Modifier,
     sharedTransitionScope: SharedTransitionScope? = null,
     animatedVisibilityScope: AnimatedVisibilityScope? = null,
 ) {
-    Column(
+    val hasStatRead = HomeDashboardSection.TotalReadBooks in state.visibleSections
+    val hasStatTime = HomeDashboardSection.TotalReadTime in state.visibleSections
+
+    LazyColumn(
         modifier = modifier,
+        contentPadding = contentPadding,
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         if (HomeDashboardSection.RecentBook in state.visibleSections) {
-            if (BookshelfConfig.homeHeaderStyle == BookshelfHeaderStyle.Hidden) {
-                RecentBookCard(
-                    book = state.recentBooks.firstOrNull(),
-                    onClick = {
-                        state.recentBooks.firstOrNull()?.let { book ->
+            item(key = "recent_book") {
+                if (BookshelfConfig.homeHeaderStyle == BookshelfHeaderStyle.Hidden) {
+                    RecentBookCard(
+                        book = state.recentBooks.firstOrNull(),
+                        onClick = {
+                            state.recentBooks.firstOrNull()?.let { book ->
+                                onIntent(
+                                    HomeIntent.OpenRecentBook(
+                                        bookUrl = book.bookUrl,
+                                        fallbackName = book.name,
+                                        fallbackAuthor = book.author,
+                                    )
+                                )
+                            }
+                        },
+                        sharedTransitionScope = sharedTransitionScope,
+                        animatedVisibilityScope = animatedVisibilityScope,
+                    )
+                } else {
+                    DimensionalRecentBooksCard(
+                        books = state.recentBooks,
+                        onBookClick = { book ->
                             onIntent(
                                 HomeIntent.OpenRecentBook(
                                     bookUrl = book.bookUrl,
@@ -253,75 +275,64 @@ private fun HomeDashboardContent(
                                     fallbackAuthor = book.author,
                                 )
                             )
-                        }
-                    },
-                    sharedTransitionScope = sharedTransitionScope,
-                    animatedVisibilityScope = animatedVisibilityScope,
-                )
-            } else {
-                DimensionalRecentBooksCard(
-                    books = state.recentBooks,
-                    onBookClick = { book ->
-                        onIntent(
-                            HomeIntent.OpenRecentBook(
-                                bookUrl = book.bookUrl,
-                                fallbackName = book.name,
-                                fallbackAuthor = book.author,
-                            )
-                        )
-                    },
-                    sharedTransitionScope = sharedTransitionScope,
-                    animatedVisibilityScope = animatedVisibilityScope,
-                )
+                        },
+                        sharedTransitionScope = sharedTransitionScope,
+                        animatedVisibilityScope = animatedVisibilityScope,
+                    )
+                }
             }
         }
 
-        val hasStatRead = HomeDashboardSection.TotalReadBooks in state.visibleSections
-        val hasStatTime = HomeDashboardSection.TotalReadTime in state.visibleSections
         if (hasStatRead || hasStatTime) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                if (hasStatRead) {
-                    StatisticCard(
-                        modifier = Modifier.weight(1f),
-                        icon = Icons.Default.Leaderboard,
-                        title = stringResource(R.string.home_total_read_books),
-                        value = state.totalReadBooks.toString(),
-                        unit = stringResource(R.string.unit_books),
-                        onClick = onNavigateToReadRecord,
-                    )
-                }
-                if (hasStatTime) {
-                    StatisticCard(
-                        modifier = Modifier.weight(1f),
-                        icon = Icons.Default.AccessTime,
-                        title = stringResource(R.string.home_total_reading_time),
-                        value = String.format(
-                            "%.1f",
-                            state.totalReadTimeMillis / 3_600_000.0,
-                        ),
-                        unit = stringResource(R.string.unit_hours),
-                        onClick = onNavigateToReadRecordOverview,
-                    )
+            item(key = "stats") {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    if (hasStatRead) {
+                        StatisticCard(
+                            modifier = Modifier.weight(1f),
+                            icon = Icons.Default.Leaderboard,
+                            title = stringResource(R.string.home_total_read_books),
+                            value = state.totalReadBooks.toString(),
+                            unit = stringResource(R.string.unit_books),
+                            onClick = onNavigateToReadRecord,
+                        )
+                    }
+                    if (hasStatTime) {
+                        StatisticCard(
+                            modifier = Modifier.weight(1f),
+                            icon = Icons.Default.AccessTime,
+                            title = stringResource(R.string.home_total_reading_time),
+                            value = String.format(
+                                "%.1f",
+                                state.totalReadTimeMillis / 3_600_000.0,
+                            ),
+                            unit = stringResource(R.string.unit_hours),
+                            onClick = onNavigateToReadRecordOverview,
+                        )
+                    }
                 }
             }
         }
 
         if (HomeDashboardSection.DailyGoal in state.visibleSections) {
-            ReadingGoalCard(
-                todayReadTimeMillis = state.todayReadTimeMillis,
-                goalMinutes = state.dailyGoalMinutes,
-                onClick = { onIntent(HomeIntent.ReadingGoalClick) },
-            )
+            item(key = "daily_goal") {
+                ReadingGoalCard(
+                    todayReadTimeMillis = state.todayReadTimeMillis,
+                    goalMinutes = state.dailyGoalMinutes,
+                    onClick = { onIntent(HomeIntent.ReadingGoalClick) },
+                )
+            }
         }
 
         if (HomeDashboardSection.WeeklyReadTime in state.visibleSections) {
-            WeeklyReadTimeCard(
-                days = state.weeklyReadTimes,
-                onClick = onNavigateToReadRecordOverview,
-            )
+            item(key = "weekly_read_time") {
+                WeeklyReadTimeCard(
+                    days = state.weeklyReadTimes,
+                    onClick = onNavigateToReadRecordOverview,
+                )
+            }
         }
     }
 }

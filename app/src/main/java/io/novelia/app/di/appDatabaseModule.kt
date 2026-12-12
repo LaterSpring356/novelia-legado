@@ -43,6 +43,11 @@ val appDatabaseModule = module {
     factory<HighlightRuleDao> { get<AppDatabase>().highlightRuleDao }
     factory<HighlightTagRuleDao> { get<AppDatabase>().highlightTagRuleDao }
     factory<TagGroupRuleDao> { get<AppDatabase>().tagGroupRuleDao }
+    factory<VoiceEffectDao> { get<AppDatabase>().voiceEffectDao }
+    factory<VoicePoolDao> { get<AppDatabase>().voicePoolDao }
+    factory<RegexCastRuleDao> { get<AppDatabase>().regexCastRuleDao }
+    factory<CastCharacterDao> { get<AppDatabase>().castCharacterDao }
+    factory<BgmPoolDao> { get<AppDatabase>().bgmPoolDao }
 
     // Novelia tag dictionary (independent database)
     single { TagDictDatabase.db }

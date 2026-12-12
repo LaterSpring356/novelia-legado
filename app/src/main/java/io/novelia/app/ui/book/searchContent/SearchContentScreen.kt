@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -65,6 +66,7 @@ import io.novelia.app.ui.widget.components.button.series.ToggleStyle
 import io.novelia.app.ui.widget.components.card.TextCard
 import io.novelia.app.ui.widget.components.icon.AppIcon
 import io.novelia.app.ui.widget.components.lazylist.FastScrollLazyColumn
+import io.novelia.app.ui.widget.components.modalBottomSheet.AppModalBottomSheet
 import io.novelia.app.ui.widget.components.progressIndicator.AppLinearProgressIndicator
 import io.novelia.app.ui.widget.components.text.AppText
 import io.novelia.app.ui.widget.components.topbar.GlassMediumFlexibleTopAppBar
@@ -78,7 +80,8 @@ import org.koin.androidx.compose.koinViewModel
 @Composable
 fun SearchContentScreen(
     onBack: () -> Unit,
-    viewModel: SearchContentViewModel = koinViewModel()
+    viewModel: SearchContentViewModel = koinViewModel(),
+    asBottomSheet: Boolean = false,
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val searchQuery by viewModel.searchQuery.collectAsState()
@@ -128,9 +131,17 @@ fun SearchContentScreen(
         else -> null
     }
 
-    AppScaffold(
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-        topBar = {
+    val scaffoldContent: @Composable () -> Unit = {
+        AppScaffold(
+            modifier = if (asBottomSheet) {
+                Modifier
+                    .fillMaxWidth()
+                    .fillMaxHeight(0.88f)
+                    .nestedScroll(scrollBehavior.nestedScrollConnection)
+            } else {
+                Modifier.nestedScroll(scrollBehavior.nestedScrollConnection)
+            },
+            topBar = {
             Column {
                 GlassMediumFlexibleTopAppBar(
                     title = if (searchQuery.isNotBlank() && searchResults.isNotEmpty()) {
@@ -279,6 +290,19 @@ fun SearchContentScreen(
                 }
             }
         }
+    }
+    }
+
+    if (asBottomSheet) {
+        AppModalBottomSheet(
+            show = true,
+            onDismissRequest = onBack,
+            title = null,
+        ) {
+            scaffoldContent()
+        }
+    } else {
+        scaffoldContent()
     }
 }
 

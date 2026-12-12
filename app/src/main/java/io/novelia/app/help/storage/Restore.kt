@@ -34,6 +34,8 @@ import io.novelia.app.help.book.upType
 import io.novelia.app.help.config.LocalConfig
 import io.novelia.app.help.config.ThemeConfigStore
 import io.novelia.app.help.config.ReadBookConfig
+import io.novelia.app.help.config.parseReadStyleConfig
+import io.novelia.app.help.config.validateReadStyleConfigListForRestore
 import io.novelia.app.model.BookCover
 import io.novelia.app.model.localBook.LocalBook
 import io.novelia.app.utils.ACache
@@ -272,20 +274,20 @@ object Restore : KoinComponent {
             AppLog.put("恢复封面规则出错\n${it.localizedMessage}", it)
         }
         if (!BackupConfig.ignoreReadConfig) {
-            //恢复阅读界面配置
+            // 恢复阅读界面配置：先校验备份文件内容可解析且非空，避免损坏文件覆盖本地已有配置
             File(path, ReadBookConfig.configFileName).takeIf {
                 it.exists()
             }?.runCatching {
+                validateReadStyleConfigListForRestore(GSON, readText()).getOrThrow()
                 FileUtils.copyFileAtomic(this, ReadBookConfig.configFilePath)
-                ReadBookConfig.initConfigs()
             }?.onFailure {
                 AppLog.put("恢复阅读界面出错\n${it.localizedMessage}", it)
             }
             File(path, ReadBookConfig.shareConfigFileName).takeIf {
                 it.exists()
             }?.runCatching {
+                parseReadStyleConfig(GSON, readText()).getOrThrow()
                 FileUtils.copyFileAtomic(this, ReadBookConfig.shareConfigFilePath)
-                ReadBookConfig.initShareConfig()
             }?.onFailure {
                 AppLog.put("恢复阅读界面出错\n${it.localizedMessage}", it)
             }
@@ -301,6 +303,12 @@ object Restore : KoinComponent {
             } catch (e: Exception) {
                 AppLog.put("恢复配置 XML 出错\n${e.localizedMessage}", e)
             }
+        }
+        if (!BackupConfig.ignoreReadConfig) {
+            // 两个阅读配置文件与 config.xml（含 readStyleSelect / shareLayout）都落地后再整体重读，
+            // 既避免 shareConfig 兜底取到旧列表，也保证样式状态与恢复后的选中样式、共享开关一致。
+            ReadBookConfig.initConfigs()
+            ReadBookConfig.initShareConfig()
         }
 
         appCtx.toastOnUi(R.string.restore_success)

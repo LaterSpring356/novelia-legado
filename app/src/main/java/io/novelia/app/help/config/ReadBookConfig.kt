@@ -357,7 +357,7 @@ object ReadBookConfig {
     val config get() = if (shareLayout) shareConfig else durConfig
 
     var bgAlpha: Int
-        get() = config.bgAlpha
+        get() = config.bgAlpha.takeIf { it in 0..100 } ?: 100
         set(value) {
             config.bgAlpha = value
         }
@@ -496,43 +496,43 @@ object ReadBookConfig {
         }
 
     var shadowRadius: Float
-        get() = config.shadowRadius
+        get() = config.shadowRadius.takeIf { it.isFinite() && it >= 0f } ?: 16f
         set(value) {
             config.shadowRadius = value
         }
 
     var shadowDx: Float
-        get() = config.shadowDx
+        get() = config.shadowDx.takeIf { it.isFinite() } ?: 1f
         set(value) {
             config.shadowDx = value
         }
 
     var shadowDy: Float
-        get() = config.shadowDy
+        get() = config.shadowDy.takeIf { it.isFinite() } ?: 1f
         set(value) {
             config.shadowDy = value
         }
 
     var textSize: Int
-        get() = config.textSize
+        get() = config.textSize.takeIf { it > 0 } ?: 20
         set(value) {
             config.textSize = value
         }
 
     var letterSpacing: Float
-        get() = config.letterSpacing
+        get() = config.letterSpacing.takeIf { it.isFinite() } ?: 0.1f
         set(value) {
             config.letterSpacing = value
         }
 
     var lineSpacingExtra: Int
-        get() = config.lineSpacingExtra
+        get() = config.lineSpacingExtra.takeIf { it > 0 } ?: 12
         set(value) {
             config.lineSpacingExtra = value
         }
 
     var titleLineSpacingExtra: Int
-        get() = config.titleLineSpacingExtra
+        get() = config.titleLineSpacingExtra.takeIf { it > 0 } ?: 12
         set(value) {
             config.titleLineSpacingExtra = value
         }
@@ -553,7 +553,7 @@ object ReadBookConfig {
      * 标题位置 0:居左 1:居中 2:隐藏
      */
     var titleMode: Int
-        get() = config.titleMode
+        get() = config.titleMode.takeIf { it in 0..2 } ?: 0
         set(value) {
             config.titleMode = value
         }
@@ -570,7 +570,7 @@ object ReadBookConfig {
         }
 
     var titleSegScaling: Float
-        get() = config.titleSegScaling
+        get() = config.titleSegScaling.let { if (!it.isFinite() || it < 0f) 1f else it.coerceAtMost(2f) }
         set(value) {
             config.titleSegScaling = value
         }
@@ -623,7 +623,7 @@ object ReadBookConfig {
         }
 
     var underlineHeight: Int
-        get() = config.underlineHeight
+        get() = config.underlineHeight.takeIf { it >= 0 } ?: 1
         set(value) {
             config.underlineHeight = value
         }
@@ -647,13 +647,13 @@ object ReadBookConfig {
         }
 
     var dottedBase: Float
-        get() = config.dottedBase
+        get() = config.dottedBase.takeIf { it.isFinite() && it >= 0f } ?: 6f
         set(value) {
             config.dottedBase = value
         }
 
     var dottedRatio: Float
-        get() = config.dottedRatio
+        get() = config.dottedRatio.takeIf { it.isFinite() && it >= 0f } ?: 6f
         set(value) {
             config.dottedRatio = value
         }
@@ -841,13 +841,13 @@ object ReadBookConfig {
         }
 
     var headerMode: Int
-        get() = config.headerMode
+        get() = config.headerMode.takeIf { it in 0..2 } ?: 0
         set(value) {
             config.headerMode = value
         }
 
     var footerMode: Int
-        get() = config.footerMode
+        get() = config.footerMode.takeIf { it in 0..1 } ?: 0
         set(value) {
             config.footerMode = value
         }
@@ -1111,6 +1111,88 @@ object ReadBookConfig {
         var menuBottomBottomMargin: Int = 0,
         var highlightRules: ArrayList<HighlightRule> = arrayListOf()
     ) {
+
+        /**
+         * 归一化反序列化后的配置字段，防止损坏值、非有限浮点、空/空白颜色串或越界枚举导致排版异常。
+         * 本方法保持幂等，并保留合法零值与 Novelia 双语辅字配置。
+         */
+        fun normalized(): Config {
+            val defaults = Config()
+            val safeId = (id as? String)?.takeIf { it.isNotBlank() } ?: defaults.id
+            return copy(
+                id = safeId,
+                name = nonNullString(name, defaults.name),
+                bgStr = nonBlankString(bgStr, defaults.bgStr),
+                bgStrNight = nonBlankString(bgStrNight, defaults.bgStrNight),
+                bgStrEInk = nonBlankString(bgStrEInk, defaults.bgStrEInk),
+                bgAlpha = bgAlpha.takeIf { it in 0..100 } ?: defaults.bgAlpha,
+                bgType = bgType.takeIf { it in 0..2 } ?: defaults.bgType,
+                bgTypeNight = bgTypeNight.takeIf { it in 0..2 } ?: defaults.bgTypeNight,
+                bgTypeEInk = bgTypeEInk.takeIf { it in 0..2 } ?: defaults.bgTypeEInk,
+                textColor = nonBlankString(textColor, defaults.textColor),
+                textColorNight = nonBlankString(textColorNight, defaults.textColorNight),
+                textColorEInk = nonBlankString(textColorEInk, defaults.textColorEInk),
+                textAccentColor = nonBlankString(textAccentColor, defaults.textAccentColor),
+                textAccentColorNight = nonBlankString(textAccentColorNight, defaults.textAccentColorNight),
+                textAccentColorEInk = nonBlankString(textAccentColorEInk, defaults.textAccentColorEInk),
+                textFont = nonNullString(textFont, defaults.textFont),
+                titleFont = nonNullString(titleFont, defaults.titleFont),
+                secondaryFont = nonNullString(secondaryFont, defaults.secondaryFont),
+                secondarySizeScale = secondarySizeScale.takeIf { it.isFinite() && it > 0f } ?: defaults.secondarySizeScale,
+                headerFont = nonNullString(headerFont, defaults.headerFont),
+                footerFont = nonNullString(footerFont, defaults.footerFont),
+                headerFontSize = headerFontSize.takeIf { it > 0 } ?: defaults.headerFontSize,
+                footerFontSize = footerFontSize.takeIf { it > 0 } ?: defaults.footerFontSize,
+                textSize = textSize.takeIf { it > 0 } ?: defaults.textSize,
+                shadowRadius = shadowRadius.takeIf { it.isFinite() && it >= 0f } ?: defaults.shadowRadius,
+                shadowDx = shadowDx.takeIf { it.isFinite() } ?: defaults.shadowDx,
+                shadowDy = shadowDy.takeIf { it.isFinite() } ?: defaults.shadowDy,
+                shadowColor = nonBlankString(shadowColor, defaults.shadowColor),
+                shadowColorN = nonBlankString(shadowColorN, defaults.shadowColorN),
+                letterSpacing = letterSpacing.takeIf { it.isFinite() } ?: defaults.letterSpacing,
+                lineSpacingExtra = lineSpacingExtra.takeIf { it > 0 } ?: defaults.lineSpacingExtra,
+                titleMode = titleMode.takeIf { it in 0..2 } ?: defaults.titleMode,
+                titleLineSpacingExtra = titleLineSpacingExtra.takeIf { it > 0 } ?: defaults.titleLineSpacingExtra,
+                titleSegScaling = if (!titleSegScaling.isFinite() || titleSegScaling < 0f) {
+                    defaults.titleSegScaling
+                } else {
+                    titleSegScaling.coerceAtMost(2f)
+                },
+                titleSegFlag = nonNullString(titleSegFlag, defaults.titleSegFlag),
+                paragraphIndent = nonNullString(paragraphIndent, defaults.paragraphIndent),
+                underlineHeight = underlineHeight.takeIf { it >= 0 } ?: defaults.underlineHeight,
+                underlineColor = nonBlankString(underlineColor, defaults.underlineColor),
+                underlineColorNight = nonBlankString(underlineColorNight, defaults.underlineColorNight),
+                dottedBase = dottedBase.takeIf { it.isFinite() && it >= 0f } ?: defaults.dottedBase,
+                dottedRatio = dottedRatio.takeIf { it.isFinite() && it >= 0f } ?: defaults.dottedRatio,
+                customTipHeaderLeft = nonNullString(customTipHeaderLeft, defaults.customTipHeaderLeft),
+                customTipHeaderMiddle = nonNullString(customTipHeaderMiddle, defaults.customTipHeaderMiddle),
+                customTipHeaderRight = nonNullString(customTipHeaderRight, defaults.customTipHeaderRight),
+                customTipFooterLeft = nonNullString(customTipFooterLeft, defaults.customTipFooterLeft),
+                customTipFooterMiddle = nonNullString(customTipFooterMiddle, defaults.customTipFooterMiddle),
+                customTipFooterRight = nonNullString(customTipFooterRight, defaults.customTipFooterRight),
+                headerMode = headerMode.takeIf { it in 0..2 } ?: defaults.headerMode,
+                footerMode = footerMode.takeIf { it in 0..1 } ?: defaults.footerMode,
+                highlightRules = nonNullHighlightRules(highlightRules),
+            )
+        }
+
+        private fun nonNullString(value: Any?, fallback: String): String =
+            (value as? String) ?: fallback
+
+        private fun nonBlankString(value: Any?, fallback: String): String =
+            (value as? String)?.takeIf { it.isNotBlank() } ?: fallback
+
+        private fun nonNullHighlightRules(value: Any?): ArrayList<HighlightRule> {
+            val list = value as? List<*> ?: return arrayListOf()
+            val result = ArrayList<HighlightRule>(list.size)
+            for (item in list) {
+                if (item is HighlightRule) {
+                    result.add(item)
+                }
+            }
+            return result
+        }
 
         @Transient
         private var textColorIntEInk = -1

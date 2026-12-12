@@ -46,6 +46,7 @@ object PreferKey {
     const val readAloudByPage = "readAloudByPage"
     const val ttsEngine = "appTtsEngine"
     const val ttsEngineJp = "appTtsEngineJp"
+    const val voiceEffectPreset = "voiceEffectPreset"
     const val ttsReadLanguage = "ttsReadLanguage"
     const val readAloudDetachReminderEnabled = "readAloudDetachReminderEnabled"
     const val ttsFollowSys = "ttsFollowSys"

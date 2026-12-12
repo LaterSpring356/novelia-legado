@@ -11,11 +11,38 @@ param(
     [string]$KeyAlias = $env:NOVELIA_KEY_ALIAS,
     [string]$KeyPassword = $env:NOVELIA_KEY_PASSWORD,
     [string]$NotesPath = "",
+    [switch]$InstallDevice,
+    [string]$DeviceSerial = "",
+    [ValidateSet("arm64-v8a", "armeabi-v7a", "universal")]
+    [string]$InstallAbi = "arm64-v8a",
     [switch]$Publish
 )
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
+
+function Read-PropertiesFile {
+    param([string]$Path)
+    $map = @{}
+    if (-not $Path -or -not (Test-Path -LiteralPath $Path)) { return $map }
+    foreach ($rawLine in Get-Content -LiteralPath $Path) {
+        $line = $rawLine.Trim()
+        if (-not $line -or $line.StartsWith("#") -or $line.StartsWith("!")) { continue }
+        if ($line -match '^([^=:]+?)\s*[=:]\s*(.*)$') {
+            $k = $Matches[1].Trim()
+            $v = $Matches[2].Trim() -replace '\\\\', '\' -replace '\\:', ':'
+            $map[$k] = $v
+        }
+    }
+    return $map
+}
+
+function Test-Java21Exe {
+    param([string]$JavaExe)
+    if (-not $JavaExe -or -not (Test-Path -LiteralPath $JavaExe)) { return $false }
+    $ver = (& $JavaExe -version 2>&1 | Select-String 'version "' | Select-Object -First 1)
+    return ($null -ne $ver -and $ver.Line -match '"21\.')
+}
 
 function Invoke-Git {
     param([Parameter(ValueFromRemainingArguments = $true)][string[]]$Arguments)
@@ -25,15 +52,54 @@ function Invoke-Git {
     }
 }
 
+$userGradleProps = Read-PropertiesFile (Join-Path $env:USERPROFILE ".gradle\gradle.properties")
+if (-not $KeystorePath -and $userGradleProps.ContainsKey("RELEASE_STORE_FILE")) {
+    $KeystorePath = $userGradleProps["RELEASE_STORE_FILE"]
+}
+if (-not $KeystorePassword -and $userGradleProps.ContainsKey("RELEASE_STORE_PASSWORD")) {
+    $KeystorePassword = $userGradleProps["RELEASE_STORE_PASSWORD"]
+}
+if (-not $KeyAlias -and $userGradleProps.ContainsKey("RELEASE_KEY_ALIAS")) {
+    $KeyAlias = $userGradleProps["RELEASE_KEY_ALIAS"]
+}
+if (-not $KeyPassword -and $userGradleProps.ContainsKey("RELEASE_KEY_PASSWORD")) {
+    $KeyPassword = $userGradleProps["RELEASE_KEY_PASSWORD"]
+}
+
 if (-not $KeyAlias) { $KeyAlias = "legado" }
 if (-not $KeyPassword) { $KeyPassword = $KeystorePassword }
 
 if (-not $KeystorePath -or -not (Test-Path -LiteralPath $KeystorePath)) {
-    throw "Set NOVELIA_KEYSTORE_PATH or pass -KeystorePath to the release keystore"
+    throw "Set NOVELIA_KEYSTORE_PATH, configure RELEASE_STORE_FILE in ~/.gradle/gradle.properties, or pass -KeystorePath"
 }
-if (-not $KeystorePassword) { throw "Set NOVELIA_KEYSTORE_PASSWORD or pass -KeystorePassword" }
+if (-not $KeystorePassword) {
+    throw "Set NOVELIA_KEYSTORE_PASSWORD, configure RELEASE_STORE_PASSWORD in ~/.gradle/gradle.properties, or pass -KeystorePassword"
+}
 if (-not (Get-Command python -ErrorAction SilentlyContinue)) { throw "python is required" }
-if (-not (Get-Command java -ErrorAction SilentlyContinue)) { throw "Java 21 is required" }
+
+$currentJavaCmd = Get-Command java -ErrorAction SilentlyContinue
+if (-not ($currentJavaCmd -and (Test-Java21Exe $currentJavaCmd.Source))) {
+    $javaHomeCandidates = @(
+        $env:JAVA_HOME,
+        $(if ($userGradleProps.ContainsKey("org.gradle.java.home")) { $userGradleProps["org.gradle.java.home"] } else { $null }),
+        "C:\Program Files\Java\jdk-21"
+    ) | Where-Object { $_ } | Select-Object -Unique
+    $resolvedJavaHome = $null
+    foreach ($candidate in $javaHomeCandidates) {
+        $candidateExe = Join-Path $candidate "bin\java.exe"
+        if (Test-Java21Exe $candidateExe) {
+            $resolvedJavaHome = $candidate
+            break
+        }
+    }
+    if (-not $resolvedJavaHome) {
+        throw "JDK 21 is required; configure JAVA_HOME or org.gradle.java.home in ~/.gradle/gradle.properties"
+    }
+    $env:JAVA_HOME = $resolvedJavaHome
+    $env:PATH = "$(Join-Path $resolvedJavaHome 'bin');$env:PATH"
+    Write-Host "Using JDK 21  : $resolvedJavaHome"
+}
+
 if (-not $env:ANDROID_HOME) {
     $detectedSdk = Join-Path $env:LOCALAPPDATA "Android\Sdk"
     if (Test-Path -LiteralPath $detectedSdk) { $env:ANDROID_HOME = $detectedSdk }
@@ -186,6 +252,32 @@ Set-Content -LiteralPath $checksumPath -Value $checksumLines -Encoding ascii
 
 Write-Host "Artifacts:"
 Get-ChildItem $artifactDir -File | Select-Object Name, @{n = "MiB"; e = { [math]::Round($_.Length / 1MB, 1) } } | Format-Table -AutoSize
+
+if ($InstallDevice) {
+    $adb = Join-Path $env:ANDROID_HOME "platform-tools\adb.exe"
+    if (-not (Test-Path -LiteralPath $adb)) { throw "adb not found at $adb" }
+    $targetSerial = $DeviceSerial.Trim()
+    if (-not $targetSerial) {
+        $onlineDevices = @(& $adb devices | Where-Object { $_ -match '^(\S+)\s+device$' } | ForEach-Object { $Matches[1] })
+        if ($onlineDevices.Count -eq 0) {
+            throw "No online ADB device detected. Connect a device or omit -InstallDevice."
+        }
+        if ($onlineDevices.Count -gt 1) {
+            throw "Multiple ADB devices detected ($($onlineDevices -join ', ')); pass -DeviceSerial <serial>."
+        }
+        $targetSerial = $onlineDevices[0]
+    }
+    $installApkPath = Join-Path $artifactDir "novelia-$Tag-$InstallAbi.apk"
+    if (-not (Test-Path -LiteralPath $installApkPath)) {
+        throw "Install APK not found: $installApkPath"
+    }
+    Write-Host "Installing $installApkPath to device $targetSerial..."
+    & $adb -s $targetSerial install -r -d $installApkPath
+    if ($LASTEXITCODE -ne 0) {
+        throw "adb install failed (exit $LASTEXITCODE). If signature differs from an existing install, back up data and uninstall io.novelia.app first."
+    }
+    Write-Host "Installed $InstallAbi APK to $targetSerial successfully."
+}
 
 $summaryRevision = if ($previousTag) { "$previousTag..$Tag" } else { $Tag }
 $summaryRaw = Invoke-Git log $summaryRevision --no-merges --pretty=format:%s

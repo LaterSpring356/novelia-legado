@@ -7,14 +7,14 @@ import io.novelia.app.constant.AppLog
 import io.novelia.app.help.DefaultData
 import io.novelia.app.help.config.ReadBookConfig
 import io.novelia.app.help.config.ReadStyleResolver
+import io.novelia.app.help.config.parseReadStyleConfig
+import io.novelia.app.help.config.parseReadStyleConfigList
 import io.novelia.app.utils.FileUtils
 import io.novelia.app.utils.GSON
 import io.novelia.app.utils.compress.ZipUtils
 import io.novelia.app.utils.createFolderReplace
 import io.novelia.app.utils.externalCache
 import io.novelia.app.utils.externalFiles
-import io.novelia.app.utils.fromJsonArray
-import io.novelia.app.utils.fromJsonObject
 import io.novelia.app.utils.getFile
 import io.novelia.app.utils.printOnDebug
 import splitties.init.appCtx
@@ -38,7 +38,10 @@ class ReadStyleRepository(
         val configFile = File(configFilePath)
         if (configFile.exists()) {
             try {
-                return GSON.fromJsonArray<ReadBookConfig.Config>(configFile.readText()).getOrThrow()
+                val configs = parseReadStyleConfigList(GSON, configFile.readText()).getOrThrow()
+                if (configs.isNotEmpty()) {
+                    return configs
+                }
             } catch (e: Exception) {
                 AppLog.put("读取排版配置文件出错", e)
             }
@@ -50,7 +53,7 @@ class ReadStyleRepository(
         val configFile = File(shareConfigFilePath)
         if (configFile.exists()) {
             try {
-                return GSON.fromJsonObject<ReadBookConfig.Config>(configFile.readText()).getOrThrow()
+                return parseReadStyleConfig(GSON, configFile.readText()).getOrThrow()
             } catch (e: Exception) {
                 e.printOnDebug()
             }
@@ -196,7 +199,7 @@ class ReadStyleRepository(
         ZipUtils.unZipToPath(zipFile, configDir)
         val configFile = configDir.getFile(ReadBookConfig.configFileName)
         val config: ReadBookConfig.Config =
-            prepareConfig(GSON.fromJsonObject<ReadBookConfig.Config>(configFile.readText()).getOrThrow())
+            prepareConfig(parseReadStyleConfig(GSON, configFile.readText()).getOrThrow())
 
         config.textFont = importFont(configDir, config.textFont)
         config.titleFont = importFont(configDir, config.titleFont)

@@ -175,7 +175,6 @@
     <string name="paste_source">粘帖源</string>
     <string name="source_rule_s">源規則説明</string>
     <string name="check_update">檢查更新</string>
-    <string name="camera_scan">掃描 QR Code</string>
     <string name="scan_image">掃描本地圖片</string>
     <string name="rule_summary">規則説明</string>
     <string name="share">分享</string>
@@ -477,8 +476,6 @@
 
     <string name="source_http_header">請求頭 (header)</string>
     <string name="debug_source">調試源</string>
-    <string name="import_by_qr_code">二維碼導入</string>
-    <string name="scan_qr_code">掃描二維碼</string>
     <string name="click_on_selected_show_menu">選中時點擊可彈出菜單</string>
     <string name="theme">主題</string>
     <string name="theme_mode">主題模式</string>
@@ -511,7 +508,6 @@
     <string name="sure_del_any">是否確認刪除 %s？</string>
     <string name="sure_del_all_book">是否刪除全部書籍？</string>
     <string name="sure_del_download_book">是否同時刪除已下載的書籍目錄？</string>
-    <string name="qr_per">掃描二維碼需相機權限</string>
     <string name="aloud_can_not_auto_page">朗讀正在運行,不能自動翻頁</string>
     <string name="input_charset">輸入編碼</string>
     <string name="text_chapter_list_rule">TXT 目錄規則</string>
@@ -555,7 +551,6 @@
 
     <string name="e_ink_mode">E-Ink 模式</string>
     <string name="e_ink_mode_detail">去除動畫，優化電紙書使用體驗</string>
-    <string name="qr_share">二維碼分享</string>
     <string name="str_share">字符串分享</string>
     <string name="please_grant_storage_permission">請給於存儲權限</string>
     <string name="fast_rewind">減速</string>
@@ -639,7 +634,6 @@
     <string name="prev_sentence">上一句</string>
     <string name="next_sentence">下一句</string>
     <string name="other_folder">其它目錄</string>
-    <string name="text_too_long_qr_error">文字太多，生成二維碼失敗</string>
     <string name="share_rss_source">分享RSS源</string>
     <string name="share_book_source">分享書源</string>
     <string name="auto_dark_mode">自動切換夜間模式</string>
@@ -2248,7 +2242,6 @@
     <string name="switch_to_light_mode_tip">當前環境光較亮，是否切換至淺色模式？</string>
     <string name="switch_action">切換</string>
     <string name="bookmark_added">已添加書籤</string>
-    <string name="bookmark_removed">已取消書籤</string>
     <string name="bookmark_badge">書籤角標</string>
     <string name="bookmark_badge_default">預設</string>
     <string name="bookmark_badge_custom">自訂圖片</string>

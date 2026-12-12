@@ -16,10 +16,16 @@ internal fun AppCouiSwitch(
     enabled: Boolean,
     includeStateSemantics: Boolean,
 ) {
+    // 嵌入整行设置项（includeStateSemantics = false）时，外层 SettingItem 已提供点击热区，
+    // 不再叠加 minimumInteractiveComponentSize，避免撑高单行开关设置项（上游 a00eca0738）。
     Switch(
-        modifier = modifier
-            .then(if (includeStateSemantics) Modifier else Modifier.clearAndSetSemantics { })
-            .minimumInteractiveComponentSize(),
+        modifier = modifier.then(
+            if (includeStateSemantics) {
+                Modifier.minimumInteractiveComponentSize()
+            } else {
+                Modifier.clearAndSetSemantics { }
+            }
+        ),
         checked = checked,
         onCheckedChange = onCheckedChange,
         enabled = enabled,

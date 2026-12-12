@@ -182,6 +182,8 @@ class ReadAloudPlayerViewModel(private val coordinator: ReadAloudPlayerCoordinat
             }
             is ReadAloudPlayerIntent.MediaButtonPerNext -> launchAction { coordinator.settings.setMediaButtonPerNext(intent.value) }
             ReadAloudPlayerIntent.OpenCache -> _effects.tryEmit(ReadAloudPlayerEffect.OpenCache)
+            ReadAloudPlayerIntent.OpenVoiceEffect -> _effects.tryEmit(ReadAloudPlayerEffect.OpenVoiceEffect)
+            ReadAloudPlayerIntent.OpenCastHub -> _effects.tryEmit(ReadAloudPlayerEffect.OpenCastHub)
             ReadAloudPlayerIntent.OpenSystemSettings -> _effects.tryEmit(ReadAloudPlayerEffect.OpenSystemSettings)
             ReadAloudPlayerIntent.OpenClassicControls -> _uiState.value.target.bookUrl.takeIf { it.isNotBlank() }?.let {
                 _uiState.update { state -> state.copy(activeSheet = null) }

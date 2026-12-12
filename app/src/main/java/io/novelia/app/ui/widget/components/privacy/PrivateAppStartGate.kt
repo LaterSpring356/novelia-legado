@@ -118,6 +118,7 @@ fun PrivateAppStartGate(
             !access.isAppStartVerified && !access.isUnlocked
 
     if (locked) {
+        io.novelia.app.ui.main.LocalStartupSplashGate.current?.markReady()
         PrivateAppStartVerifyScreen(gateway)
     } else {
         content()

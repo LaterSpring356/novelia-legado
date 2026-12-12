@@ -232,11 +232,6 @@
             android:name="io.novelia.app.lib.permission.PermissionActivity"
             android:enableOnBackInvokedCallback="true"
             android:theme="@style/Activity.Permission" />
-        <!-- 二维码扫描 -->
-        <activity
-            android:name=".ui.qrcode.QrCodeActivity"
-            android:enableOnBackInvokedCallback="true"
-            android:launchMode="singleTask" />
         <!-- 搜索界面 -->
         <activity
             android:name=".ui.book.search.SearchActivity"

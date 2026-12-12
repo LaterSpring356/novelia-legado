@@ -250,7 +250,6 @@
     <string name="paste_source">粘贴源</string>
     <string name="source_rule_s">源规则说明</string>
     <string name="check_update">检查更新</string>
-    <string name="camera_scan">扫描二维码</string>
     <string name="scan_image">扫描本地图片</string>
     <string name="rule_summary">规则说明</string>
     <string name="share">分享</string>
@@ -575,9 +574,7 @@
 
     <string name="source_http_header">请求头（header）</string>
     <string name="debug_source">调试源</string>
-    <string name="import_by_qr_code">二维码导入</string>
     <string name="share_selected_source">分享选中源</string>
-    <string name="scan_qr_code">扫描二维码</string>
     <string name="click_on_selected_show_menu">选中时点击可弹出菜单</string>
     <string name="theme">主题模式</string>
     <string name="theme_mode">深色模式</string>
@@ -610,7 +607,6 @@
     <string name="sure_del_any">是否确认删除 %s ?</string>
     <string name="sure_del_all_book">是否删除全部书籍?</string>
     <string name="sure_del_download_book">是否同时删除已下载的书籍目录?</string>
-    <string name="qr_per">扫描二维码需相机权限</string>
     <string name="aloud_can_not_auto_page">朗读正在运行，不能自动翻页</string>
     <string name="input_charset">输入编码</string>
     <string name="text_chapter_list_rule">TXT 目录规则</string>
@@ -654,7 +650,6 @@
 
     <string name="e_ink_mode">E-Ink 模式</string>
     <string name="e_ink_mode_detail">去除动画，优化电纸书使用体验</string>
-    <string name="qr_share">二维码分享</string>
     <string name="str_share">字符串分享</string>
     <string name="please_grant_storage_permission">请给予存储权限</string>
     <string name="fast_rewind">减速</string>
@@ -744,7 +739,6 @@
     <string name="prev_sentence">上一句</string>
     <string name="next_sentence">下一句</string>
     <string name="other_folder">其它目录</string>
-    <string name="text_too_long_qr_error">文字太多，生成二维码失败</string>
     <string name="share_rss_source">分享 RSS 源</string>
     <string name="share_book_source">分享书源</string>
     <string name="auto_dark_mode">自动切换夜间模式</string>
@@ -2693,7 +2687,6 @@
     <string name="search_query_preset_insert_exclude">排除</string>
     <string name="search_query_preset_dict_section">标签词典</string>
     <string name="bookmark_added">已添加书签</string>
-    <string name="bookmark_removed">已取消书签</string>
     <string name="bookmark_badge">书签角标</string>
     <string name="bookmark_badge_default">默认</string>
     <string name="bookmark_badge_custom">自定义图片</string>
@@ -2990,4 +2983,43 @@
     <string name="cache_maintenance_private_locked">请先解锁私密书籍，再恢复其缓存</string>
     <string name="export_integrity_invalid_file">%1$s 文件完整性校验失败。</string>
     <string name="export_integrity_warning">缺失章节 %1$d 个；缺图 %2$d 张。</string>
+    <string name="voice_effect_title">变声器</string>
+    <string name="voice_effect_off">关闭（原声）</string>
+    <string name="voice_effect_active_tag">当前生效</string>
+    <string name="voice_effect_create">新建预设</string>
+    <string name="voice_effect_edit">编辑预设</string>
+    <string name="voice_effect_name">预设名称</string>
+    <string name="voice_effect_name_empty">预设名称不能为空</string>
+    <string name="voice_effect_pitch">音高</string>
+    <string name="voice_effect_speed">语速</string>
+    <string name="voice_effect_reverb">混响</string>
+    <string name="voice_effect_reverb_none">无</string>
+    <string name="voice_effect_reverb_small_room">小房间</string>
+    <string name="voice_effect_reverb_medium_room">中房间</string>
+    <string name="voice_effect_reverb_large_room">大房间</string>
+    <string name="voice_effect_reverb_medium_hall">中大厅</string>
+    <string name="voice_effect_reverb_large_hall">大大厅</string>
+    <string name="voice_effect_reverb_plate">板式混响</string>
+    <string name="voice_effect_metal">金属感</string>
+    <string name="voice_effect_session_dropped_suffix">系统 TTS 直读下混响/金属感不生效</string>
+    <string name="voice_effect_saved">预设已保存</string>
+    <string name="voice_effect_restored">已恢复内置预设</string>
+    <string name="voice_effect_restore_builtins">恢复内置预设</string>
+    <string name="voice_effect_delete_title">删除预设</string>
+    <string name="voice_effect_delete_confirm">确定删除变声器预设“%1$s”吗？</string>
+    <string name="voice_effect_import_export">导入 / 导出</string>
+    <string name="voice_effect_import">导入预设（JSON）</string>
+    <string name="voice_effect_export">导出预设（JSON）</string>
+    <string name="voice_effect_imported">已导入 %1$d 条预设</string>
+    <string name="voice_effect_import_failed">导入失败或 JSON 格式无效</string>
+    <string name="voice_effect_exported">预设已导出</string>
+    <string name="cast_hub_title">多角色配音与 BGM</string>
+    <string name="cast_hub_add">新增</string>
+    <string name="cast_hub_saved">已保存</string>
+    <string name="cast_tab_voice_pools">音色池</string>
+    <string name="cast_tab_regex_rules">正则规则</string>
+    <string name="cast_tab_characters">角色档案</string>
+    <string name="cast_tab_bgm_pools">BGM 池</string>
+    <string name="cast_voice_pool_desc">多角色配音音色池</string>
+    <string name="cast_regex_pattern">匹配正则</string>
 </resources>

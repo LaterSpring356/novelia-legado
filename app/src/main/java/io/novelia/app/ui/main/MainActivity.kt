@@ -128,7 +128,10 @@ import org.koin.compose.koinInject
 import io.novelia.app.utils.LogUtils
 import io.novelia.app.utils.showDialogFragment
 import io.novelia.app.utils.startActivity
+import io.novelia.app.utils.openUrl
+import io.novelia.app.utils.toastOnUi
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
@@ -228,9 +231,11 @@ open class MainActivity : BaseComposeActivity(), VariableDialog.Callback, Change
     private var audioPlayerInBookshelf by mutableStateOf(true)
     private var openedPlayerAtStartup = false
     internal var readerObscuredByPlayer = false
+    private val startupSplashGate = StartupSplashGate()
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        installSplashScreen()
+        val splashScreen = installSplashScreen()
+        splashScreen.setKeepOnScreenCondition { startupSplashGate.shouldKeepSplash() }
         shouldApplyDefaultToRead = savedInstanceState == null
         restoredReadBookRoute = savedInstanceState?.restoreReadBookRoute()
         openedPlayerAtStartup = intent.getBooleanExtra(MainIntent.EXTRA_OPEN_READ_ALOUD_PLAYER, false)
@@ -436,12 +441,27 @@ open class MainActivity : BaseComposeActivity(), VariableDialog.Callback, Change
                 }
         }
 
+        CompositionLocalProvider(LocalStartupSplashGate provides startupSplashGate) {
         Box(modifier = Modifier.fillMaxSize()) {
+            // 非首页直达路径（如快捷方式直达阅读器/搜索/设置）立即放行启动页
+            SideEffect {
+                if (backStack.lastOrNull() != MainRouteHome) {
+                    startupSplashGate.markReady()
+                }
+                if (startupSplashGate.consumeReportFullyDrawn()) {
+                    runCatching { reportFullyDrawn() }
+                }
+            }
             // 启动验证做成单独的 screen（上游 7b1e90e02a）：门槛未过时完全不组合应用界面，
             // 验证页背后看不到书架/阅读界面，也没有可交互的入口
             PrivateAppStartGate {
-            val playerViewModel = koinViewModel<ReadAloudPlayerViewModel>()
-            val playerIdentity by playerViewModel.identity.collectAsStateWithLifecycle()
+            val readAloudOverlayActive = readAloudPlayerVisible || readAloudMorph.progress.value > 0f
+            val playerViewModel = if (readAloudOverlayActive) {
+                koinViewModel<ReadAloudPlayerViewModel>()
+            } else {
+                null
+            }
+            val playerIdentity = playerViewModel?.identity?.collectAsStateWithLifecycle()?.value
             val playbackGateway = koinInject<PlaybackCapsuleGateway>()
             val playbackIdentityFlow = remember(playbackGateway) {
                 playbackGateway.state.map { it.source to it.bookUrl }.distinctUntilChanged()
@@ -449,7 +469,7 @@ open class MainActivity : BaseComposeActivity(), VariableDialog.Callback, Change
             val playbackIdentity by playbackIdentityFlow.collectAsStateWithLifecycle(
                 playbackGateway.state.value.let { it.source to it.bookUrl })
             val homeCapsule = backStack.lastOrNull() == MainRouteHome && useFloatingBottomBar
-            val anchorPreview = if (playerPresent && playerIdentity.bookUrl.isNotBlank()) PlaybackCapsuleState(
+            val anchorPreview = if (playerPresent && playerIdentity != null && playerIdentity.bookUrl.isNotBlank()) PlaybackCapsuleState(
                 source = PlaybackCapsuleSource.ReadAloud, bookUrl = playerIdentity.bookUrl,
                 bookName = playerIdentity.bookName, author = playerIdentity.author, coverPath = playerIdentity.coverPath,
                 sourceOrigin = playerIdentity.sourceOrigin,
@@ -458,7 +478,8 @@ open class MainActivity : BaseComposeActivity(), VariableDialog.Callback, Change
                 readAloudMorph.clearStartAnchors()
                 readAloudMorph.expectCapsuleAnchors(if (homeCapsule) CapsuleAnchorKind.HomeBar else CapsuleAnchorKind.Global)
             }
-            SideEffect { readAloudMorph.reportCapsuleCoverLinked(playbackIdentity.first == PlaybackCapsuleSource.ReadAloud &&
+            SideEffect { readAloudMorph.reportCapsuleCoverLinked(playerIdentity != null &&
+                playbackIdentity.first == PlaybackCapsuleSource.ReadAloud &&
                 playbackIdentity.second == playerIdentity.bookUrl) }
             val openPlayer: (PlaybackCapsuleState) -> Unit = { state ->
                 when (resolvePlaybackPlayerEntry(state.source)) {
@@ -477,6 +498,41 @@ open class MainActivity : BaseComposeActivity(), VariableDialog.Callback, Change
             }
             LaunchedEffect(Unit) {
                 ReadAloudPlayerOverlayBus.events.collect { openPlayer(it) }
+            }
+            val pendingUpdate by io.novelia.app.data.release.StartupUpdateChecker.pendingUpdate.collectAsStateWithLifecycle()
+            LaunchedEffect(Unit) {
+                MainUiWarmup.isWarm.first { it }
+                kotlinx.coroutines.delay(3_000)
+                io.novelia.app.data.release.StartupUpdateChecker.checkOnceAfterWarmup(this@MainActivity)
+            }
+            if (pendingUpdate != null) {
+                io.novelia.app.ui.about.AppUpdateDialog(
+                    release = pendingUpdate,
+                    onDownload = { release ->
+                        if (release.downloadUrl.isNotBlank() && release.fileName.isNotBlank()) {
+                            io.novelia.app.model.Download.start(
+                                this@MainActivity,
+                                release.downloadUrl,
+                                release.fileName,
+                            )
+                            toastOnUi("开始下载：${release.fileName}")
+                        } else {
+                            val url = release.htmlUrl.ifBlank {
+                                io.novelia.app.constant.NoveliaCompliance.releasesUrl(io.novelia.app.BuildConfig.SOURCE_CODE_URL)
+                            }
+                            if (url.isNotBlank()) this@MainActivity.openUrl(url)
+                        }
+                    },
+                    onOpenUrl = { url ->
+                        if (url.isNotBlank()) this@MainActivity.openUrl(url)
+                    },
+                    onIgnoreVersion = { tag ->
+                        io.novelia.app.data.release.StartupUpdateChecker.ignoreVersion(this@MainActivity, tag)
+                    },
+                    onDismiss = {
+                        io.novelia.app.data.release.StartupUpdateChecker.dismiss()
+                    },
+                )
             }
             // 仅玻璃形态需要内容采样源：layerBackdrop 会让整棵内容树每帧双绘制
             // （drawContent + recordLayer），非玻璃/经典栏挂它纯属每帧白税。
@@ -532,6 +588,14 @@ open class MainActivity : BaseComposeActivity(), VariableDialog.Callback, Change
                     panesEnabled && listDetailEntries(navEntries) != null,
                 )
                 val navSceneStrategies = listOf(
+                    remember {
+                        ModalOverlaySceneStrategy(
+                            isTopEntry = { contentKey ->
+                                backStack.lastOrNull()?.let { NavEntry(it) {}.contentKey == contentKey } == true
+                            },
+                            predictiveBackEnabled = { AppConfig.isPredictiveBackEnabled },
+                        )
+                    },
                     remember(panesEnabled) {
                         ListDetailSceneStrategy(
                             isEnabled = { panesEnabled },
@@ -838,31 +902,42 @@ open class MainActivity : BaseComposeActivity(), VariableDialog.Callback, Change
                     }
                 }
             }
-            Box(Modifier.fillMaxSize().zIndex(2f)) {
-                ReadAloudShellHost(enabled = !homeCapsule, obscured = playerPresent, morph = readAloudMorph,
-                    anchorPreview = anchorPreview, onOpenPlayer = openPlayer)
+            if (!homeCapsule && (playbackIdentity.first != null || anchorPreview != null)) {
+                Box(Modifier.fillMaxSize().zIndex(2f)) {
+                    ReadAloudShellHost(enabled = true, obscured = playerPresent, morph = readAloudMorph,
+                        anchorPreview = anchorPreview, onOpenPlayer = openPlayer)
+                }
             }
-            Box(Modifier.fillMaxSize().zIndex(3f)) {
-                ReadAloudPlayerMorphHost(viewModel = playerViewModel, morph = readAloudMorph,
-                    visible = readAloudPlayerVisible, awaitCapsuleAnchor = playerIdentity.bookUrl.isNotBlank(),
-                    predictiveBackEnabled = AppConfig.isPredictiveBackEnabled,
-                    onDismiss = { readAloudPlayerVisible = false },
-                    onRestore = { readAloudPlayerVisible = true },
-                    onOpenClassic = { url ->
-                        routeEvents.tryEmit(MainRouteReadBook(bookUrl = url, showReadAloudControls = true))
-                    },
-                    onOpenCache = { MainNavigator.navigateToRoute(backStack, MainRouteTtsCache) })
-                AudioPlayerMorphHost(
-                    bookUrl = audioPlayerBookUrl,
-                    inBookshelf = audioPlayerInBookshelf,
-                    morph = readAloudMorph,
-                    visible = audioPlayerVisible,
-                    awaitCapsuleAnchor = audioPlayerBookUrl.isNotBlank(),
-                    predictiveBackEnabled = AppConfig.isPredictiveBackEnabled,
-                    onDismiss = { audioPlayerVisible = false },
-                )
+            if (playerViewModel != null || audioPlayerVisible || audioPlayerBookUrl.isNotBlank()) {
+                Box(Modifier.fillMaxSize().zIndex(3f)) {
+                    if (playerViewModel != null) {
+                        ReadAloudPlayerMorphHost(viewModel = playerViewModel, morph = readAloudMorph,
+                            visible = readAloudPlayerVisible, awaitCapsuleAnchor = playerIdentity?.bookUrl?.isNotBlank() == true,
+                            predictiveBackEnabled = AppConfig.isPredictiveBackEnabled,
+                            onDismiss = { readAloudPlayerVisible = false },
+                            onRestore = { readAloudPlayerVisible = true },
+                            onOpenClassic = { url ->
+                                routeEvents.tryEmit(MainRouteReadBook(bookUrl = url, showReadAloudControls = true))
+                            },
+                            onOpenCache = { MainNavigator.navigateToRoute(backStack, MainRouteTtsCache) },
+                            onOpenVoiceEffect = { MainNavigator.navigateToRoute(backStack, MainRouteVoiceEffect) },
+                            onOpenCastHub = { MainNavigator.navigateToRoute(backStack, MainRouteCastHub) })
+                    }
+                    if (audioPlayerVisible || audioPlayerBookUrl.isNotBlank()) {
+                        AudioPlayerMorphHost(
+                            bookUrl = audioPlayerBookUrl,
+                            inBookshelf = audioPlayerInBookshelf,
+                            morph = readAloudMorph,
+                            visible = audioPlayerVisible,
+                            awaitCapsuleAnchor = audioPlayerBookUrl.isNotBlank(),
+                            predictiveBackEnabled = AppConfig.isPredictiveBackEnabled,
+                            onDismiss = { audioPlayerVisible = false },
+                        )
+                    }
+                }
             }
             }
+        }
         }
     }
 

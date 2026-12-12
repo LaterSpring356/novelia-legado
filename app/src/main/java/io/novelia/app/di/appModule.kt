@@ -165,7 +165,10 @@ import io.novelia.app.ui.book.toc.TocViewModel
 import io.novelia.app.ui.book.toc.rule.TxtTocRuleViewModel
 import io.novelia.app.ui.book.audio.AudioPlayCoordinator
 import io.novelia.app.ui.book.audio.AudioPlayViewModel
+import io.novelia.app.help.readaloud.cast.AiCastAssignUseCase
 import io.novelia.app.ui.book.readaloud.cache.TtsCacheViewModel
+import io.novelia.app.ui.book.readaloud.cast.CastHubViewModel
+import io.novelia.app.ui.book.readaloud.cast.VoiceEffectViewModel
 import io.novelia.app.ui.book.toc.rule.preview.TxtTocRulePreviewViewModel
 import io.novelia.app.ui.config.ai.AiConfigViewModel
 import io.novelia.app.ui.config.ai.AiModelEditViewModel
@@ -443,7 +446,10 @@ val appModule = module {
     viewModelOf(::AllBookmarkViewModel)
     viewModelOf(::TxtTocRuleViewModel)
     viewModel { TxtTocRulePreviewViewModel(app = get()) }
+    singleOf(::AiCastAssignUseCase)
     viewModelOf(::TtsCacheViewModel)
+    viewModelOf(::VoiceEffectViewModel)
+    viewModelOf(::CastHubViewModel)
     factory { AudioPlayCoordinator(application = get()) }
     viewModelOf(::AudioPlayViewModel)
     viewModelOf(::OtherConfigViewModel)

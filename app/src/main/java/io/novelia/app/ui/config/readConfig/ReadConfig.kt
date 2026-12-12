@@ -189,6 +189,9 @@ object ReadConfig {
     var ttsEngineJp
         get() = ReadTtsConfig.ttsEngineJp
         set(value) { ReadTtsConfig.ttsEngineJp = value }
+    var voiceEffectPreset
+        get() = ReadTtsConfig.voiceEffectPreset
+        set(value) { ReadTtsConfig.voiceEffectPreset = value }
     var ttsReadLanguage: String
         get() = ReadTtsConfig.ttsReadLanguage
         set(value) { ReadTtsConfig.ttsReadLanguage = value }

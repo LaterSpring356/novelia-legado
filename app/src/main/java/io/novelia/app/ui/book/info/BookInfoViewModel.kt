@@ -848,14 +848,14 @@ class BookInfoViewModel(
         } else {
             execute(scope) { NoveliaWebBook.getBookInfo(book, canReName) }
                 .onSuccess(IO) { loadedBook ->
-                    val dbBook = appDb.bookDao.getBook(loadedBook.name, loadedBook.author)
+                    val dbBook = bookRepository.getBook(loadedBook.bookUrl)
                     if (!inBookshelf && dbBook != null && !dbBook.isNotShelf && dbBook.origin == loadedBook.origin) {
                         dbBook.updateTo(loadedBook)
                         inBookshelf = true
                     }
                     currentBook = loadedBook
                     if (inBookshelf) {
-                        loadedBook.save()
+                        bookRepository.savePreservingReadingProgress(loadedBook)
                     } else {
                         // 未加架书：写入内存缓存
                         bookInfoMemoryCache.putBook(loadedBook)

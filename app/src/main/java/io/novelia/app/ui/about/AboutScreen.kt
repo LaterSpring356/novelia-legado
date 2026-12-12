@@ -223,10 +223,23 @@ private fun MaterialAboutScreen(
                 modifier = Modifier.padding(horizontal = 16.dp),
                 title = ""
             ) {
+                if (state.checkingUpdate || state.updateCheckFailed) {
+                    SettingItemWithDivider {
+                        SettingItem(
+                            title = stringResource(R.string.check_update),
+                            description = if (state.checkingUpdate) "正在检查更新…" else "检查失败，点击重试",
+                            onClick = { onIntent(AboutIntent.CheckUpdate) }
+                        )
+                    }
+                }
                 state.latestRelease?.let { release ->
                     SettingItemWithDivider {
                         SettingItem(
-                            title = stringResource(R.string.about_new_version),
+                            title = if (state.updateAvailable) {
+                                stringResource(R.string.about_new_version)
+                            } else {
+                                "最新版本（已是最新）"
+                            },
                             description = release.tagName,
                             option = stringResource(if (release.prerelease) R.string.about_release_prerelease else R.string.about_release_stable),
                             onClick = { onIntent(AboutIntent.OpenRelease) }

@@ -14,6 +14,7 @@ import io.novelia.app.domain.tagdict.TagDictRepository
 import io.novelia.app.help.config.LocalConfig
 import io.novelia.app.help.config.ThemeConfigStore
 import io.novelia.app.help.config.ReadBookConfig
+import io.novelia.app.help.config.parseReadStyleConfigList
 import io.novelia.app.help.coroutine.Coroutine
 import io.novelia.app.model.BookCover
 import io.novelia.app.utils.GSON
@@ -89,7 +90,7 @@ object DefaultData {
             appCtx.assets.open("defaultData${File.separator}${ReadBookConfig.configFileName}")
                 .readBytes()
         )
-        GSON.fromJsonArray<ReadBookConfig.Config>(json).getOrNull()
+        parseReadStyleConfigList(GSON, json).getOrNull()
             ?: emptyList()
     }
 

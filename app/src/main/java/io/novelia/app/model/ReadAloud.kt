@@ -21,9 +21,13 @@ import io.novelia.app.utils.toastOnUi
 import splitties.init.appCtx
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.atomic.AtomicLong
 
@@ -37,15 +41,49 @@ object ReadAloud {
     fun takeReplacementTimer(): ReadAloudTimerState? = timerForReplacement.also {
         timerForReplacement = null
     }
-    private var aloudClass: Class<*> = getReadAloudClass()
+    @Volatile
+    private var selectedAloudClass: Class<*>? = null
+    private var aloudClass: Class<*>
+        get() = selectedAloudClass ?: TTSReadAloudService::class.java
+        set(value) {
+            selectedAloudClass = value
+        }
+
+    @Volatile
     var httpTTS: HttpTTS? = null
+
+    /**
+     * 空闲态（朗读服务未运行）解析出的播放链路；`null` = 尚未解析完成。
+     * 链路解析需查 Room 的 HTTP TTS 记录，放到后台协程执行，主线程只读 StateFlow。
+     */
+    private val idlePlaybackChain = MutableStateFlow<Boolean?>(null)
+
+    /** `true` = ExoPlayer（HTTP TTS）链路，`false` = 系统 TTS 直读，`null` = 尚未解析完成。 */
+    val idleExoPlayerChain = idlePlaybackChain.asStateFlow()
+
+    private val chainResolver = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var chainResolveJob: Job? = null
+    @Volatile
+    private var chainRequestKey: String? = null
 
     /** HTTP read-aloud uses ExoPlayer; system TTS keeps the engine limit. */
     val maxPlaybackSpeed: Float
-        get() = if (httpTTS != null) PlaybackSpeedLimits.EXOPLAYER_MAX else PlaybackSpeedLimits.SYSTEM_TTS_MAX
+        get() {
+            val usesExoPlayer = if (BaseReadAloudService.isRun) {
+                aloudClass != TTSReadAloudService::class.java
+            } else {
+                // 解析完成前按 ExoPlayer 上限 8.0× 保守处理，避免虚标 8.5×
+                idlePlaybackChain.value ?: true
+            }
+            return if (usesExoPlayer) PlaybackSpeedLimits.EXOPLAYER_MAX else PlaybackSpeedLimits.SYSTEM_TTS_MAX
+        }
 
     /** 当前朗读服务类（对比语言切换后是否需要换服务实例用）。 */
     val currentClass: Class<*> get() = aloudClass
+
+    /** 当前朗读链路是否持有 ExoPlayer 音频会话（可挂接混响/金属感等会话级 AudioEffect）。 */
+    val supportsSessionAudioEffect: Boolean
+        get() = currentClass != TTSReadAloudService::class.java
 
     /**
      * 当前生效引擎：按书语言模式 × 朗读语言偏好解析目标语言槽
@@ -110,17 +148,41 @@ object ReadAloud {
         }
     }
 
-    private fun getReadAloudClass(): Class<*> = resolveReadAloudClass()
+    /**
+     * 在后台解析一次空闲态播放链路；同一组输入只解析一次，可在主线程安全调用。
+     * 朗读服务运行期间不解析：此时链路由已启动的服务类决定。
+     */
+    fun requestIdlePlaybackChainResolution(force: Boolean = false) {
+        if (BaseReadAloudService.isRun) return
+        val engine = ttsEngine
+        val bookUrl = engineBook?.bookUrl.orEmpty()
+        val key = "$bookUrl|$engine"
+        if (!force && chainRequestKey == key && idlePlaybackChain.value != null) return
+        chainRequestKey = key
+        chainResolveJob?.cancel()
+        chainResolveJob = chainResolver.launch {
+            val resolved = resolveReadAloudClass(engine)
+            if (chainRequestKey != key) return@launch
+            selectedAloudClass = resolved
+            publishIdleChainIfIdle()
+        }
+    }
+
+    private fun publishIdleChainIfIdle() {
+        if (!BaseReadAloudService.isRun) {
+            idlePlaybackChain.value = aloudClass != TTSReadAloudService::class.java
+        }
+    }
 
     /** 解析朗读服务类；附带刷新 [httpTTS]（在线源按数值 id 解析）。 */
-    fun resolveReadAloudClass(): Class<*> {
-        val ttsEngine = ttsEngine
+    fun resolveReadAloudClass(engineOverride: String? = ttsEngine): Class<*> {
+        val engine = engineOverride
         httpTTS = null
-        if (ttsEngine.isNullOrBlank()) {
+        if (engine.isNullOrBlank()) {
             return TTSReadAloudService::class.java
         }
-        if (StringUtils.isNumeric(ttsEngine)) {
-            httpTTS = appDb.httpTTSDao.get(ttsEngine.toLong())
+        if (StringUtils.isNumeric(engine)) {
+            httpTTS = appDb.httpTTSDao.get(engine.toLong())
             if (httpTTS != null) {
                 return HttpReadAloudService::class.java
             }
@@ -132,7 +194,8 @@ object ReadAloud {
         if (BaseReadAloudService.isRun) {
             play(appCtx, play = !BaseReadAloudService.pause, fromReader = false, replaceService = true)
         } else if (!BaseReadAloudService.isAlive) {
-            aloudClass = resolveReadAloudClass()
+            chainRequestKey = null
+            requestIdlePlaybackChainResolution(force = true)
         }
     }
 
@@ -170,14 +233,16 @@ object ReadAloud {
             }
             if (id != requestId.get()) return@launch
             bookSession.adopt(request)
-            if (!BaseReadAloudService.isAlive) aloudClass = resolveReadAloudClassForSession()
+            if (!BaseReadAloudService.isAlive) {
+                startRequested = true
+                val engine = ttsEngine
+                val resolved = withContext(Dispatchers.IO) { resolveReadAloudClass(engine) }
+                if (id != requestId.get()) return@launch
+                aloudClass = resolved
+                idlePlaybackChain.value = resolved != TTSReadAloudService::class.java
+            }
             startPlayback(application, play, pageIndex, id)
         }
-    }
-
-    private fun resolveReadAloudClassForSession(): Class<*> {
-        startRequested = true
-        return resolveReadAloudClass()
     }
 
     private fun startPlayback(context: Context, play: Boolean, pageIndex: Int, id: Long) {
