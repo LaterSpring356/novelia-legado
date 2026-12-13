@@ -14,6 +14,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.rememberSplineBasedDecay
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -129,6 +130,7 @@ fun TopAppBar(
     navigationIconPadding: Dp = TopAppBarDefaults.NavigationIconPadding,
     actionIconPadding: Dp = TopAppBarDefaults.ActionIconPadding,
     centerObstructionStart: Dp = Dp.Unspecified,
+    onTitleClick: (() -> Unit)? = null,
     bottomContent: @Composable () -> Unit = {},
 ) {
     val actionsRow =
@@ -159,6 +161,7 @@ fun TopAppBar(
         modifier = modifier,
         defaultWindowInsetsPadding = defaultWindowInsetsPadding,
         centerObstructionStart = centerObstructionStart,
+        onTitleClick = onTitleClick,
         bottomContent = bottomContent,
     )
 }
@@ -710,6 +713,7 @@ fun TopAppBarLayout(
     titleBlurRadius: Dp = 0.dp,
     defaultWindowInsetsPadding: Boolean = true,
     titleAlpha: () -> Float = { 1f },
+    onTitleClick: (() -> Unit)? = null,
     centerObstructionStart: Dp = Dp.Unspecified,
     bottomContent: @Composable () -> Unit = {},
 ) {
@@ -838,6 +842,11 @@ fun TopAppBarLayout(
             ) {
                 Text(
                     text = title,
+                    modifier = if (onTitleClick != null) {
+                        Modifier.clickable(onClick = onTitleClick)
+                    } else {
+                        Modifier
+                    },
                     color = animatedTitleColor,
                     fontSize = MiuixTheme.textStyles.title3.fontSize,
                     fontWeight = FontWeight.Medium,
@@ -887,6 +896,11 @@ fun TopAppBarLayout(
                     if (expandable) {
                         Text(
                             text = largeTitle,
+                            modifier = if (onTitleClick != null) {
+                                Modifier.clickable(onClick = onTitleClick)
+                            } else {
+                                Modifier
+                            },
                             color = animatedLargeTitleColor,
                             fontSize = MiuixTheme.textStyles.title1.fontSize,
                             fontWeight = FontWeight.Normal,

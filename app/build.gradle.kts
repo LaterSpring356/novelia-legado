@@ -258,7 +258,6 @@ dependencies {
     implementation(libs.glide.okhttp)
     ksp(libs.glide.ksp)
     implementation(libs.androidsvg)
-    implementation(libs.zxing.lite)
     implementation(libs.libarchive)
     implementation(libs.commons.text)
     implementation(libs.markwon.core)

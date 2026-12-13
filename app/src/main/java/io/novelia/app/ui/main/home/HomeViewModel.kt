@@ -42,6 +42,7 @@ class HomeViewModel(
     ) { dashboardData, dialog, sheet ->
         val (dashboard, selectedSourceUrl, visibleSections) = dashboardData
         HomeUiState(
+            isLoaded = true,
             totalReadBooks = dashboard.totalReadBooks,
             totalReadTimeMillis = dashboard.totalReadTimeMillis,
             todayReadTimeMillis = dashboard.todayReadTimeMillis,
@@ -55,7 +56,7 @@ class HomeViewModel(
         )
     }.stateIn(
         scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5_000),
+        started = SharingStarted.Eagerly,
         initialValue = HomeUiState(),
     )
 

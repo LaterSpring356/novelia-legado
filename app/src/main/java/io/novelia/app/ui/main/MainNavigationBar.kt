@@ -9,7 +9,6 @@ import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -18,7 +17,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -29,13 +27,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.res.stringResource
@@ -43,6 +42,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import io.novelia.app.ui.theme.LegadoTheme
 import io.novelia.app.ui.widget.components.icon.AppIcon
@@ -50,6 +50,7 @@ import io.novelia.app.ui.widget.components.icon.AppIcons
 import io.novelia.app.ui.widget.components.text.AppText
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlin.math.roundToInt
 
 /**
  * 普通触底导航栏（Activity chrome 层）。
@@ -106,6 +107,11 @@ internal fun MainNavigationBar(
 
 private val IndicatorPillShape = RoundedCornerShape(16.dp)
 
+private const val IndicatorRippleLayoutId = "navigationIndicatorRipple"
+private const val IndicatorLayoutId = "navigationIndicator"
+private const val IconLayoutId = "navigationIcon"
+private const val LabelLayoutId = "navigationLabel"
+
 @Composable
 private fun RowScope.MainNavigationItem(
     selected: Boolean,
@@ -130,26 +136,55 @@ private fun RowScope.MainNavigationItem(
     }
 
     val colorSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Color>()
-    val iconTint by animateColorAsState(
-        targetValue = if (selected) selectedColor else unselectedColor,
-        animationSpec = colorSpec,
-        label = "navIconTint",
-    )
-    val labelColor by animateColorAsState(
-        targetValue = if (selected) selectedColor else unselectedColor,
-        animationSpec = colorSpec,
-        label = "navLabelColor",
-    )
-    val pillAlpha by animateFloatAsState(
-        targetValue = if (selected) 1f else 0f,
-        animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>(),
-        label = "navPillAlpha",
-    )
-    val pillSize by animateFloatAsState(
+    // Keep the same MotionScheme specs as before, but read the progress values only in
+    // measurement/draw lambdas. This keeps animation frames out of the item composition.
+    val pillProgress = animateFloatAsState(
         targetValue = if (selected) 1f else 0f,
         animationSpec = MaterialTheme.motionScheme.fastSpatialSpec<Float>(),
         label = "navPillSize",
     )
+    val pillAlpha = animateFloatAsState(
+        targetValue = if (selected) 1f else 0f,
+        animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>(),
+        label = "navPillAlpha",
+    )
+
+    // Match MD3: color animation is scoped to the icon/label subtree instead of the whole item.
+    val styledIcon: @Composable () -> Unit = {
+        val iconTint by animateColorAsState(
+            targetValue = if (selected) selectedColor else unselectedColor,
+            animationSpec = colorSpec,
+            label = "navIconTint",
+        )
+        AppIcon(
+            iconVector,
+            contentDescription = null,
+            tint = iconTint,
+            modifier = Modifier
+                .layoutId(IconLayoutId)
+                .size(24.dp),
+        )
+    }
+    val styledLabel: (@Composable () -> Unit)? =
+        if (showLabel && (alwaysShowLabel || selected)) {
+            {
+                val labelColor by animateColorAsState(
+                    targetValue = if (selected) selectedColor else unselectedColor,
+                    animationSpec = colorSpec,
+                    label = "navLabelColor",
+                )
+                AppText(
+                    text = label,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = labelColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.layoutId(LabelLayoutId),
+                )
+            }
+        } else {
+            null
+        }
 
     Box(
         modifier = Modifier
@@ -166,14 +201,13 @@ private fun RowScope.MainNavigationItem(
                 this.contentDescription = contentDescription
             }
             .onGloballyPositioned { itemOrigin = it.positionInRoot() },
-        contentAlignment = Alignment.Center,
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(contentAlignment = Alignment.Center) {
-                // 涟漪层固定在满尺寸胶囊边界内，与做宽度展开动画的胶囊分离（对齐 M3 时序）
+        MainNavigationItemLayout(
+            indicatorProgress = { pillProgress.value },
+            indicatorRipple = {
                 Box(
                     modifier = Modifier
-                        .size(width = 64.dp, height = 32.dp)
+                        .layoutId(IndicatorRippleLayoutId)
                         .onGloballyPositioned { pillOrigin = it.positionInRoot() }
                         .clip(IndicatorPillShape)
                         .indication(
@@ -181,29 +215,90 @@ private fun RowScope.MainNavigationItem(
                             indication = ripple(focusRingShape = IndicatorPillShape),
                         ),
                 )
+            },
+            indicator = {
                 Box(
                     modifier = Modifier
-                        .width(64.dp * pillSize)
-                        .height(32.dp)
-                        .graphicsLayer { alpha = pillAlpha }
+                        .layoutId(IndicatorLayoutId)
+                        .graphicsLayer { alpha = pillAlpha.value }
                         .background(color = indicatorColor, shape = IndicatorPillShape),
                 )
-                AppIcon(
-                    iconVector,
-                    contentDescription = null,
-                    tint = iconTint,
-                    modifier = Modifier.size(24.dp),
-                )
-            }
-            if (showLabel && (alwaysShowLabel || selected)) {
-                AppText(
-                    text = label,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = labelColor,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
+            },
+            icon = styledIcon,
+            label = styledLabel,
+        )
+    }
+}
+
+/**
+ * MD3 式 item 布局：指示器宽度在测量阶段根据动画进度计算，动画帧不触发 item 重组。
+ * 尺寸与原来的 64x32dp 胶囊、24dp 图标、可选居中标签保持一致。
+ */
+@Composable
+private fun MainNavigationItemLayout(
+    indicatorProgress: () -> Float,
+    indicatorRipple: @Composable () -> Unit,
+    indicator: @Composable () -> Unit,
+    icon: @Composable () -> Unit,
+    label: (@Composable () -> Unit)?,
+) {
+    Layout(
+        content = {
+            indicatorRipple()
+            indicator()
+            icon()
+            label?.invoke()
+        },
+    ) { measurables, constraints ->
+        val itemWidth = constraints.maxWidth
+        val itemHeight = constraints.maxHeight
+        val pillWidth = 64.dp.roundToPx()
+        val pillHeight = 32.dp.roundToPx()
+        val iconSize = 24.dp.roundToPx()
+        val indicatorWidth = (pillWidth * indicatorProgress().coerceAtLeast(0f))
+            .roundToInt()
+            .coerceAtLeast(0)
+
+        val ripplePlaceable = measurables.first { it.layoutId == IndicatorRippleLayoutId }
+            .measure(Constraints.fixed(pillWidth, pillHeight))
+        val indicatorPlaceable = measurables.first { it.layoutId == IndicatorLayoutId }
+            .measure(Constraints.fixed(indicatorWidth, pillHeight))
+        val iconPlaceable = measurables.first { it.layoutId == IconLayoutId }
+            .measure(Constraints.fixed(iconSize, iconSize))
+        val labelPlaceable = label?.let {
+            measurables.first { measurable -> measurable.layoutId == LabelLayoutId }
+                .measure(Constraints(maxWidth = itemWidth))
+        }
+
+        val indicatorAreaWidth = maxOf(pillWidth, indicatorWidth)
+        val contentWidth = maxOf(indicatorAreaWidth, labelPlaceable?.width ?: 0)
+        val contentHeight = pillHeight + (labelPlaceable?.height ?: 0)
+        val contentLeft = ((itemWidth - contentWidth) / 2f).roundToInt()
+        val contentTop = ((itemHeight - contentHeight) / 2f).roundToInt()
+        val indicatorAreaLeft =
+            contentLeft + ((contentWidth - indicatorAreaWidth) / 2f).roundToInt()
+        val labelLeft = labelPlaceable?.let {
+            contentLeft + ((contentWidth - it.width) / 2f).roundToInt()
+        }
+
+        layout(itemWidth, itemHeight) {
+            ripplePlaceable.place(
+                x = indicatorAreaLeft + ((indicatorAreaWidth - pillWidth) / 2f).roundToInt(),
+                y = contentTop,
+            )
+            indicatorPlaceable.place(
+                x = indicatorAreaLeft +
+                    ((indicatorAreaWidth - indicatorPlaceable.width) / 2f).roundToInt(),
+                y = contentTop,
+            )
+            iconPlaceable.place(
+                x = indicatorAreaLeft + ((indicatorAreaWidth - iconSize) / 2f).roundToInt(),
+                y = contentTop + ((pillHeight - iconSize) / 2f).roundToInt(),
+            )
+            labelPlaceable?.place(
+                x = labelLeft ?: contentLeft,
+                y = contentTop + pillHeight,
+            )
         }
     }
 }

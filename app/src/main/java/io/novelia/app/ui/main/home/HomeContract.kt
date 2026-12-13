@@ -15,6 +15,7 @@ import kotlinx.collections.immutable.toImmutableSet
 
 @Stable
 data class HomeUiState(
+    val isLoaded: Boolean = false,
     val totalReadBooks: Int = 0,
     val totalReadTimeMillis: Long = 0L,
     val todayReadTimeMillis: Long = 0L,

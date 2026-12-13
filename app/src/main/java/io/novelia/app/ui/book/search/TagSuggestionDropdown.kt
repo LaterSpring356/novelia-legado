@@ -4,7 +4,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -12,7 +11,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.novelia.app.R
 import io.novelia.app.domain.tagdict.TagDictEntry
@@ -62,21 +63,26 @@ fun TagSuggestionDropdown(
                         .padding(horizontal = 16.dp, vertical = 10.dp),
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
+                    AppText(
+                        text = entry.src,
+                        style = LegadoTheme.typography.bodyMedium,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag(TAG_DICT_SOURCE_TAG),
+                    )
+                    if (entry.dst.isNotBlank() && entry.dst != entry.src) {
                         AppText(
-                            text = entry.src,
-                            style = LegadoTheme.typography.bodyMedium,
+                            text = stringResource(R.string.tag_dict_translation, entry.dst),
+                            style = LegadoTheme.typography.bodySmall,
+                            color = LegadoTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 3,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag(TAG_DICT_TRANSLATION_TAG),
                         )
-                        if (entry.dst.isNotBlank() && entry.dst != entry.src) {
-                            AppText(
-                                text = stringResource(R.string.tag_dict_translation, entry.dst),
-                                style = LegadoTheme.typography.bodySmall,
-                                color = LegadoTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
                     }
                     if (entry.category.isNotBlank()) {
                         AppText(
@@ -90,3 +96,6 @@ fun TagSuggestionDropdown(
         }
     }
 }
+
+internal const val TAG_DICT_SOURCE_TAG = "tag-dict-source"
+internal const val TAG_DICT_TRANSLATION_TAG = "tag-dict-translation"

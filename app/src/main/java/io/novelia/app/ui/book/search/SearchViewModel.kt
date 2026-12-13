@@ -9,7 +9,8 @@ import io.novelia.app.data.novelia.api.AuthTokenProvider
 import io.novelia.app.data.novelia.api.toUserMessage
 import io.novelia.app.data.novelia.createNoveliaFavoredFolder
 import io.novelia.app.data.repository.NoveliaSearchHistoryStore
-import io.novelia.app.data.repository.SearchFilterStore
+import io.novelia.app.data.repository.SearchConfig
+import io.novelia.app.data.repository.SearchConfigStore
 import io.novelia.app.data.repository.SearchQueryPresetStore
 import io.novelia.app.data.repository.SearchRepository
 import io.novelia.app.domain.novelia.NoveliaContentKind
@@ -36,6 +37,7 @@ import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toImmutableSet
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asSharedFlow
@@ -44,12 +46,15 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import java.util.concurrent.atomic.AtomicLong
 
 class SearchViewModel(
     private val repository: NoveliaDiscoverRepository,
     private val tagDictRepository: TagDictRepository,
     private val historyStore: NoveliaSearchHistoryStore,
-    private val filterStore: SearchFilterStore,
+    private val configStore: SearchConfigStore,
     private val searchRepository: SearchRepository,
     private val shelfGateway: NoveliaShelfGateway,
     private val authTokenProvider: AuthTokenProvider,
@@ -70,6 +75,7 @@ class SearchViewModel(
     @Volatile
     private var loggedIn = false
 
+
     init {
         viewModelScope.launch {
             val sessions = authTokenProvider as? NoveliaSessionGateway
@@ -82,22 +88,8 @@ class SearchViewModel(
                         nowMillis = System.currentTimeMillis(),
                     ).hasNsfwAccess
                     val previous = _uiState.value
-                    val webFilter = if (canViewNsfw) previous.webFilter else {
-                        previous.webFilter.copy(level = previous.webFilter.level.coerceAtMost(1))
-                    }
-                    val wenkuFilter = if (canViewNsfw) previous.wenkuFilter else {
-                        previous.wenkuFilter.copy(level = previous.wenkuFilter.level.coerceAtMost(4))
-                    }
-                    _uiState.update {
-                        it.copy(
-                            canViewNsfw = canViewNsfw,
-                            webFilter = webFilter,
-                            wenkuFilter = wenkuFilter,
-                        )
-                    }
-                    if (webFilter != previous.webFilter || wenkuFilter != previous.wenkuFilter) {
-                        persistWeb(webFilter)
-                        persistWenku(wenkuFilter)
+                    _uiState.update { it.copy(canViewNsfw = canViewNsfw) }
+                    if (previous.canViewNsfw != canViewNsfw && !previous.isIdle) {
                         reloadActive()
                     }
                 }
@@ -161,7 +153,7 @@ class SearchViewModel(
             is SearchIntent.SetWenkuFilter -> {
                 val next = DiscoverWenkuFilter(intent.level)
                 _uiState.update { it.copy(wenkuFilter = next) }
-                persistWenku(next)
+                persistConfig()
                 reloadActive()
             }
             SearchIntent.ResetFilters -> resetFilters()
@@ -215,36 +207,38 @@ class SearchViewModel(
         if (initializedRoute == route) return
         initializedRoute = route
         viewModelScope.launch {
-            val persistedWeb = filterStore.loadWeb()
-            val persistedWenku = filterStore.loadWenku()
-            val snapshotWeb = if (route.fromDiscover) route.toWebFilter(persistedWeb) else persistedWeb
-            val snapshotWenku = if (route.fromDiscover) route.toWenkuFilter(persistedWenku) else persistedWenku
-            val allowedWeb = if (_uiState.value.canViewNsfw) snapshotWeb
-            else snapshotWeb.copy(level = snapshotWeb.level.coerceAtMost(1))
-            val allowedWenku = if (_uiState.value.canViewNsfw) snapshotWenku
-            else snapshotWenku.copy(level = snapshotWenku.level.coerceAtMost(4))
-            val tab = route.section ?: DiscoverSection.Web
+            val persisted = configStore.load()
+            val snapshotWeb = if (route.fromDiscover) {
+                route.toWebFilter(persisted.webFilter)
+            } else {
+                persisted.webFilter
+            }
+            val snapshotWenku = if (route.fromDiscover) {
+                route.toWenkuFilter(persisted.wenkuFilter)
+            } else {
+                persisted.wenkuFilter
+            }
+            val tab = route.section ?: persisted.activeSection
             val key = route.key?.trim().orEmpty()
             val looksAdvanced = key.any { it == '$' || it == '|' || it == '(' || it == ')' }
-            val committed = if (looksAdvanced) {
-                SearchCommittedQuery(
-                    mode = SearchEditMode.Advanced,
-                    advancedRaw = key,
-                    tab = tab,
-                )
-            } else {
-                SearchCommittedQuery(
-                    keyword = key,
-                    tab = tab,
-                )
+            val mode = when {
+                looksAdvanced -> SearchEditMode.Advanced
+                key.isNotBlank() -> SearchEditMode.Simple
+                else -> persisted.editMode
             }
+            val committed = SearchCommittedQuery(
+                mode = mode,
+                keyword = if (mode == SearchEditMode.Simple) key else "",
+                advancedRaw = if (mode == SearchEditMode.Advanced) key else "",
+                tab = tab,
+            )
             _uiState.update {
                 it.copy(
-                    draftKeyword = if (looksAdvanced) "" else key,
+                    draftKeyword = if (mode == SearchEditMode.Simple) key else "",
                     committed = committed,
-                    webFilter = allowedWeb,
-                    wenkuFilter = allowedWenku,
-                    showSuggestions = key.isBlank(),
+                    webFilter = snapshotWeb,
+                    wenkuFilter = snapshotWenku,
+                    showSuggestions = key.isBlank() && mode == SearchEditMode.Simple,
                     fromBookshelf = route.fromBookshelf,
                     showFilter = false,
                     web = SearchSectionState(),
@@ -366,6 +360,7 @@ class SearchViewModel(
                 wenku = if (committed.isEmpty) SearchSectionState() else it.wenku,
             )
         }
+        persistConfig()
         if (!committed.isEmpty) {
             viewModelScope.launch { historyStore.save(committed) }
         }
@@ -391,6 +386,7 @@ class SearchViewModel(
                 bookshelfLoading = false,
             )
         }
+        persistConfig()
         bookshelfSearchJob?.cancel()
     }
 
@@ -409,6 +405,7 @@ class SearchViewModel(
                 showSuggestions = false,
             )
         }
+        persistConfig()
     }
 
     private fun applyPreset(id: String) {
@@ -429,6 +426,7 @@ class SearchViewModel(
                 tagSuggestions = persistentListOf(),
             )
         }
+        persistConfig()
     }
 
     private fun currentQueryRaw(): String {
@@ -489,6 +487,7 @@ class SearchViewModel(
                     showSuggestions = committed.keyword.isBlank(),
                 )
             }
+            persistConfig()
             refreshTagDictUi()
             withContext(Dispatchers.Main.immediate) {
                 if (_uiState.value.fromBookshelf) searchBookshelf(committed) else reloadActive()
@@ -505,6 +504,7 @@ class SearchViewModel(
                 tagSuggestions = persistentListOf(),
             )
         }
+        persistConfig()
         viewModelScope.launch { historyStore.save(query) }
         if (_uiState.value.fromBookshelf) searchBookshelf(query) else reloadActive()
     }
@@ -513,6 +513,7 @@ class SearchViewModel(
         val state = _uiState.value
         if (state.committed.tab == section) return
         _uiState.update { it.copy(committed = it.committed.copy(tab = section), showSuggestions = false) }
+        persistConfig()
         val sectionState = if (section == DiscoverSection.Web) _uiState.value.web else _uiState.value.wenku
         if (sectionState.loadedFingerprint != _uiState.value.committed.queryFingerprint) {
             loadSection(section, refresh = false, hard = true)
@@ -531,7 +532,7 @@ class SearchViewModel(
         }.toImmutableSet()
         val filter = _uiState.value.webFilter.copy(providers = providers)
         _uiState.update { it.copy(webFilter = filter) }
-        persistWeb(filter)
+        persistConfig()
         reloadActive()
     }
 
@@ -541,7 +542,7 @@ class SearchViewModel(
         val next = all.filterNot { it in current }.ifEmpty { NoveliaProviders.DEFAULT_SELECTED.toList() }
         val filter = _uiState.value.webFilter.copy(providers = next.toImmutableSet())
         _uiState.update { it.copy(webFilter = filter) }
-        persistWeb(filter)
+        persistConfig()
         reloadActive()
     }
 
@@ -555,7 +556,7 @@ class SearchViewModel(
             wordCount = intent.wordCount ?: old.wordCount,
         )
         _uiState.update { it.copy(webFilter = next) }
-        persistWeb(next)
+        persistConfig()
         reloadActive()
     }
 
@@ -569,17 +570,24 @@ class SearchViewModel(
                 showFilter = false,
             )
         }
-        persistWeb(web)
-        persistWenku(wenku)
+        persistConfig()
         reloadActive()
     }
 
-    private fun persistWeb(filter: DiscoverWebFilter) {
-        viewModelScope.launch { filterStore.saveWeb(filter) }
+    private fun currentSearchConfig(): SearchConfig {
+        val state = _uiState.value
+        return SearchConfig(
+            webFilter = state.webFilter,
+            wenkuFilter = state.wenkuFilter,
+            activeSection = state.activeSection,
+            editMode = state.editMode,
+        )
     }
 
-    private fun persistWenku(filter: DiscoverWenkuFilter) {
-        viewModelScope.launch { filterStore.saveWenku(filter) }
+    private fun persistConfig(config: SearchConfig = currentSearchConfig()) {
+        // SearchConfigStore owns a process-scoped, conflated writer so navigating away does
+        // not cancel the last user-visible selection.
+        configStore.enqueueSave(config)
     }
 
     private fun reloadActive() {
@@ -718,24 +726,18 @@ class SearchViewModel(
 
     private fun filtersFor(section: DiscoverSection): NoveliaSearchFilters {
         return if (section == DiscoverSection.Web) {
-            val filter = _uiState.value.webFilter
+            val filter = _uiState.value.effectiveWebFilter
             NoveliaSearchFilters(
                 providers = filter.providers.joinToString(","),
                 type = filter.type.toString(),
-                level = (
-                    if (_uiState.value.canViewNsfw) filter.level
-                    else filter.level.coerceAtMost(1)
-                ).toString(),
+                level = filter.level.toString(),
                 sort = filter.sort.toString(),
                 translate = filter.translate.toString(),
                 wordCount = filter.wordCount,
             )
         } else {
             NoveliaSearchFilters(
-                wenkuLevel = (
-                    if (_uiState.value.canViewNsfw) _uiState.value.wenkuFilter.level
-                    else _uiState.value.wenkuFilter.level.coerceAtMost(4)
-                ).toString(),
+                wenkuLevel = _uiState.value.effectiveWenkuFilter.level.toString(),
             )
         }
     }

@@ -78,16 +78,6 @@ python scripts/prepare-ui-forks.py
 sdk.dir=C\:\\path\\to\\Android\\Sdk
 ```
 
-## 工程结构
-
-| 目录 | 职责 |
-| :--- | :--- |
-| `app/` | Android 应用、Compose UI、阅读器与业务逻辑 |
-| `modules/book/` | EPUB / TXT 解析 |
-| `modules/rhino/` | Rhino JavaScript 引擎封装 |
-| `modules/web/` | Vue 3 远程书架与书源编辑前端 |
-| `modules/miuix/` | 内嵌 Miuix 主题引擎源码 |
-| `scripts/` | 构建、移植与发布工具 |
 
 ## 许可证
 

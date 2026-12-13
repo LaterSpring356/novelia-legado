@@ -10,8 +10,6 @@ object Permissions {
     const val READ_CALENDAR = "android.permission.READ_CALENDAR"
     const val WRITE_CALENDAR = "android.permission.WRITE_CALENDAR"
 
-    const val CAMERA = "android.permission.CAMERA"
-
     const val READ_CONTACTS = "android.permission.READ_CONTACTS"
     const val WRITE_CONTACTS = "android.permission.WRITE_CONTACTS"
     const val GET_ACCOUNTS = "android.permission.GET_ACCOUNTS"
@@ -52,8 +50,6 @@ object Permissions {
         } else {
             arrayOf(READ_EXTERNAL_STORAGE, WRITE_EXTERNAL_STORAGE)
         }
-
-        val CAMERA = arrayOf(Permissions.CAMERA)
 
         val CALENDAR = arrayOf(READ_CALENDAR, WRITE_CALENDAR)
 

@@ -67,6 +67,7 @@ import io.novelia.app.ui.main.pager.MainPagerBottomTabBar
 import io.novelia.app.ui.main.pager.MainPagerPageChromeEffect
 import io.novelia.app.ui.widget.components.AppPullToRefresh
 import io.novelia.app.ui.widget.components.AppExtendedFloatingActionButton
+import io.novelia.app.ui.widget.components.LocalAppContentDrawsBehindBars
 import io.novelia.app.ui.widget.components.AppScaffold
 import io.novelia.app.ui.widget.components.AnimatedFabSlot
 import io.novelia.app.ui.widget.components.AppSmallCircleFab
@@ -86,6 +87,15 @@ import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
 import kotlin.math.abs
+
+internal fun needsForumBottomBarClearance(
+    isTabletLayout: Boolean,
+    pagerBottomTabsVisible: Boolean,
+    contentDrawsBehindBars: Boolean,
+    useFloatingBottomBar: Boolean,
+): Boolean = !isTabletLayout &&
+    !pagerBottomTabsVisible &&
+    (useFloatingBottomBar || contentDrawsBehindBars)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -170,6 +180,16 @@ fun NoveliaForumListScreen(
     val pagerBottomBarState = LocalMainPagerBottomBarState.current
     val pagerBottomTabsEnabled = LocalMainPagerBottomTabsEnabled.current
     val mainPageIndex = LocalMainPageIndex.current
+    val contentDrawsBehindBars = LocalAppContentDrawsBehindBars.current
+    val pagerBottomTabsVisible = pagerTopBarHost != null &&
+        pagerBottomTabsEnabled &&
+        pagerBottomBarState?.hidden != true
+    val needsMainBottomBarClearance = needsForumBottomBarClearance(
+        isTabletLayout = isTabletLayout,
+        pagerBottomTabsVisible = pagerBottomTabsVisible,
+        contentDrawsBehindBars = contentDrawsBehindBars,
+        useFloatingBottomBar = ThemeConfig.useFloatingBottomBar,
+    )
     val forumTopBarActions: @Composable RowScope.() -> Unit = {
         TopBarActionButton(
             onClick = { onNavigateToSearch(state.activeCategory.apiValue, null) },
@@ -271,14 +291,10 @@ fun NoveliaForumListScreen(
         floatingActionButton = {
             Column(
                 modifier = Modifier.padding(
-                    // 悬浮/液态底栏由 MainScreen 后绘制覆盖本页，FAB 需抬到底栏上方。
+                    // 悬浮底栏或采用后绘制栏体的主题引擎由主界面覆盖本页，FAB 需抬到底栏上方。
                     // 64dp 底栏再预留阴影与 20dp 操作间距；普通底栏也要留出独立安全间距。
                     // rail 模式没有底部导航栏，不能叠加。
-                    bottom = when {
-                        isTabletLayout -> 0.dp
-                        ThemeConfig.useFloatingBottomBar || ThemeConfig.enableBlur -> 84.dp
-                        else -> 16.dp
-                    },
+                    bottom = if (needsMainBottomBarClearance) 84.dp else 16.dp,
                 ),
                 horizontalAlignment = Alignment.End,
                 verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -333,6 +349,7 @@ fun NoveliaForumListScreen(
                     contentPadding = contentPadding,
                     listState = listStates[page],
                     isTabletLayout = isTabletLayout,
+                    needsMainBottomBarClearance = needsMainBottomBarClearance,
                     categoryState = categoryState,
                     onRefresh = {
                         viewModel.onIntent(NoveliaForumListIntent.Refresh(category))
@@ -366,6 +383,7 @@ private fun ForumCategoryPage(
     contentPadding: PaddingValues,
     listState: LazyStaggeredGridState,
     isTabletLayout: Boolean,
+    needsMainBottomBarClearance: Boolean,
     categoryState: ForumCategoryState,
     onRefresh: () -> Unit,
     onOpenArticle: (String) -> Unit,
@@ -436,6 +454,7 @@ private fun ForumCategoryPage(
                     contentPadding = contentPadding,
                     listState = listState,
                     isTabletLayout = isTabletLayout,
+                    needsMainBottomBarClearance = needsMainBottomBarClearance,
                     items = categoryState.items,
                     loadingMore = categoryState.loading && !categoryState.refreshing,
                     appendError = categoryState.appendError,
@@ -453,6 +472,7 @@ private fun ForumArticleList(
     contentPadding: PaddingValues,
     listState: LazyStaggeredGridState,
     isTabletLayout: Boolean,
+    needsMainBottomBarClearance: Boolean,
     items: List<ForumArticle>,
     loadingMore: Boolean,
     appendError: String?,
@@ -498,7 +518,7 @@ private fun ForumArticleList(
                 start = 16.dp,
                 end = 16.dp,
                 top = contentPadding.calculateTopPadding() + 8.dp,
-                bottom = if (ThemeConfig.useFloatingBottomBar || ThemeConfig.enableBlur) {
+                bottom = if (needsMainBottomBarClearance) {
                     120.dp + contentPadding.calculateBottomPadding()
                 } else {
                     16.dp + contentPadding.calculateBottomPadding()

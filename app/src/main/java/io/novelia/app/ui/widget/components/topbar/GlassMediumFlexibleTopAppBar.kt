@@ -196,6 +196,7 @@ fun GlassMediumFlexibleTopAppBar(
             scrollBehavior = miuixBehavior,
             navigationIcon = resolvedNavigationIcon,
             actions = actions,
+            onTitleClick = onTitleClick,
             bottomContent = { if (bottomContent != null) Column(content = bottomContent) },
         ) {
             MiuixBlurredTopBar(
@@ -212,6 +213,7 @@ fun GlassMediumFlexibleTopAppBar(
                         color = Color.Transparent,
                         defaultWindowInsetsPadding = false,
                         scrollBehavior = miuixBehavior,
+                        onTitleClick = onTitleClick,
                     )
                     bottomContent?.invoke(this)
                 }

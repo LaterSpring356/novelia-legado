@@ -36,15 +36,15 @@ import splitties.init.injectAsAppCtx
 @RunWith(RobolectricTestRunner::class)
 @Config(application = Application::class, sdk = [35])
 class ReadAloudStopServiceTest {
-    private lateinit var previousServiceClass: Class<*>
+    private var previousServiceClass: Class<*>? = null
 
     @Before
     fun setUp() {
         RuntimeEnvironment.getApplication().injectAsAppCtx()
-        val serviceClassField = ReadAloud::class.java.getDeclaredField("aloudClass").apply {
+        val serviceClassField = ReadAloud::class.java.getDeclaredField("selectedAloudClass").apply {
             isAccessible = true
         }
-        previousServiceClass = serviceClassField.get(ReadAloud) as Class<*>
+        previousServiceClass = serviceClassField.get(ReadAloud) as Class<*>?
         ReadAloud.bookSession.adopt(
             ReadAloudBookSession.Snapshot(
                 book = Book(bookUrl = "test://read-aloud", name = "Test"),
@@ -63,7 +63,7 @@ class ReadAloudStopServiceTest {
 
     @After
     fun tearDown() {
-        ReadAloud::class.java.getDeclaredField("aloudClass").apply {
+        ReadAloud::class.java.getDeclaredField("selectedAloudClass").apply {
             isAccessible = true
             set(ReadAloud, previousServiceClass)
         }
@@ -123,7 +123,7 @@ class ReadAloudStopServiceTest {
         setServiceFlag("isRun", false)
 
         ReadAloud.play(context, play = false, pageIndex = 4, startPos = 27, fromReader = false)
-        shadowOf(Looper.getMainLooper()).idle()
+        awaitMainUntil { context.foregroundServices.isNotEmpty() }
 
         assertTrue(context.startedServices.isEmpty())
         assertPlayIntent(context.foregroundServices.single())
@@ -134,7 +134,7 @@ class ReadAloudStopServiceTest {
         val context = RecordingContext(RuntimeEnvironment.getApplication())
 
         ReadAloud.play(context, play = false, pageIndex = 4, startPos = 27, fromReader = false)
-        shadowOf(Looper.getMainLooper()).idle()
+        awaitMainUntil { context.startedServices.isNotEmpty() }
 
         assertTrue(context.foregroundServices.isEmpty())
         assertPlayIntent(context.startedServices.single())
@@ -145,10 +145,10 @@ class ReadAloudStopServiceTest {
         val context = RecordingContext(RuntimeEnvironment.getApplication())
 
         ReadAloud.play(context, pageIndex = 0, fromReader = false)
-        shadowOf(Looper.getMainLooper()).idle()
+        awaitMainUntil { context.startedServices.isNotEmpty() }
         ReadAloud.stop(context)
         ReadAloud.play(context, pageIndex = 1, fromReader = false)
-        shadowOf(Looper.getMainLooper()).idle()
+        awaitMainUntil { context.foregroundServices.isNotEmpty() }
 
         assertEquals(1, context.startedServices.size)
         assertEquals(IntentAction.play, context.startedServices.single().action)
@@ -165,6 +165,17 @@ class ReadAloudStopServiceTest {
         ReadAloud.nextParagraph(context)
         ReadAloud.upTtsSpeechRate(context)
         ReadAloud.setTimer(context, 15)
+    }
+
+    private fun awaitMainUntil(timeoutMs: Long = 2_000L, condition: () -> Boolean) {
+        val deadline = System.nanoTime() + timeoutMs * 1_000_000L
+        while (System.nanoTime() < deadline) {
+            shadowOf(Looper.getMainLooper()).idle()
+            if (condition()) return
+            Thread.sleep(10L)
+        }
+        shadowOf(Looper.getMainLooper()).idle()
+        assertTrue("Timed out waiting for asynchronous read-aloud state", condition())
     }
 
     private fun assertPlayIntent(intent: Intent) {

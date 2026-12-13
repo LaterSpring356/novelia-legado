@@ -121,6 +121,7 @@ import io.novelia.app.feature.reader.core.model.emphasisUnderlineRunsFor
 import io.novelia.app.feature.reader.core.model.textBackgroundRuns
 import io.novelia.app.feature.reader.core.navigation.ReaderPageNavigator
 import io.novelia.app.feature.reader.core.navigation.ReaderReadAnchor
+import io.novelia.app.feature.reader.core.navigation.ReaderScrollAnchorFeedbackPolicy
 import io.novelia.app.feature.reader.core.navigation.ReaderScrollAnchorResolver
 import io.novelia.app.feature.reader.core.readaloud.ReaderVisibleTextPosition
 import io.novelia.app.feature.reader.core.readaloud.ReaderVisibleTextPositionPolicy
@@ -376,6 +377,9 @@ fun ReaderCanvasSurface(
     val scrollOffsetState = remember { mutableFloatStateOf(0f) }
     var scrollOffset by scrollOffsetState
     var lastReportedScrollAnchor by remember { mutableStateOf<ReaderReadAnchor?>(null) }
+    var lastRestorePageId by remember { mutableStateOf(current.id) }
+    var lastRestoreLayoutRevision by remember { mutableLongStateOf(current.layoutRevision) }
+    var lastRestoreTransitionMode by remember { mutableStateOf(transitionMode) }
     var scrollAnchorReady by remember { mutableStateOf(false) }
     val latestOnScrollAnchorChanged by rememberUpdatedState(onScrollAnchorChanged)
     val latestVisibleBodyTextPosition by rememberUpdatedState {
@@ -846,17 +850,38 @@ fun ReaderCanvasSurface(
         }
         val ownCrossing = scrollOwnCrossing
         scrollOwnCrossing = false
-        if (transitionMode != ReaderTransitionMode.SCROLL) {
-            scrollOffset = 0f
-            scrollAnchorReady = false
-        } else if (!ownCrossing) {
-            val resolvedOffset = savedScrollAnchor?.let {
-                ReaderScrollAnchorResolver.offsetForPosition(currentPageWindow(), it)
+        val restoreContextChanged =
+            lastRestorePageId != current.id ||
+                lastRestoreLayoutRevision != current.layoutRevision ||
+                lastRestoreTransitionMode != transitionMode
+        lastRestorePageId = current.id
+        lastRestoreLayoutRevision = current.layoutRevision
+        lastRestoreTransitionMode = transitionMode
+        // A live scroll report updates savedScrollAnchor, which recomposes the host. Only an
+        // external page/layout/mode change may clear the echo marker; own crossings keep it.
+        if (restoreContextChanged && !ownCrossing) {
+            lastReportedScrollAnchor = null
+        }
+        when {
+            transitionMode != ReaderTransitionMode.SCROLL -> {
+                scrollOffset = 0f
+                scrollAnchorReady = false
             }
-            scrollOffset = resolvedOffset ?: 0f
-            scrollAnchorReady = resolvedOffset != null
-        } else {
-            scrollAnchorReady = true
+
+            ownCrossing -> scrollAnchorReady = true
+
+            ReaderScrollAnchorFeedbackPolicy.isOwnEcho(
+                savedScrollAnchor,
+                lastReportedScrollAnchor,
+            ) -> scrollAnchorReady = true
+
+            else -> {
+                val resolvedOffset = savedScrollAnchor?.let {
+                    ReaderScrollAnchorResolver.offsetForPosition(currentPageWindow(), it)
+                }
+                scrollOffset = resolvedOffset ?: 0f
+                scrollAnchorReady = resolvedOffset != null
+            }
         }
         if (pendingTurnOrigin != null && pendingTurnOrigin != current.id) {
             pageMotionJob?.cancel()

@@ -18,7 +18,6 @@ import androidx.core.graphics.drawable.toDrawable
 import androidx.core.graphics.scale
 import androidx.core.view.WindowCompat
 import androidx.viewbinding.ViewBinding
-import com.google.android.material.appbar.AppBarLayout
 import com.google.android.material.color.DynamicColors
 import com.google.android.material.color.DynamicColorsOptions
 import io.novelia.app.R
@@ -103,7 +102,6 @@ abstract class BaseActivity<VB : ViewBinding>(
         //setupSystemBar()
         setContentView(binding.root)
         upBackgroundImage()
-        findViewById<AppBarLayout>(R.id.title_bar)
         //?.onMultiWindowModeChanged(isInMultiWindowMode, fullScreen)
 
 

@@ -55,6 +55,10 @@ class BaselineProfileGenerator {
             swipeList()
             clickIfPresent("nav_forum")
             swipeList()
+            clickIfPresent("nav_bookshelf")
+            device.wait(Until.hasObject(By.desc("bookshelf_list")), 10_000)
+            swipeList()
+            clickIfPresent("nav_my")
             device.waitForIdle()
         }
     }

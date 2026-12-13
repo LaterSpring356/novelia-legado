@@ -36,6 +36,8 @@ import io.novelia.app.feature.reader.core.readaloud.isBlankReadAloudUnit
 import io.novelia.app.feature.reader.core.readaloud.readAloudSpeechText
 import io.novelia.app.help.book.BookHelp
 import io.novelia.app.help.book.ContentProcessor
+import io.novelia.app.help.readaloud.effect.VoiceEffectAudio
+import io.novelia.app.help.readaloud.effect.VoiceEffectStore
 import io.novelia.app.help.readaloud.playback.PlaybackSpeedLimits
 import io.novelia.app.help.coroutine.Coroutine
 import io.novelia.app.help.exoplayer.InputStreamDataSource
@@ -80,6 +82,7 @@ class HttpReadAloudService : BaseReadAloudService(),
     private val exoPlayer: ExoPlayer by lazy {
         ExoPlayer.Builder(this).build()
     }
+    private val voiceEffectAudio = VoiceEffectAudio()
 
     // 改为外部存储
     private val ttsFolderPath: String by lazy {
@@ -128,6 +131,7 @@ class HttpReadAloudService : BaseReadAloudService(),
     override fun onDestroy() {
         super.onDestroy()
         downloadTask?.cancel()
+        voiceEffectAudio.release()
         exoPlayer.release()
         cache.release()
         Coroutine.async {
@@ -726,6 +730,7 @@ class HttpReadAloudService : BaseReadAloudService(),
             Player.STATE_READY -> {
                 // 准备好
                 if (pause) return
+                applyActiveVoiceEffect()
                 exoPlayer.play()
                 upPlayPos()
             }
@@ -753,12 +758,29 @@ class HttpReadAloudService : BaseReadAloudService(),
         }
     }
 
+    override fun onAudioSessionIdChanged(audioSessionId: Int) {
+        voiceEffectAudio.attach(audioSessionId)
+    }
+
+    private fun applyActiveVoiceEffect() {
+        Coroutine.async { VoiceEffectStore.refresh() }
+        val preset = VoiceEffectStore.activePreset()
+        exoPlayer.playbackParameters = VoiceEffectAudio.parameters(
+            preset = preset,
+            baseSpeed = 1f,
+            maxSpeed = PlaybackSpeedLimits.EXOPLAYER_MAX,
+        )
+        voiceEffectAudio.attach(exoPlayer.audioSessionId)
+        voiceEffectAudio.apply(preset)
+    }
+
     override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
         if (!isRun || isPreparing || !isPlaybackCurrent || mediaItem?.mediaId != queueGeneration.toString()) return
         if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED) return
         if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) {
             playErrorNo = 0
         }
+        applyActiveVoiceEffect()
         updateNextPos()
         upPlayPos()
         upMediaMetadata(showContent = true)

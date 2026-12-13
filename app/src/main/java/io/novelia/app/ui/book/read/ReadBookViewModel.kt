@@ -2063,7 +2063,15 @@ class ReadBookViewModel(
             }
         }
         viewModelScope.launch {
+            ReadAloud.idleExoPlayerChain.collect {
+                _uiState.update { current ->
+                    current.copy(readAloudMaxPlaybackSpeed = ReadAloud.maxPlaybackSpeed)
+                }
+            }
+        }
+        viewModelScope.launch {
             readAloudSettingsRepository.preferences.collect { prefs ->
+                ReadAloud.requestIdlePlaybackChainResolution()
                 _uiState.update {
                     it.copy(
                         readAloudIgnoreAudioFocus = prefs.ignoreAudioFocus,

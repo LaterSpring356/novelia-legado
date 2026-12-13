@@ -8,7 +8,9 @@ import io.novelia.app.feature.reader.core.model.ReaderPageWindow
 import io.novelia.app.feature.reader.core.model.ReaderRect
 import io.novelia.app.feature.reader.core.model.ReaderTextStyle
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ReaderReadAnchorTest {
@@ -74,6 +76,29 @@ class ReaderReadAnchorTest {
         assertNull(ReaderScrollAnchorResolver.offsetForPosition(window, ReaderReadAnchor(2, 0)))
     }
 
+    @Test
+    fun recognizesOnlyMatchingSavedAnchorAsOwnEcho() {
+        val reported = ReaderReadAnchor(chapterIndex = 2, chapterPosition = 15)
+
+        assertTrue(
+            ReaderScrollAnchorFeedbackPolicy.isOwnEcho(
+                saved = reported,
+                lastReported = reported,
+            ),
+        )
+        assertFalse(
+            ReaderScrollAnchorFeedbackPolicy.isOwnEcho(
+                saved = ReaderReadAnchor(chapterIndex = 2, chapterPosition = 18),
+                lastReported = reported,
+            ),
+        )
+        assertFalse(
+            ReaderScrollAnchorFeedbackPolicy.isOwnEcho(
+                saved = null,
+                lastReported = null,
+            ),
+        )
+    }
     private fun page(
         elements: List<ReaderElement> = listOf(
             text(top = 0f, start = 0, value = "标题", emphasized = true),

@@ -77,7 +77,6 @@ viewpager2 = "1.1.0"
 webkit = "1.16.0"
 collection = "1.6.0"
 
-zxingLite = "3.4.1"
 
 koin-bom = "4.2.1"
 biometricKtx = "1.1.0"
@@ -219,7 +218,6 @@ liveeventbus = { module = "com.github.michaellee123:LiveEventBus", version.ref =
 material = { module = "com.google.android.material:material", version.ref = "material" }
 
 mozilla-rhino = { module = "org.mozilla:rhino", version.ref = "rhino" }
-zxing-lite = { module = "com.github.jenly1314:zxing-lite", version.ref = "zxingLite" }
 
 reorderable = { module = "sh.calvin.reorderable:reorderable", version.ref = "reorderable" }
 

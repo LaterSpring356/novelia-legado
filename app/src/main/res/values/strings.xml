@@ -156,10 +156,8 @@
     <string name="offline_cache_t">Offline cache</string>
     <string name="offline_cache_s">Cache the selected chapter(s) to Storage</string>
     <string name="change_origin">Change Origin</string>
-    <string name="about_description">Novelia reader</string>
-    <string name="app_share_description">
-        Legado (YueDu 3.0) download link：\n https://github.com/gedoor/legado/releases
-    </string>
+    <string name="about_description">Novelia reader, based on Legado and the HapeLee MD3 branch.</string>
+    <string name="app_share_description">Novelia reader, based on Legado and HapeLee/legado-with-MD3. https://github.com/LaterSpring356/novelia-legado</string>
     <string name="version_name">Version %s</string>
     <string name="pt_background_verification">Background-verification</string>
     <string name="ps_background_verification">You can operate freely when verifying the book source</string>
@@ -271,7 +269,6 @@
     <string name="paste_source">Paste source</string>
     <string name="source_rule_s">Source rules description</string>
     <string name="check_update">Check for Updates</string>
-    <string name="camera_scan">Scan QR code</string>
     <string name="scan_image">Scan local images</string>
     <string name="rule_summary">Rules description</string>
     <string name="share">Share</string>
@@ -596,9 +593,7 @@
 
     <string name="source_http_header">HTTP Header</string>
     <string name="debug_source">Debug source</string>
-    <string name="import_by_qr_code">Import from QR code</string>
     <string name="share_selected_source">Share selected sources</string>
-    <string name="scan_qr_code">Scan QR code</string>
     <string name="click_on_selected_show_menu">Tap to display menu when selected </string>
     <string name="theme">Theme</string>
     <string name="theme_mode">Theme mode</string>
@@ -631,7 +626,6 @@
     <string name="sure_del_any">Are you sure to delete %s?</string>
     <string name="sure_del_all_book">Are you sure to delete all books？</string>
     <string name="sure_del_download_book">Do you want to delete the downloaded book chapters at the same time?</string>
-    <string name="qr_per">Scan QR code requires Camera permissions</string>
     <string name="aloud_can_not_auto_page">Speech is running, cannot turn pages automatically</string>
     <string name="input_charset">Input encoding</string>
     <string name="text_chapter_list_rule">Txt Chapters Regex</string>
@@ -675,7 +669,6 @@
 
     <string name="e_ink_mode">E-Ink mode</string>
     <string name="e_ink_mode_detail">Remove animations and optimize the experience of using E-paper books</string>
-    <string name="qr_share">QR code sharing</string>
     <string name="str_share">Strings sharing</string>
     <string name="please_grant_storage_permission">Please grant Storage Permission</string>
     <string name="fast_rewind">Speed down</string>
@@ -770,7 +763,6 @@
     <string name="prev_sentence">Prior sentence</string>
     <string name="next_sentence">Next sentence</string>
     <string name="other_folder">Other folder</string>
-    <string name="text_too_long_qr_error">There are too many words to create a QR code</string>
     <string name="share_rss_source">RSS sources sharing</string>
     <string name="share_book_source">Book sources sharing</string>
     <string name="auto_dark_mode">Automatic switching dark mode</string>
@@ -873,7 +865,6 @@
     <string name="toc_updateing">Updating Chapters</string>
     <string name="media_button_on_exit_title">Headset Buttons Always Available</string>
     <string name="media_button_on_exit_summary">Headset buttons are available even exit the app.</string>
-    <string name="contributors">Contributors</string>
     <string name="contact">Contact</string>
     <string name="license">License</string>
     <string name="other">More Settings</string>
@@ -933,7 +924,6 @@
     <string name="alipay_red_envelope_qr_code">AliPay red envelope QR code</string>
     <string name="alipay_payment_qr_code">AliPay QR code</string>
     <string name="qq_collection_qr_code">QQ Collection QR code</string>
-    <string name="contributors_summary">gedoor,Invinciblelee,Xwite etc. Checking in github for details</string>
     <string name="clear_unfavorited_wenku">清除未收藏文库</string>
     <string name="clear_unfavorited_wenku_summary">删除未上架的文库临时书及其分卷缓存，已收藏作品不受影响</string>
     <string name="cache_manage_search">Search cache</string>
@@ -1720,6 +1710,14 @@
     <string name="about_new_version">Latest Version</string>
     <string name="about_update_channel">Release Channel</string>
     <string name="about_update_action">Download Update</string>
+    <string name="about_updates">Updates</string>
+    <string name="about_update_notes">Update notes</string>
+    <string name="about_release_stable">Stable</string>
+    <string name="about_release_prerelease">Pre-release</string>
+    <string name="about_release_page">GitHub Releases</string>
+    <string name="about_up_to_date">Up to date</string>
+    <string name="about_update_failed">Update check failed</string>
+    <string name="about_update_failed_detail">Update check failed: %1$s</string>
     <string name="about_backup_dir_not_set">Set a backup directory first</string>
     <string name="about_log_recording_disabled">Log recording is off. Turn it on in Other Settings first.</string>
     <string name="about_saved_to_backup_dir">Saved to backup folder</string>
@@ -2693,7 +2691,6 @@
     <string name="search_query_preset_insert_exclude">Exclude</string>
     <string name="search_query_preset_dict_section">Tag dictionary</string>
     <string name="bookmark_added">Bookmark added</string>
-    <string name="bookmark_removed">Bookmark removed</string>
     <string name="bookmark_badge">Bookmark badge</string>
     <string name="bookmark_badge_default">Default</string>
     <string name="bookmark_badge_custom">Custom image</string>
@@ -2990,4 +2987,44 @@
     <string name="cache_maintenance_private_locked">Unlock the private book before restoring its cache</string>
     <string name="export_integrity_invalid_file">The %1$s file failed integrity validation.</string>
     <string name="export_integrity_warning">Incomplete chapters: %1$d; missing cached images: %2$d.</string>
+    <string name="voice_effect_title">Voice Effect</string>
+    <string name="voice_effect_off">Off (Original Voice)</string>
+    <string name="voice_effect_active_tag">Active</string>
+    <string name="voice_effect_create">New Preset</string>
+    <string name="voice_effect_edit">Edit Preset</string>
+    <string name="voice_effect_name">Preset Name</string>
+    <string name="voice_effect_name_empty">Preset name cannot be empty</string>
+    <string name="voice_effect_pitch">Pitch</string>
+    <string name="voice_effect_speed">Speed</string>
+    <string name="voice_effect_reverb">Reverb</string>
+    <string name="voice_effect_reverb_none">None</string>
+    <string name="voice_effect_reverb_small_room">Small Room</string>
+    <string name="voice_effect_reverb_medium_room">Medium Room</string>
+    <string name="voice_effect_reverb_large_room">Large Room</string>
+    <string name="voice_effect_reverb_medium_hall">Medium Hall</string>
+    <string name="voice_effect_reverb_large_hall">Large Hall</string>
+    <string name="voice_effect_reverb_plate">Plate</string>
+    <string name="voice_effect_metal">Metallic / Robot</string>
+    <string name="voice_effect_session_dropped_suffix">Reverb/Metal unavailable on System TTS</string>
+    <string name="voice_effect_saved">Preset saved</string>
+    <string name="voice_effect_restored">Built-in presets restored</string>
+    <string name="voice_effect_restore_builtins">Restore Built-ins</string>
+    <string name="voice_effect_delete_title">Delete Preset</string>
+    <string name="voice_effect_delete_confirm">Delete voice effect preset "%1$s"?</string>
+    <string name="voice_effect_import_export">Import / Export</string>
+    <string name="voice_effect_import">Import Presets (JSON)</string>
+    <string name="voice_effect_export">Export Presets (JSON)</string>
+    <string name="voice_effect_imported">Imported %1$d presets</string>
+    <string name="voice_effect_import_failed">Import failed or invalid JSON</string>
+    <string name="voice_effect_exported">Presets exported</string>
+    <string name="cast_narrator">Narrator</string>
+    <string name="cast_hub_title">Multi-Role Cast &amp; BGM</string>
+    <string name="cast_hub_add">Add Item</string>
+    <string name="cast_hub_saved">Saved</string>
+    <string name="cast_tab_voice_pools">Voice Pools</string>
+    <string name="cast_tab_regex_rules">Regex Rules</string>
+    <string name="cast_tab_characters">Characters</string>
+    <string name="cast_tab_bgm_pools">BGM Pools</string>
+    <string name="cast_voice_pool_desc">Multi-role voice pool</string>
+    <string name="cast_regex_pattern">Regex Pattern</string>
 </resources>

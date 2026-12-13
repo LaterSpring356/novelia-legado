@@ -4,9 +4,22 @@ import androidx.compose.runtime.Stable
 import io.novelia.app.utils.FileDoc
 
 @Stable
+data class AboutReleaseUi(
+    val tagName: String,
+    val title: String,
+    val notes: String,
+    val htmlUrl: String,
+    val prerelease: Boolean,
+)
+
+@Stable
 data class AboutUiState(
     val sheet: AboutSheet = AboutSheet.None,
     val crashLogFiles: List<FileDoc> = emptyList(),
+    val latestRelease: AboutReleaseUi? = null,
+    val updateAvailable: Boolean = false,
+    val checkingUpdate: Boolean = false,
+    val updateCheckFailed: Boolean = false,
 )
 
 sealed interface AboutSheet {
@@ -17,6 +30,9 @@ sealed interface AboutSheet {
 
 sealed interface AboutIntent {
     data object DismissSheet : AboutIntent
+    data object CheckUpdate : AboutIntent
+    data object OpenRelease : AboutIntent
+    data object ShowUpdateNotes : AboutIntent
     data class ShowMdFile(val title: String, val fileName: String) : AboutIntent
     data object ShowCrashLogs : AboutIntent
     data object OpenSourceCode : AboutIntent

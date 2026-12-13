@@ -106,6 +106,10 @@ internal fun ReadAloudPlayerSheets(state: ReadAloudPlayerUiState, onIntent: (Rea
                     checked = state.mediaButtonPerNext, onCheckedChange = { onIntent(ReadAloudPlayerIntent.MediaButtonPerNext(it)) })
                 TinyClickableSettingItem(title = stringResource(R.string.sys_tts_config),
                     onClick = { onIntent(ReadAloudPlayerIntent.OpenSystemSettings) })
+                TinyClickableSettingItem(title = stringResource(R.string.voice_effect_title),
+                    onClick = { onIntent(ReadAloudPlayerIntent.OpenVoiceEffect) })
+                TinyClickableSettingItem(title = stringResource(R.string.cast_hub_title),
+                    onClick = { onIntent(ReadAloudPlayerIntent.OpenCastHub) })
                 TinyClickableSettingItem(title = stringResource(R.string.tts_cache_manage),
                     onClick = { onIntent(ReadAloudPlayerIntent.OpenCache) })
             }

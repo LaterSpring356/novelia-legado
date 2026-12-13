@@ -25,7 +25,11 @@ class NoveliaContentRepositoryImpl(
         providerId: String,
         novelId: String,
     ): NoveliaWebNovelDetail {
-        val response = httpClient.getText("novel/$providerId/$novelId")
+        val response = httpClient.getText(
+            path = "novel/$providerId/$novelId",
+            allowAnonymousFallback = true,
+            retryTransient = true,
+        )
         val dto = json.decodeFromString(WebNovelDetailDto.serializer(), response)
         return NoveliaWebNovelDetail(
             titleJp = dto.titleJp.orEmpty(),
@@ -76,7 +80,11 @@ class NoveliaContentRepositoryImpl(
     }
 
     override suspend fun getWenkuDetail(novelId: String): NoveliaWenkuDetail {
-        val response = httpClient.getText("wenku/$novelId")
+        val response = httpClient.getText(
+            path = "wenku/$novelId",
+            allowAnonymousFallback = true,
+            retryTransient = true,
+        )
         val dto = json.decodeFromString(WenkuDetailDto.serializer(), response)
         // volumeZh 是中文上传文件名列表，不是 progress；译源计数只看 volumeJp
         return NoveliaWenkuDetail(

@@ -3,6 +3,8 @@
 package io.novelia.app.constant
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class NoveliaComplianceTest {
@@ -34,5 +36,21 @@ class NoveliaComplianceTest {
             "",
             NoveliaCompliance.sourceCodeUrl("", "3.27.0"),
         )
+    }
+
+    @Test
+    fun `release feed and semantic version comparison use the product line`() {
+        assertEquals(
+            "https://github.com/example/novelia/releases",
+            NoveliaCompliance.releasesUrl(repository),
+        )
+        assertTrue(NoveliaCompliance.isNewerVersion("0.1.0-beta.12", "0.1.0-beta.11"))
+        assertTrue(NoveliaCompliance.isNewerVersion("0.1.0", "0.1.0-beta.12"))
+        assertTrue(NoveliaCompliance.isNewerVersion("0.2.0-beta.1", "0.1.9"))
+        assertFalse(NoveliaCompliance.isNewerVersion("0.1.0-beta.11", "0.1.0-beta.11"))
+        assertFalse(NoveliaCompliance.isNewerVersion("0.1.0-beta.10", "0.1.0-beta.11"))
+        assertFalse(NoveliaCompliance.isNewerVersion("0.0.9", "0.1.0-beta.11"))
+        assertFalse(NoveliaCompliance.isNewerVersion("0.1.0", "0.1.0_debug"))
+        assertFalse(NoveliaCompliance.isNewerVersion("not-a-release", "0.1.0"))
     }
 }

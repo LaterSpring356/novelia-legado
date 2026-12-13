@@ -43,6 +43,8 @@ fun ReadAloudPlayerMorphHost(
     onRestore: () -> Unit,
     onOpenClassic: (String) -> Unit,
     onOpenCache: () -> Unit = {},
+    onOpenVoiceEffect: () -> Unit = {},
+    onOpenCastHub: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -76,6 +78,20 @@ fun ReadAloudPlayerMorphHost(
                     morph.animateTo(0f)
                     currentDismiss()
                     onOpenCache()
+                }
+                ReadAloudPlayerEffect.OpenVoiceEffect -> {
+                    if (settingsReturnBook != null) return@collect
+                    currentOnIntent(ReadAloudPlayerIntent.DismissSheet)
+                    morph.animateTo(0f)
+                    currentDismiss()
+                    onOpenVoiceEffect()
+                }
+                ReadAloudPlayerEffect.OpenCastHub -> {
+                    if (settingsReturnBook != null) return@collect
+                    currentOnIntent(ReadAloudPlayerIntent.DismissSheet)
+                    morph.animateTo(0f)
+                    currentDismiss()
+                    onOpenCastHub()
                 }
                 ReadAloudPlayerEffect.OpenSystemSettings -> {
                     if (settingsReturnBook != null) return@collect

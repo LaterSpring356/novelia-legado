@@ -10,6 +10,20 @@ data class ReaderReadAnchor(
     val chapterPosition: Int,
 )
 
+/**
+ * Distinguishes a live scroll-position report from an externally requested restore.
+ *
+ * The scroll reader writes the first visible body anchor back to the host. Without this
+ * guard the same anchor immediately re-enters the restore effect and snaps an arbitrary
+ * in-line scroll offset to the line top.
+ */
+object ReaderScrollAnchorFeedbackPolicy {
+    fun isOwnEcho(
+        saved: ReaderReadAnchor?,
+        lastReported: ReaderReadAnchor?,
+    ): Boolean = saved != null && saved == lastReported
+}
+
 /** Resolves a chapter-local character anchor to the scroll offset that puts it at the viewport top. */
 object ReaderScrollAnchorResolver {
     fun offsetForPosition(

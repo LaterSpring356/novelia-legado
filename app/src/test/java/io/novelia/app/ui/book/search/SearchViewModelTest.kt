@@ -4,7 +4,8 @@ import io.novelia.app.data.novelia.api.AuthTokenProvider
 import io.novelia.app.data.entities.SearchBook
 import io.novelia.app.data.entities.SearchKeyword
 import io.novelia.app.data.repository.MemoryNoveliaSearchHistoryStore
-import io.novelia.app.data.repository.MemorySearchFilterStore
+import io.novelia.app.data.repository.MemorySearchConfigStore
+import io.novelia.app.data.repository.SearchConfig
 import io.novelia.app.data.repository.MemorySearchQueryPresetStore
 import io.novelia.app.data.repository.SearchQueryPresetStore
 import io.novelia.app.data.repository.SearchRepository
@@ -18,6 +19,10 @@ import io.novelia.app.domain.novelia.NoveliaContentKind
 import io.novelia.app.domain.novelia.NoveliaDiscoverRepository
 import io.novelia.app.domain.novelia.NoveliaPage
 import io.novelia.app.domain.novelia.NoveliaSearchFilters
+import io.novelia.app.domain.novelia.NoveliaSession
+import io.novelia.app.domain.novelia.NoveliaSessionGateway
+import io.novelia.app.domain.novelia.NoveliaUser
+import io.novelia.app.domain.novelia.NoveliaUserRole
 import io.novelia.app.domain.novelia.NoveliaShelfGateway
 import io.novelia.app.domain.search.SearchCommittedQuery
 import io.novelia.app.domain.search.SearchEditMode
@@ -27,9 +32,13 @@ import io.novelia.app.domain.tagdict.TagDictEntry
 import io.novelia.app.domain.tagdict.TagDictRepository
 import io.novelia.app.ui.main.MainRouteSearch
 import io.novelia.app.ui.main.novelia.discover.DiscoverSection
+import io.novelia.app.ui.main.novelia.discover.DiscoverWebFilter
+import io.novelia.app.ui.main.novelia.discover.DiscoverWenkuFilter
+import kotlinx.collections.immutable.toImmutableSet
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -48,8 +57,8 @@ class SearchViewModelTest {
     @Test
     fun `word filter carries from discover into requests persistence and reset`() = runTest(dispatcher) {
         val filters = mutableListOf<NoveliaSearchFilters>()
-        val store = MemorySearchFilterStore()
-        val vm = viewModel(filterStore = store, onFilters = { filters += it }) { kind, _, query -> page(kind, query) }
+        val store = MemorySearchConfigStore()
+        val vm = viewModel(configStore = store, onFilters = { filters += it }) { kind, _, query -> page(kind, query) }
         vm.onIntent(SearchIntent.Initialize(MainRouteSearch(
             key = "test", fromDiscover = true,
             webWordCount = io.novelia.app.domain.novelia.NoveliaWordCountFilter.From100KTo500K,
@@ -59,11 +68,11 @@ class SearchViewModelTest {
         vm.onIntent(SearchIntent.SetWebFilter(wordCount = io.novelia.app.domain.novelia.NoveliaWordCountFilter.Above1M))
         advanceUntilIdle()
         assertEquals(io.novelia.app.domain.novelia.NoveliaWordCountFilter.Above1M, filters.last().wordCount)
-        assertEquals(io.novelia.app.domain.novelia.NoveliaWordCountFilter.Above1M, store.web.wordCount)
+        assertEquals(io.novelia.app.domain.novelia.NoveliaWordCountFilter.Above1M, store.config.webFilter.wordCount)
         vm.onIntent(SearchIntent.ResetFilters)
         advanceUntilIdle()
         assertEquals(io.novelia.app.domain.novelia.NoveliaWordCountFilter.Any, filters.last().wordCount)
-        assertEquals(io.novelia.app.domain.novelia.NoveliaWordCountFilter.Any, store.web.wordCount)
+        assertEquals(io.novelia.app.domain.novelia.NoveliaWordCountFilter.Any, store.config.webFilter.wordCount)
     }
 
     @Test
@@ -119,7 +128,7 @@ class SearchViewModelTest {
             },
             tagDictRepository = TagDictRepository(dao),
             historyStore = MemoryNoveliaSearchHistoryStore(),
-            filterStore = MemorySearchFilterStore(),
+            configStore = MemorySearchConfigStore(),
             shelfGateway = NoOpShelfGateway,
             authTokenProvider = AuthTokenProvider { "token" },
             presetStore = MemorySearchQueryPresetStore(),
@@ -311,8 +320,8 @@ class SearchViewModelTest {
 
     @Test
     fun `fromDiscover snapshot does not persist filters`() = runTest(dispatcher) {
-        val filters = MemorySearchFilterStore()
-        val viewModel = viewModel(filterStore = filters) { kind, _, query -> page(kind, query) }
+        val store = MemorySearchConfigStore()
+        val viewModel = viewModel(configStore = store) { kind, _, query -> page(kind, query) }
         viewModel.onIntent(
             SearchIntent.Initialize(
                 MainRouteSearch(
@@ -324,10 +333,10 @@ class SearchViewModelTest {
             )
         )
         advanceUntilIdle()
-        assertEquals(1, viewModel.uiState.value.webFilter.level)
-        assertEquals(4, viewModel.uiState.value.wenkuFilter.level)
-        assertEquals(DiscoverWebFilterDefaultLevel, filters.web.level)
-        assertEquals(0, filters.wenku.level)
+        assertEquals(2, viewModel.uiState.value.webFilter.level)
+        assertEquals(6, viewModel.uiState.value.wenkuFilter.level)
+        assertEquals(DiscoverWebFilterDefaultLevel, store.config.webFilter.level)
+        assertEquals(0, store.config.wenkuFilter.level)
     }
 
     @Test
@@ -369,13 +378,106 @@ class SearchViewModelTest {
         assertTrue(discoverQueries.isEmpty())
     }
 
+    @Test
+    fun `complete search config survives view model recreation`() = runTest(dispatcher) {
+        val config = SearchConfig(
+            webFilter = DiscoverWebFilter(
+                providers = NoveliaProviders.DEFAULT_SELECTED.toImmutableSet(),
+                type = 2,
+                level = 2,
+                translate = 1,
+                sort = 2,
+                wordCount = io.novelia.app.domain.novelia.NoveliaWordCountFilter.From100KTo500K,
+            ),
+            wenkuFilter = DiscoverWenkuFilter(level = 6),
+            activeSection = DiscoverSection.Wenku,
+            editMode = SearchEditMode.Advanced,
+        )
+        val store = MemorySearchConfigStore(config)
+
+        listOf(true, false).forEach { firstLaunch ->
+            val vm = viewModel(configStore = store) { kind, _, query -> page(kind, query) }
+            vm.onIntent(SearchIntent.Initialize(MainRouteSearch()))
+            advanceUntilIdle()
+
+            val state = vm.uiState.value
+            assertEquals(config.webFilter, state.webFilter)
+            assertEquals(config.wenkuFilter, state.wenkuFilter)
+            assertEquals(DiscoverSection.Wenku, state.activeSection)
+            assertEquals(SearchEditMode.Advanced, state.editMode)
+            if (firstLaunch) assertEquals(config, store.config)
+        }
+    }
+
+    @Test
+    fun `section and edit mode changes are persisted`() = runTest(dispatcher) {
+        val store = MemorySearchConfigStore()
+        val vm = viewModel(configStore = store) { kind, _, query -> page(kind, query) }
+        vm.onIntent(SearchIntent.Initialize(MainRouteSearch()))
+        advanceUntilIdle()
+
+        vm.onIntent(SearchIntent.SelectSection(DiscoverSection.Wenku))
+        vm.onIntent(SearchIntent.SetAdvancedEnabled)
+        advanceUntilIdle()
+
+        assertEquals(DiscoverSection.Wenku, store.config.activeSection)
+        assertEquals(SearchEditMode.Advanced, store.config.editMode)
+    }
+
+    @Test
+    fun `typed query is not persisted as search config`() = runTest(dispatcher) {
+        val store = MemorySearchConfigStore()
+        val vm = viewModel(configStore = store) { kind, _, query -> page(kind, query) }
+        vm.onIntent(SearchIntent.Initialize(MainRouteSearch()))
+        advanceUntilIdle()
+
+        vm.onIntent(SearchIntent.UpdateQuery("临时查询"))
+        advanceUntilIdle()
+
+        assertEquals(SearchConfig(), store.config)
+    }
+
+    @Test
+    fun `permission delay does not erase stored nsfw filters`() = runTest(dispatcher) {
+        val store = MemorySearchConfigStore(
+            SearchConfig(
+                webFilter = DiscoverWebFilter.Default.copy(level = 2),
+                wenkuFilter = DiscoverWenkuFilter(level = 6),
+            ),
+        )
+        val auth = FakeSessionAuthTokenProvider()
+        val requestedLevels = mutableListOf<String>()
+        val vm = viewModel(
+            configStore = store,
+            authTokenProvider = auth,
+            onFilters = { filters -> requestedLevels += filters.level },
+        ) { kind, _, query -> page(kind, query) }
+
+        advanceUntilIdle()
+        vm.onIntent(SearchIntent.Initialize(MainRouteSearch(key = "test")))
+        advanceUntilIdle()
+
+        assertEquals(2, vm.uiState.value.webFilter.level)
+        assertEquals(1, vm.uiState.value.effectiveWebFilter.level)
+        assertEquals("1", requestedLevels.last())
+
+        auth.emit(authorizedSession())
+        advanceUntilIdle()
+
+        assertTrue(vm.uiState.value.canViewNsfw)
+        assertEquals(2, vm.uiState.value.effectiveWebFilter.level)
+        assertEquals("2", requestedLevels.last())
+        assertEquals(2, store.config.webFilter.level)
+        assertEquals(6, store.config.wenkuFilter.level)
+    }
     private val DiscoverWebFilterDefaultLevel = 1
 
     private fun viewModel(
-        filterStore: MemorySearchFilterStore = MemorySearchFilterStore(),
+        configStore: MemorySearchConfigStore = MemorySearchConfigStore(),
         searchRepository: SearchRepository = EmptySearchRepository,
         presetStore: SearchQueryPresetStore = MemorySearchQueryPresetStore(),
         onFilters: (NoveliaSearchFilters) -> Unit = {},
+        authTokenProvider: AuthTokenProvider = AuthTokenProvider { "token" },
         list: suspend (NoveliaContentKind, Int, String) -> NoveliaPage<NoveliaBookSummary>,
     ): SearchViewModel = SearchViewModel(
         repository = object : NoveliaDiscoverRepository {
@@ -392,10 +494,10 @@ class SearchViewModelTest {
         },
         tagDictRepository = TagDictRepository(MemoryTagDictDao),
         historyStore = MemoryNoveliaSearchHistoryStore(),
-        filterStore = filterStore,
+        configStore = configStore,
         searchRepository = searchRepository,
         shelfGateway = NoOpShelfGateway,
-        authTokenProvider = AuthTokenProvider { "token" },
+        authTokenProvider = authTokenProvider,
         presetStore = presetStore,
     )
 
@@ -405,6 +507,33 @@ class SearchViewModelTest {
     )
 }
 
+private class FakeSessionAuthTokenProvider : AuthTokenProvider, NoveliaSessionGateway {
+    private val sessions = MutableSharedFlow<NoveliaSession?>(extraBufferCapacity = 1)
+
+    override suspend fun accessToken(): String? = "token"
+
+    override suspend fun getSession(): NoveliaSession? = null
+
+    override fun observeSession(): Flow<NoveliaSession?> = sessions
+
+    fun emit(session: NoveliaSession?) {
+        sessions.tryEmit(session)
+    }
+}
+
+private fun authorizedSession(): NoveliaSession {
+    val now = System.currentTimeMillis()
+    return NoveliaSession(
+        accessToken = "token",
+        user = NoveliaUser(
+            id = "1",
+            username = "reader",
+            role = NoveliaUserRole.Member,
+            createdAtMillis = now - 31L * 24 * 60 * 60 * 1000,
+        ),
+        expiresAtMillis = now + 60_000,
+    )
+}
 private object MemoryTagDictDao : TagDictDao {
     private val tags = listOf(
         TagDictEntity(src = "異世界転生", dst = "异世界转生", category = "类型", sourceId = "1"),

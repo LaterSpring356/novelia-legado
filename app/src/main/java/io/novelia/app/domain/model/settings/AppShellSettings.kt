@@ -31,5 +31,5 @@ data class AppShellSettings(
     val navIconExploreSelected: String = "",
     val navIconRssSelected: String = "",
     val navIconMySelected: String = "",
-    val launcherIcon: String = "ic_launcher",
+    val launcherIcon: String = "launcherw",
 )

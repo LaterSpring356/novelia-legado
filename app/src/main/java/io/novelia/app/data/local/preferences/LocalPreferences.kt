@@ -66,6 +66,8 @@ object LocalPreferencesKeys {
     val NOVELIA_SEARCH_SORT = stringPreferencesKey("novelia_search_sort")
     val NOVELIA_SEARCH_WORD_COUNT = stringPreferencesKey("novelia_search_word_count")
     val NOVELIA_SEARCH_WENKU_LEVEL = stringPreferencesKey("novelia_search_wenku_level")
+    val NOVELIA_SEARCH_ACTIVE_SECTION = stringPreferencesKey("novelia_search_active_section")
+    val NOVELIA_SEARCH_EDIT_MODE = stringPreferencesKey("novelia_search_edit_mode")
     val NOVELIA_TAG_DICT_SOURCE = stringPreferencesKey("novelia_tag_dict_source")
     val NOVELIA_TAG_DICT_LAST_UPDATE = longPreferencesKey("novelia_tag_dict_last_update")
 }

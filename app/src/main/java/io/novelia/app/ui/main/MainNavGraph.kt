@@ -16,6 +16,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -44,6 +45,8 @@ import io.novelia.app.ui.book.info.edit.BookInfoEditIntent
 import io.novelia.app.ui.book.info.edit.BookInfoEditScreen
 import io.novelia.app.ui.book.info.edit.BookInfoEditViewModel
 import io.novelia.app.ui.book.readaloud.cache.TtsCacheRouteScreen
+import io.novelia.app.ui.book.readaloud.cast.CastHubRouteScreen
+import io.novelia.app.ui.book.readaloud.cast.VoiceEffectRouteScreen
 import io.novelia.app.ui.book.info.BookInfoViewModel
 import io.novelia.app.ui.book.manage.BookshelfManageRouteScreen
 import io.novelia.app.ui.book.read.ReadBookController
@@ -445,6 +448,12 @@ fun MainActivity.mainEntryProvider(
     entry<MainRouteTtsCache> {
         TtsCacheRouteScreen(onBackClick = { onNavigateBack() })
     }
+    entry<MainRouteVoiceEffect> {
+        VoiceEffectRouteScreen(onBackClick = { onNavigateBack() })
+    }
+    entry<MainRouteCastHub> {
+        CastHubRouteScreen(onBackClick = { onNavigateBack() })
+    }
 
     entry<MainRouteDictRule> {
         DictRuleRouteScreen(onBackClick = { onNavigateBack() })
@@ -544,6 +553,7 @@ fun MainActivity.mainEntryProvider(
         val collectorReady = remember(readBookViewModel) { booleanArrayOf(false) }
         val obscured = rememberUpdatedState(readerObscuredByPlayer)
         val readAloudEntryHandled = rememberSaveable(route) { mutableStateOf(false) }
+        var readerTocBookUrl by rememberSaveable(route) { mutableStateOf<String?>(null) }
         fun resumeReader() {
             if (readerResumeState[0] || obscured.value || !collectorReady[0] ||
                 !lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return
@@ -591,9 +601,7 @@ fun MainActivity.mainEntryProvider(
                     )
                 )
             },
-            onOpenChapterList = { bookUrl ->
-                onNavigateToRoute(MainRouteToc(bookUrl))
-            },
+            onOpenChapterList = { bookUrl -> readerTocBookUrl = bookUrl },
             onOpenTocRulePreview = { bookUrl, currentTocRegex ->
                 onNavigateToRoute(MainRouteTxtTocRulePreview(bookUrl, currentTocRegex))
             },
@@ -608,6 +616,31 @@ fun MainActivity.mainEntryProvider(
                         bookUrl = bookUrl,
                         searchWord = word,
                         searchResultIndex = readBookViewModel.uiState.value.searchResultIndex
+                    )
+                )
+            },
+        )
+
+        ReaderTocOverlay(
+            visible = readerTocBookUrl != null,
+            bookUrl = readerTocBookUrl.orEmpty(),
+            onDismiss = { readerTocBookUrl = null },
+            onChapterClick = { index, chapterPos ->
+                readerTocBookUrl = null
+                readBookViewModel.onIntent(ReadBookIntent.OpenChapterResult(index, chapterPos))
+            },
+            onOpenReplaceRule = { editor ->
+                if (editor == null) {
+                    onNavigateToRoute(MainRouteReplaceRules(bookUrl = route.bookUrl))
+                } else {
+                    onNavigateToRoute(MainRouteReplaceEdit(editor))
+                }
+            },
+            onOpenTxtTocRule = { initialRule ->
+                onNavigateToRoute(
+                    MainRouteTxtTocRule(
+                        initialRule = initialRule,
+                        pickForBookUrl = route.bookUrl,
                     )
                 )
             },
@@ -674,7 +707,7 @@ fun MainActivity.mainEntryProvider(
         }
     }
 
-    entry<MainRouteSearchContent> { route ->
+    entry<MainRouteSearchContent>(metadata = ModalOverlaySceneStrategy.modalOverlay()) { route ->
         val viewModel = koinViewModel<SearchContentViewModel>(
             key = "SearchContent:${route.bookUrl}",
             parameters = { parametersOf(route) }
@@ -682,6 +715,7 @@ fun MainActivity.mainEntryProvider(
         SearchContentScreen(
             viewModel = viewModel,
             onBack = { onNavigateBack() },
+            asBottomSheet = true,
         )
     }
 

@@ -95,7 +95,8 @@ data class TocActionState(
 data class TocDomainItem(
     val chapter: BookChapter,
     val displayTitle: String,
-    val downloadState: DownloadState
+    val downloadState: DownloadState,
+    val secondaryTitle: String? = null,
 )
 
 private data class DownloadContext(
@@ -323,25 +324,31 @@ class TocViewModel(
             useReplace = config.useReplace
         )
 
-        val noveliaLanguage = config.noveliaLanguageWire
-            ?.takeIf { book.origin == NoveliaBookMirror.ORIGIN_WEB }
-            ?.let(NoveliaWebLanguageMode::fromWire)
+        val noveliaLanguage = if (book.origin == NoveliaBookMirror.ORIGIN_WEB) {
+            config.noveliaLanguageWire?.let(NoveliaWebLanguageMode::fromWire)
+                ?: book.getNoveliaWebReaderSettings().language
+        } else null
 
-        fun domainTitle(chapter: BookChapter): String {
-            val baseTitle = if (noveliaLanguage != null) {
-                NoveliaChapterTitles.tocTitles(chapter, noveliaLanguage).first
+        fun domainTitles(chapter: BookChapter): Pair<String, String?> {
+            if (noveliaLanguage != null) {
+                return NoveliaChapterTitles.tocTitles(chapter, noveliaLanguage)
+            }
+            val baseTitle = if (book.origin == NoveliaBookMirror.ORIGIN_WEB) {
+                NoveliaChapterTitles.tocTitles(chapter, NoveliaWebLanguageMode.ZhJp).first
             } else {
                 chapter.getDisplayTitle(useReplace = false)
             }
-            return cachedTitles[chapter.index] ?: baseTitle
+            return (cachedTitles[chapter.index] ?: baseTitle) to chapter.tag
         }
 
         if (book.isLocal) {
             return@combine processedChapters.map { chapter ->
+                val (title, secondaryTitle) = domainTitles(chapter)
                 TocDomainItem(
                     chapter = chapter,
-                    displayTitle = domainTitle(chapter),
-                    downloadState = DownloadState.LOCAL
+                    displayTitle = title,
+                    downloadState = DownloadState.LOCAL,
+                    secondaryTitle = secondaryTitle,
                 )
             }
         }
@@ -357,11 +364,13 @@ class TocViewModel(
                 chapter.index in cachedChapterIndices -> DownloadState.SUCCESS
                 else -> DownloadState.NONE
             }
+            val (title, secondaryTitle) = domainTitles(chapter)
 
             TocDomainItem(
-                chapter,
-                domainTitle(chapter),
-                downloadState
+                chapter = chapter,
+                displayTitle = title,
+                downloadState = downloadState,
+                secondaryTitle = secondaryTitle,
             )
         }
 
@@ -421,21 +430,10 @@ class TocViewModel(
         } else {
             null
         }
-        val book = bookState.value
-        val (titleText, tagText) = if (book?.origin == NoveliaBookMirror.ORIGIN_WEB) {
-            // 卷名/章名均按当前语言模式排布；语言变更经 noveliaLanguageFlow 触发重算
-            NoveliaChapterTitles.tocTitles(
-                chapter,
-                book.getNoveliaWebReaderSettings().language,
-            )
-        } else {
-            displayTitle to chapter.tag
-        }
-
         return TocItemUi(
             id = chapter.index,
-            title = titleText,
-            tag = tagText,
+            title = displayTitle,
+            tag = secondaryTitle,
             isVolume = chapter.isVolume,
             tocLevel = chapter.tocLevel,
             isVip = chapter.isVip,

@@ -5,18 +5,26 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActionScope
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.KeyboardActionHandler
 import androidx.compose.foundation.text.input.OutputTransformation
+import androidx.compose.foundation.text.input.TextFieldBuffer
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TextFieldLabelPosition
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.error
@@ -24,6 +32,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.Density
@@ -33,9 +43,11 @@ import io.novelia.app.ui.theme.ComposeEngine
 import io.novelia.app.ui.theme.LegadoTheme
 import io.novelia.app.ui.theme.ThemeResolver
 import io.novelia.app.ui.widget.components.text.AppText
+import kotlinx.coroutines.flow.distinctUntilChanged
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.basic.InputField as MiuixSearchBarInputField
 import top.yukonga.miuix.kmp.basic.TextField as MiuixTextField
+import top.yukonga.miuix.kmp.basic.TextFieldColors as MiuixTextFieldColors
 import top.yukonga.miuix.kmp.basic.TextFieldDefaults as MiuixTextFieldDefaults
 import ui.feice.mochi.shape.MochiRoundedRectangle
 
@@ -237,7 +249,7 @@ fun AppTextField(
     }
 
     if (isMiuix) {
-        MiuixTextField(
+        MiuixStateTextField(
             value = value,
             onValueChange = onValueChange,
             modifier = modifier,
@@ -253,13 +265,18 @@ fun AppTextField(
             label = label ?: "",
             leadingIcon = leadingIcon,
             trailingIcon = trailingIcon,
-            visualTransformation = visualTransformation,
+            outputTransformation = visualTransformation.toMiuixOutputTransformation(),
             keyboardOptions = keyboardOptions,
             keyboardActions = keyboardActions,
-            singleLine = singleLine,
-            maxLines = maxLines,
-            minLines = minLines,
-            interactionSource = interactionSource
+            lineLimits = if (singleLine) {
+                TextFieldLineLimits.SingleLine
+            } else {
+                TextFieldLineLimits.MultiLine(
+                    minHeightInLines = minLines,
+                    maxHeightInLines = maxLines,
+                )
+            },
+            interactionSource = interactionSource,
         )
     } else {
         val resolvedColors = if (backgroundColor != Color.Unspecified) {
@@ -584,4 +601,96 @@ private fun Modifier.oxygenInputSemantics(isError: Boolean): Modifier {
     if (!isError) return this
     val message = stringResource(R.string.error)
     return semantics { error(message) }
+}
+
+/**
+ * Miuix 的 state 版输入框把受控值交给 `TextFieldState`，这里负责与宿主的 String 值双向同步：
+ * 外部值变化（切换条目、程序化清空）回写输入框；输入框自身变化只在确实不同时回调，避免回环。
+ */
+@Composable
+private fun MiuixStateTextField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier,
+    enabled: Boolean,
+    readOnly: Boolean,
+    colors: MiuixTextFieldColors,
+    label: String,
+    leadingIcon: (@Composable () -> Unit)?,
+    trailingIcon: (@Composable () -> Unit)?,
+    keyboardOptions: KeyboardOptions,
+    keyboardActions: KeyboardActions,
+    outputTransformation: OutputTransformation?,
+    lineLimits: TextFieldLineLimits,
+    interactionSource: MutableInteractionSource?,
+) {
+    val fieldState = rememberTextFieldState(value)
+    val latestValue by rememberUpdatedState(value)
+    val latestOnValueChange by rememberUpdatedState(onValueChange)
+    LaunchedEffect(value) {
+        if (fieldState.text.toString() != value) {
+            fieldState.setTextAndPlaceCursorAtEnd(value)
+        }
+    }
+    LaunchedEffect(fieldState) {
+        snapshotFlow { fieldState.text.toString() }
+            .distinctUntilChanged()
+            .collect { text -> if (text != latestValue) latestOnValueChange(text) }
+    }
+    MiuixTextField(
+        state = fieldState,
+        modifier = modifier,
+        enabled = enabled,
+        readOnly = readOnly,
+        colors = colors,
+        label = label,
+        leadingIcon = leadingIcon,
+        trailingIcon = trailingIcon,
+        keyboardOptions = keyboardOptions,
+        onKeyboardAction = keyboardActions.toKeyboardActionHandler(keyboardOptions.imeAction),
+        outputTransformation = outputTransformation,
+        lineLimits = lineLimits,
+        interactionSource = interactionSource,
+    )
+}
+
+/**
+ * Miuix 的 state 版输入框不再接受 [VisualTransformation]，密码遮挡改写成输出变换：
+ * 逐字符替换为等长的遮挡字符，光标与选区映射因此仍是 1:1。
+ */
+internal class PasswordMaskOutputTransformation(private val mask: Char) : OutputTransformation {
+    override fun TextFieldBuffer.transformOutput() {
+        if (length == 0) return
+        val masked = mask.toString()
+        for (index in 0 until length) {
+            replace(index, index + 1, masked)
+        }
+    }
+}
+
+internal fun VisualTransformation.toMiuixOutputTransformation(): OutputTransformation? = when {
+    this == VisualTransformation.None -> null
+    this is PasswordVisualTransformation -> PasswordMaskOutputTransformation(mask)
+    else -> PasswordMaskOutputTransformation('•')
+}
+
+internal fun KeyboardActions.toKeyboardActionHandler(imeAction: ImeAction): KeyboardActionHandler? {
+    val handler = when (imeAction) {
+        ImeAction.Done -> onDone
+        ImeAction.Go -> onGo
+        ImeAction.Next -> onNext
+        ImeAction.Previous -> onPrevious
+        ImeAction.Search -> onSearch
+        ImeAction.Send -> onSend
+        else -> null
+    } ?: return null
+    return object : KeyboardActionHandler {
+        override fun onKeyboardAction(performDefaultAction: () -> Unit) {
+            handler.invoke(
+                object : KeyboardActionScope {
+                    override fun defaultKeyboardAction(imeAction: ImeAction) = performDefaultAction()
+                },
+            )
+        }
+    }
 }

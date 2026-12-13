@@ -310,8 +310,8 @@ fun SearchScreen(
     NoveliaDiscoverFilterSheet(
         show = state.showFilter && !state.fromBookshelf,
         section = state.activeSection,
-        webFilter = state.webFilter,
-        wenkuFilter = state.wenkuFilter,
+        webFilter = state.effectiveWebFilter,
+        wenkuFilter = state.effectiveWenkuFilter,
         canViewNsfw = state.canViewNsfw,
         onDismissRequest = { viewModel.onIntent(SearchIntent.SetFilterSheetVisible(false)) },
         onToggleProvider = { viewModel.onIntent(SearchIntent.ToggleWebProvider(it)) },

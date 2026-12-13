@@ -251,17 +251,16 @@ class AiProfileRepository(
                 updatedAt = now
             )
         )
-        val existingChatPreset = aiProfileDao.getPreset(DEFAULT_CHAT_PRESET_ID)
-        aiProfileDao.insertPreset(
+        aiProfileDao.upsertPresetKeepingPrompt(
             AiTaskPreset(
                 id = DEFAULT_CHAT_PRESET_ID,
                 taskType = AiTaskType.CHAT,
                 name = "Default Chat",
                 modelProfileId = modelProfileId,
-                promptTemplate = "You are a helpful AI assistant.",
+                promptTemplate = AiPromptTemplate.DEFAULT_CHAT,
                 paramsJson = GSON.toJson(params),
                 isDefault = true,
-                createdAt = existingChatPreset?.createdAt ?: now,
+                createdAt = now,
                 updatedAt = now
             )
         )

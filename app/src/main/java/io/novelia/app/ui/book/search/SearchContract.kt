@@ -51,6 +51,12 @@ data class SearchUiState(
     val bookshelfItems: ImmutableList<BookShelfItem> = persistentListOf(),
     val bookshelfLoading: Boolean = false,
 ) {
+    val effectiveWebFilter: DiscoverWebFilter
+        get() = if (canViewNsfw) webFilter else webFilter.copy(level = webFilter.level.coerceAtMost(1))
+
+    val effectiveWenkuFilter: DiscoverWenkuFilter
+        get() = if (canViewNsfw) wenkuFilter else wenkuFilter.copy(level = wenkuFilter.level.coerceAtMost(4))
+
     val activeSection: DiscoverSection
         get() = committed.tab
 

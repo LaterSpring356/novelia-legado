@@ -100,7 +100,7 @@ internal fun Preferences.toAppShellSettings(): AppShellSettings = AppShellSettin
     navIconExploreSelected = compatDsString(PreferKey.navIconExploreSelected) ?: "",
     navIconRssSelected = compatDsString(PreferKey.navIconRssSelected) ?: "",
     navIconMySelected = compatDsString(PreferKey.navIconMySelected) ?: "",
-    launcherIcon = compatDsString(PreferKey.launcherIcon) ?: "ic_launcher",
+    launcherIcon = compatDsString(PreferKey.launcherIcon) ?: "launcherw",
 )
 
 internal fun Preferences.toThemeSettings(): ThemeSettings = ThemeSettings(

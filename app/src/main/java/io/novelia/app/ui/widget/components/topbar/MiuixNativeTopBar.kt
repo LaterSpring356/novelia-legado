@@ -4,14 +4,10 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.updateTransition
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.State
@@ -90,6 +86,7 @@ internal fun MiuixNativeTopBar(
                 subtitle = subtitle,
                 scrollBehavior = scrollBehavior,
                 defaultWindowInsetsPadding = defaultWindowInsetsPadding,
+                onTitleClick = onTitleClick,
                 backdrop = backdrop,
                 progressiveBlur = backdrop != null,
                 bandBrush = SolidColor(Color.Transparent),
@@ -99,16 +96,6 @@ internal fun MiuixNativeTopBar(
                 actions = { MiuixGlassTopBarActions(compactActions, actions) },
                 bottomContent = bottomContent,
             )
-            if (onTitleClick != null) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .padding(start = 56.dp, top = 16.dp)
-                        .fillMaxWidth(0.6f)
-                        .height(56.dp)
-                        .clickable { onTitleClick?.invoke() },
-                )
-            }
         }
     }
 }

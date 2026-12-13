@@ -11,7 +11,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -53,6 +52,7 @@ import io.novelia.app.ui.book.readRecord.component.ReadingTimeBarChartCard
 import io.novelia.app.ui.book.readRecord.component.StatItem
 import io.novelia.app.ui.book.readRecord.component.StatsGridCard
 import io.novelia.app.ui.theme.LegadoTheme
+import io.novelia.app.ui.theme.adaptiveContentPaddingOnlyVertical
 import io.novelia.app.ui.theme.adaptiveHorizontalPadding
 import io.novelia.app.ui.widget.components.AppScaffold
 import io.novelia.app.ui.widget.components.button.series.MediumPlainButton
@@ -87,75 +87,78 @@ fun ReadRecordOverviewScreen(
                 scrollBehavior = scrollBehavior,
                 navigationIcon = {
                     TopBarNavigationButton(onClick = onBackClick)
+                },
+                // 周期/日期切换必须留在顶栏槽位：Miuix 的 AppScaffold 把 `LocalMiuixBarBackdrop`
+                // 提供给整棵树，正文所在的 Box 就是这份 layer backdrop 的录制源。`AppTabRow`
+                // 的玻璃胶囊会采样该 backdrop，一旦落在正文里就成了自己的子节点，hwui 在
+                // prepareTree 阶段无限递归直到 RenderThread 栈溢出（native 闪退）。
+                // 同理，正文不能整体 `.padding(顶栏高度)`，否则顶栏后面没有内容可采样。
+                bottomContent = {
+                    PeriodSelector(
+                        selectedPeriod = state.period,
+                        onPeriodSelected = { viewModel.setPeriod(it) }
+                    )
+
+                    DateNavigator(
+                        period = state.period,
+                        referenceDate = state.referenceDate,
+                        onPrevClick = { viewModel.prevDate() },
+                        onNextClick = { viewModel.nextDate() }
+                    )
                 }
             )
         }
     ) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = adaptiveContentPaddingOnlyVertical(
+                top = padding.calculateTopPadding(),
+                bottom = padding.calculateBottomPadding() + 16.dp
+            )
         ) {
-            PeriodSelector(
-                selectedPeriod = state.period,
-                onPeriodSelected = { viewModel.setPeriod(it) }
-            )
 
-            DateNavigator(
-                period = state.period,
-                referenceDate = state.referenceDate,
-                onPrevClick = { viewModel.prevDate() },
-                onNextClick = { viewModel.nextDate() }
-            )
-
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(bottom = 16.dp)
-            ) {
-
-                if (state.period != ReadPeriod.ALL && state.dailyTimeData.isNotEmpty()) {
-                    item {
-                        ReadingTimeBarChartCard(data = state.dailyTimeData, period = state.period)
-                    }
-                }
-
+            if (state.period != ReadPeriod.ALL && state.dailyTimeData.isNotEmpty()) {
                 item {
-                    val stats = listOf(
-                        StatItem(stringResource(R.string.reading_time), ReadRecordFormatter.formatDuration(state.totalTime)),
-                        StatItem(
-                            stringResource(R.string.reading_days),
-                            stringResource(R.string.reading_days_count, state.readingDays),
-                        ),
-                        StatItem(
-                            stringResource(R.string.total_books_read),
-                            stringResource(R.string.books_count_value, state.totalBooks),
-                        ),
-                        StatItem(
-                            stringResource(R.string.finished_books),
-                            stringResource(R.string.books_count_value, state.finishedBooks),
-                        ),
-                        StatItem(
-                            stringResource(R.string.books_in_progress),
-                            stringResource(R.string.books_count_value, state.readingBooks),
-                        ),
-                        StatItem(stringResource(R.string.reading_words), ReadRecordFormatter.formatWords(state.totalWords))
-                    )
-                    StatsGridCard(title = stringResource(R.string.read_record_data), items = stats)
+                    ReadingTimeBarChartCard(data = state.dailyTimeData, period = state.period)
                 }
+            }
 
+            item {
+                val stats = listOf(
+                    StatItem(stringResource(R.string.reading_time), ReadRecordFormatter.formatDuration(state.totalTime)),
+                    StatItem(
+                        stringResource(R.string.reading_days),
+                        stringResource(R.string.reading_days_count, state.readingDays),
+                    ),
+                    StatItem(
+                        stringResource(R.string.total_books_read),
+                        stringResource(R.string.books_count_value, state.totalBooks),
+                    ),
+                    StatItem(
+                        stringResource(R.string.finished_books),
+                        stringResource(R.string.books_count_value, state.finishedBooks),
+                    ),
+                    StatItem(
+                        stringResource(R.string.books_in_progress),
+                        stringResource(R.string.books_count_value, state.readingBooks),
+                    ),
+                    StatItem(stringResource(R.string.reading_words), ReadRecordFormatter.formatWords(state.totalWords))
+                )
+                StatsGridCard(title = stringResource(R.string.read_record_data), items = stats)
+            }
+
+            item {
+                HeatmapCard(state)
+            }
+
+            if (state.topBooks.isNotEmpty()) {
                 item {
-                    HeatmapCard(state)
+                    TopReadingListCard(state.topBooks, state, onBookClick)
                 }
+            }
 
-                if (state.topBooks.isNotEmpty()) {
-                    item {
-                        TopReadingListCard(state.topBooks, state, onBookClick)
-                    }
-                }
-
-                item {
-                    ReadingCalendarCard(state, viewModel)
-                }
+            item {
+                ReadingCalendarCard(state, viewModel)
             }
         }
     }

@@ -155,6 +155,7 @@ fun MiuixAboutScreen(
         ) { innerPadding ->
             Box(modifier = if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier) {
                 AboutContent(
+                    state = state,
                     padding = innerPadding,
                     topAppBarScrollBehavior = topAppBarScrollBehavior,
                     lazyListState = lazyListState,
@@ -170,6 +171,7 @@ fun MiuixAboutScreen(
 
 @Composable
 private fun AboutContent(
+    state: AboutUiState,
     padding: PaddingValues,
     topAppBarScrollBehavior: ScrollBehavior,
     lazyListState: LazyListState,
@@ -183,7 +185,6 @@ private fun AboutContent(
     val licenseTitle = stringResource(R.string.about_license_title)
     val noticeTitle = stringResource(R.string.about_notice_title)
     val disclaimerTitle = stringResource(R.string.about_disclaimer_title)
-
     val backdrop = rememberBlurBackdrop()
     var blurRadius by remember { mutableFloatStateOf(60f) }
     var noiseCoefficient by remember { mutableFloatStateOf(BlurDefaults.NoiseCoefficient) }
@@ -376,6 +377,73 @@ private fun AboutContent(
                             Color.Transparent,
                         ),
                     ) {
+                        val checkSummary = when {
+                            state.checkingUpdate -> "正在检查更新…"
+                            state.updateCheckFailed -> "检查失败，点击重试"
+                            state.latestRelease != null && state.updateAvailable ->
+                                "发现新版本：${state.latestRelease.tagName}"
+                            state.latestRelease != null ->
+                                "已是最新（${state.latestRelease.tagName}）"
+                            else -> null
+                        }
+                        ArrowPreference(
+                            title = stringResource(R.string.check_update),
+                            summary = checkSummary,
+                            onClick = { onIntent(AboutIntent.CheckUpdate) },
+                        )
+                        state.latestRelease?.let { release ->
+                            val releaseType = stringResource(
+                                if (release.prerelease) R.string.about_release_prerelease else R.string.about_release_stable
+                            )
+                            ArrowPreference(
+                                title = if (state.updateAvailable) {
+                                    stringResource(R.string.about_new_version)
+                                } else {
+                                    "最新版本"
+                                },
+                                summary = "${release.tagName} · $releaseType",
+                                onClick = { onIntent(AboutIntent.OpenRelease) },
+                            )
+                            if (release.notes.isNotBlank()) {
+                                ArrowPreference(
+                                    title = stringResource(R.string.about_update_notes),
+                                    onClick = { onIntent(AboutIntent.ShowUpdateNotes) },
+                                )
+                            }
+                        }
+                        ArrowPreference(
+                            title = stringResource(R.string.about_release_page),
+                            onClick = { onIntent(AboutIntent.OpenRelease) },
+                        )
+                    }
+
+                    Card(
+                        modifier = Modifier
+                            .padding(top = 12.dp)
+                            .then(
+                                if (backdrop != null) {
+                                    Modifier
+                                        .textureBlur(
+                                            backdrop = backdrop,
+                                            shape = RoundedCornerShape(16.dp),
+                                            blurRadius = blurRadius,
+                                            noiseCoefficient = noiseCoefficient,
+                                            colors = BlurColors(
+                                                blendColors = cardBlend,
+                                                brightness = brightness,
+                                                contrast = contrast,
+                                                saturation = saturation,
+                                            ),
+                                        )
+                                } else {
+                                    Modifier
+                                },
+                            ),
+                        colors = CardDefaults.defaultColors(
+                            if (backdrop != null) Color.Transparent else MiuixTheme.colorScheme.surfaceContainer,
+                            Color.Transparent,
+                        ),
+                    ) {
                         ArrowPreference(
                             title = stringResource(R.string.license),
                             onClick = { onIntent(AboutIntent.ShowMdFile(licenseTitle, "LICENSE.md")) },
@@ -458,4 +526,3 @@ private fun AboutContent(
         )
     }
 }
-

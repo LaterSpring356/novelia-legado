@@ -2,12 +2,14 @@ package io.novelia.app.data.novelia
 
 import io.novelia.app.data.novelia.api.NoveliaForbiddenException
 import io.novelia.app.data.novelia.api.NoveliaHttpClient
+import io.novelia.app.data.novelia.api.NoveliaHttpException
 import io.novelia.app.data.novelia.api.UnauthorizedHandler
 import kotlinx.coroutines.test.runTest
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
 
@@ -69,6 +71,21 @@ class NoveliaHttpClientTest {
     }
 
     @Test
+    fun `response post exposes set-cookie values`() = runTest {
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(200)
+                .setHeader("Set-Cookie", "refresh-token=refresh-1; Path=/; HttpOnly; Secure")
+                .setBody("jwt"),
+        )
+
+        val response = client().postTextResponse("auth/login", body = "{}")
+
+        assertEquals("jwt", response.body)
+        assertEquals("refresh-1", response.cookies["refresh-token"])
+    }
+
+    @Test
     fun `403 does not refresh and surfaces a forbidden error`() = runTest {
         server.enqueue(MockResponse().setResponseCode(403).setBody("""{"error":"forbidden"}"""))
         val refreshed = mutableListOf<String>()
@@ -94,6 +111,69 @@ class NoveliaHttpClientTest {
         assertEquals(listOf("old"), refreshed)
         assertEquals("Bearer old", server.takeRequest().getHeader("Authorization"))
         assertEquals("Bearer new-token", server.takeRequest().getHeader("Authorization"))
+    }
+
+    @Test
+    fun `public request falls back to anonymous after refresh failure`() = runTest {
+        server.enqueue(MockResponse().setResponseCode(401).setBody("invalid_token"))
+        server.enqueue(MockResponse().setResponseCode(200).setBody("public-book"))
+
+        val result = client(token = "expired", onUnauthorized = { null })
+            .getText("novel/syosetu/n1", allowAnonymousFallback = true)
+
+        assertEquals("public-book", result)
+        assertEquals("Bearer expired", server.takeRequest().getHeader("Authorization"))
+        assertNull(server.takeRequest().getHeader("Authorization"))
+    }
+
+    @Test
+    fun `authenticated public request falls back to anonymous on 429`() = runTest {
+        server.enqueue(MockResponse().setResponseCode(429).setBody("busy"))
+        server.enqueue(MockResponse().setResponseCode(200).setBody("public-book"))
+        var refreshCalls = 0
+
+        val result = client(
+            token = "valid-token",
+            onUnauthorized = { refreshCalls++; "refreshed" },
+        ).getText(
+            path = "novel/syosetu/n1",
+            allowAnonymousFallback = true,
+        )
+
+        assertEquals("public-book", result)
+        assertEquals(0, refreshCalls)
+        assertEquals("Bearer valid-token", server.takeRequest().getHeader("Authorization"))
+        assertNull(server.takeRequest().getHeader("Authorization"))
+    }
+
+    @Test
+    fun `public request retries transient 429`() = runTest {
+        server.enqueue(MockResponse().setResponseCode(429).setBody("busy"))
+        server.enqueue(MockResponse().setResponseCode(429).setBody("busy"))
+        server.enqueue(MockResponse().setResponseCode(200).setBody("public-book"))
+
+        val result = client().getText(
+            path = "novel/syosetu/n1",
+            retryTransient = true,
+        )
+
+        assertEquals("public-book", result)
+        assertEquals(3, server.requestCount)
+    }
+
+    @Test
+    fun `protected request does not fall back to anonymous after refresh failure`() = runTest {
+        server.enqueue(MockResponse().setResponseCode(401).setBody("invalid_token"))
+        var error: NoveliaHttpException? = null
+
+        try {
+            client(token = "expired", onUnauthorized = { null }).getText("me/favorite")
+        } catch (e: NoveliaHttpException) {
+            error = e
+        }
+
+        assertEquals(401, error?.statusCode)
+        assertEquals(1, server.requestCount)
     }
 
     @Test

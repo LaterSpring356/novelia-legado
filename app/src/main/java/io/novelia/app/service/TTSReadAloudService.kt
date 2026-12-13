@@ -14,6 +14,9 @@ import io.novelia.app.help.MediaHelp
 import io.novelia.app.help.config.AppConfig
 import io.novelia.app.help.coroutine.Coroutine
 import io.novelia.app.lib.dialogs.SelectItem
+import io.novelia.app.help.readaloud.effect.VoiceEffectAudio
+import io.novelia.app.help.readaloud.effect.VoiceEffectStore
+import io.novelia.app.help.readaloud.playback.PlaybackSpeedLimits
 import io.novelia.app.model.ReadAloud
 import io.novelia.app.ui.config.readConfig.ReadConfig
 import io.novelia.app.utils.GSON
@@ -289,14 +292,34 @@ class TTSReadAloudService : BaseReadAloudService(), TextToSpeech.OnInitListener 
      */
     @Synchronized
     override fun upSpeechRate(reset: Boolean) {
+        val preset = VoiceEffectStore.activePreset()
+        textToSpeech?.setPitch(VoiceEffectAudio.pitchOf(preset))
         if (ReadConfig.ttsFollowSys) {
-            appliedSpeechRate = 1f
-            if (reset) {
-                clearTTS()
-                initTts()
+            if (preset != null) {
+                val effectiveRate = VoiceEffectAudio.speedOf(
+                    preset = preset,
+                    base = 1f,
+                    maxSpeed = PlaybackSpeedLimits.SYSTEM_TTS_MAX,
+                )
+                appliedSpeechRate = effectiveRate
+                textToSpeech?.setSpeechRate(effectiveRate)
+                if (reset && !pause) {
+                    play()
+                }
+            } else {
+                appliedSpeechRate = 1f
+                if (reset) {
+                    clearTTS()
+                    initTts()
+                }
             }
         } else {
-            val speechRate = (ReadConfig.ttsSpeechRate + 5) / 10f
+            val baseRate = (ReadConfig.ttsSpeechRate + 5) / 10f
+            val speechRate = VoiceEffectAudio.speedOf(
+                preset = preset,
+                base = baseRate,
+                maxSpeed = PlaybackSpeedLimits.SYSTEM_TTS_MAX,
+            )
             appliedSpeechRate = speechRate
             textToSpeech?.setSpeechRate(speechRate)
             if (reset && !pause) {

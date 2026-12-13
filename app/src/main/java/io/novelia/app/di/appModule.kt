@@ -61,8 +61,8 @@ import io.novelia.app.data.repository.ReadStyleRepository
 import io.novelia.app.data.repository.SearchContentRepository
 import io.novelia.app.data.repository.NoveliaSearchHistoryStore
 import io.novelia.app.data.repository.NoveliaSearchHistoryStoreImpl
-import io.novelia.app.data.repository.SearchFilterStore
-import io.novelia.app.data.repository.SearchFilterStoreImpl
+import io.novelia.app.data.repository.SearchConfigStore
+import io.novelia.app.data.repository.SearchConfigStoreImpl
 import io.novelia.app.data.repository.SearchQueryPresetStore
 import io.novelia.app.data.repository.SearchQueryPresetStoreImpl
 import io.novelia.app.data.repository.SearchRepository
@@ -165,7 +165,10 @@ import io.novelia.app.ui.book.toc.TocViewModel
 import io.novelia.app.ui.book.toc.rule.TxtTocRuleViewModel
 import io.novelia.app.ui.book.audio.AudioPlayCoordinator
 import io.novelia.app.ui.book.audio.AudioPlayViewModel
+import io.novelia.app.help.readaloud.cast.AiCastAssignUseCase
 import io.novelia.app.ui.book.readaloud.cache.TtsCacheViewModel
+import io.novelia.app.ui.book.readaloud.cast.CastHubViewModel
+import io.novelia.app.ui.book.readaloud.cast.VoiceEffectViewModel
 import io.novelia.app.ui.book.toc.rule.preview.TxtTocRulePreviewViewModel
 import io.novelia.app.ui.config.ai.AiConfigViewModel
 import io.novelia.app.ui.config.ai.AiModelEditViewModel
@@ -350,7 +353,7 @@ val appModule = module {
     single<NoveliaDiscoverRepository> { NoveliaDiscoverRepositoryImpl(get()) }
     single<NoveliaShelfRepository> { NoveliaShelfRepositoryImpl(get()) }
     single<NoveliaSearchHistoryStore> { NoveliaSearchHistoryStoreImpl(get(), get()) }
-    single<SearchFilterStore> { SearchFilterStoreImpl(get()) }
+    single<SearchConfigStore> { SearchConfigStoreImpl(get()) }
     single<SearchQueryPresetStore> { SearchQueryPresetStoreImpl(get()) }
     singleOf(::TagDictRepository)
     singleOf(::TagDictImportService)
@@ -443,7 +446,10 @@ val appModule = module {
     viewModelOf(::AllBookmarkViewModel)
     viewModelOf(::TxtTocRuleViewModel)
     viewModel { TxtTocRulePreviewViewModel(app = get()) }
+    singleOf(::AiCastAssignUseCase)
     viewModelOf(::TtsCacheViewModel)
+    viewModelOf(::VoiceEffectViewModel)
+    viewModelOf(::CastHubViewModel)
     factory { AudioPlayCoordinator(application = get()) }
     viewModelOf(::AudioPlayViewModel)
     viewModelOf(::OtherConfigViewModel)

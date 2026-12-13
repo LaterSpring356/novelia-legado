@@ -137,10 +137,8 @@
     <string name="offline_cache_t">离线缓存</string>
     <string name="offline_cache_s">缓存选择的章节到本地</string>
     <string name="change_origin">换源</string>
-    <string name="about_description">Novelia 阅读器</string>
-    <string name="app_share_description">
-        阅读 3.0 下载地址：\nhttps://github.com/gedoor/legado/releases
-    </string>
+    <string name="about_description">Novelia 阅读器，基于 Legado 与 HapeLee 的 MD3 分支。</string>
+    <string name="app_share_description">Novelia 阅读器，基于 Legado 与 HapeLee/legado-with-MD3。https://github.com/LaterSpring356/novelia-legado</string>
     <string name="version_name">版本 %s</string>
     <string name="pt_background_verification">后台校验书源</string>
     <string name="ps_background_verification">打开后可以在校验书源时自由操作</string>
@@ -252,7 +250,6 @@
     <string name="paste_source">粘贴源</string>
     <string name="source_rule_s">源规则说明</string>
     <string name="check_update">检查更新</string>
-    <string name="camera_scan">扫描二维码</string>
     <string name="scan_image">扫描本地图片</string>
     <string name="rule_summary">规则说明</string>
     <string name="share">分享</string>
@@ -577,9 +574,7 @@
 
     <string name="source_http_header">请求头（header）</string>
     <string name="debug_source">调试源</string>
-    <string name="import_by_qr_code">二维码导入</string>
     <string name="share_selected_source">分享选中源</string>
-    <string name="scan_qr_code">扫描二维码</string>
     <string name="click_on_selected_show_menu">选中时点击可弹出菜单</string>
     <string name="theme">主题模式</string>
     <string name="theme_mode">深色模式</string>
@@ -612,7 +607,6 @@
     <string name="sure_del_any">是否确认删除 %s ?</string>
     <string name="sure_del_all_book">是否删除全部书籍?</string>
     <string name="sure_del_download_book">是否同时删除已下载的书籍目录?</string>
-    <string name="qr_per">扫描二维码需相机权限</string>
     <string name="aloud_can_not_auto_page">朗读正在运行，不能自动翻页</string>
     <string name="input_charset">输入编码</string>
     <string name="text_chapter_list_rule">TXT 目录规则</string>
@@ -656,7 +650,6 @@
 
     <string name="e_ink_mode">E-Ink 模式</string>
     <string name="e_ink_mode_detail">去除动画，优化电纸书使用体验</string>
-    <string name="qr_share">二维码分享</string>
     <string name="str_share">字符串分享</string>
     <string name="please_grant_storage_permission">请给予存储权限</string>
     <string name="fast_rewind">减速</string>
@@ -746,7 +739,6 @@
     <string name="prev_sentence">上一句</string>
     <string name="next_sentence">下一句</string>
     <string name="other_folder">其它目录</string>
-    <string name="text_too_long_qr_error">文字太多，生成二维码失败</string>
     <string name="share_rss_source">分享 RSS 源</string>
     <string name="share_book_source">分享书源</string>
     <string name="auto_dark_mode">自动切换夜间模式</string>
@@ -848,7 +840,6 @@
     <string name="toc_updateing">更新目录中</string>
     <string name="media_button_on_exit_title">全程响应耳机按键</string>
     <string name="media_button_on_exit_summary">即使退出软件也响应耳机按键</string>
-    <string name="contributors">开发人员</string>
     <string name="contact">联系我们</string>
     <string name="license">开源许可</string>
     <string name="other">其它</string>
@@ -910,7 +901,6 @@
     <string name="alipay_red_envelope_qr_code">支付宝红包二维码</string>
     <string name="alipay_payment_qr_code">支付宝收款二维码</string>
     <string name="qq_collection_qr_code">QQ 收款二维码</string>
-    <string name="contributors_summary">gedoor、Invinciblelee 和 Xwite 等，详情请在 GitHub 中查看</string>
     <string name="clear_unfavorited_wenku">清除未收藏文库</string>
     <string name="clear_unfavorited_wenku_summary">删除未上架的文库临时书及其分卷缓存，已收藏作品不受影响</string>
     <string name="cache_manage_search">搜索缓存</string>
@@ -1687,6 +1677,14 @@
     <string name="about_new_version">新版本</string>
     <string name="about_update_channel">渠道</string>
     <string name="about_update_action">更新</string>
+    <string name="about_updates">更新</string>
+    <string name="about_update_notes">更新简介</string>
+    <string name="about_release_stable">正式版</string>
+    <string name="about_release_prerelease">预发布</string>
+    <string name="about_release_page">GitHub Releases</string>
+    <string name="about_up_to_date">已是最新版本</string>
+    <string name="about_update_failed">更新检查失败</string>
+    <string name="about_update_failed_detail">检查更新失败：%1$s</string>
     <string name="about_backup_dir_not_set">未设置备份目录</string>
     <string name="about_log_recording_disabled">未开启日志记录，请去其他设置里打开记录日志</string>
     <string name="about_saved_to_backup_dir">已保存至备份目录</string>
@@ -2690,7 +2688,6 @@
     <string name="search_query_preset_insert_exclude">排除</string>
     <string name="search_query_preset_dict_section">标签词典</string>
     <string name="bookmark_added">已添加书签</string>
-    <string name="bookmark_removed">已取消书签</string>
     <string name="bookmark_badge">书签角标</string>
     <string name="bookmark_badge_default">默认</string>
     <string name="bookmark_badge_custom">自定义图片</string>
@@ -2987,4 +2984,44 @@
     <string name="cache_maintenance_private_locked">请先解锁私密书籍，再恢复其缓存</string>
     <string name="export_integrity_invalid_file">%1$s 文件完整性校验失败。</string>
     <string name="export_integrity_warning">缺失章节 %1$d 个；缺图 %2$d 张。</string>
+    <string name="voice_effect_title">变声器</string>
+    <string name="voice_effect_off">关闭（原声）</string>
+    <string name="voice_effect_active_tag">当前生效</string>
+    <string name="voice_effect_create">新建预设</string>
+    <string name="voice_effect_edit">编辑预设</string>
+    <string name="voice_effect_name">预设名称</string>
+    <string name="voice_effect_name_empty">预设名称不能为空</string>
+    <string name="voice_effect_pitch">音高</string>
+    <string name="voice_effect_speed">语速</string>
+    <string name="voice_effect_reverb">混响</string>
+    <string name="voice_effect_reverb_none">无</string>
+    <string name="voice_effect_reverb_small_room">小房间</string>
+    <string name="voice_effect_reverb_medium_room">中房间</string>
+    <string name="voice_effect_reverb_large_room">大房间</string>
+    <string name="voice_effect_reverb_medium_hall">中大厅</string>
+    <string name="voice_effect_reverb_large_hall">大大厅</string>
+    <string name="voice_effect_reverb_plate">板式混响</string>
+    <string name="voice_effect_metal">金属感</string>
+    <string name="voice_effect_session_dropped_suffix">系统 TTS 直读下混响/金属感不生效</string>
+    <string name="voice_effect_saved">预设已保存</string>
+    <string name="voice_effect_restored">已恢复内置预设</string>
+    <string name="voice_effect_restore_builtins">恢复内置预设</string>
+    <string name="voice_effect_delete_title">删除预设</string>
+    <string name="voice_effect_delete_confirm">确定删除变声器预设“%1$s”吗？</string>
+    <string name="voice_effect_import_export">导入 / 导出</string>
+    <string name="voice_effect_import">导入预设（JSON）</string>
+    <string name="voice_effect_export">导出预设（JSON）</string>
+    <string name="voice_effect_imported">已导入 %1$d 条预设</string>
+    <string name="voice_effect_import_failed">导入失败或 JSON 格式无效</string>
+    <string name="voice_effect_exported">预设已导出</string>
+    <string name="cast_narrator">旁白</string>
+    <string name="cast_hub_title">多角色配音与 BGM</string>
+    <string name="cast_hub_add">新增</string>
+    <string name="cast_hub_saved">已保存</string>
+    <string name="cast_tab_voice_pools">音色池</string>
+    <string name="cast_tab_regex_rules">正则规则</string>
+    <string name="cast_tab_characters">角色档案</string>
+    <string name="cast_tab_bgm_pools">BGM 池</string>
+    <string name="cast_voice_pool_desc">多角色配音音色池</string>
+    <string name="cast_regex_pattern">匹配正则</string>
 </resources>

@@ -7,6 +7,7 @@ import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -26,9 +27,12 @@ class NoveliaContentRepositoryTest {
         server.shutdown()
     }
 
-    private fun repository(): NoveliaContentRepositoryImpl {
+    private fun repository(token: String? = null): NoveliaContentRepositoryImpl {
         return NoveliaContentRepositoryImpl(
-            NoveliaHttpClient(baseUrl = server.url("/").toString()),
+            NoveliaHttpClient(
+                baseUrl = server.url("/").toString(),
+                tokenProvider = { token },
+            ),
         )
     }
 
@@ -62,6 +66,52 @@ class NoveliaContentRepositoryTest {
         val request = server.takeRequest()
         assertEquals("GET", request.method)
         assertEquals("/novel/syosetu/n1", request.path)
+    }
+
+    @Test
+    fun `get web novel detail retries anonymously with stale token`() = runTest {
+        server.enqueue(MockResponse().setResponseCode(401).setBody("invalid_token"))
+        server.enqueue(
+            MockResponse().setResponseCode(200).setBody(
+                """
+                {
+                  "titleJp":"Public title",
+                  "authors":[{"name":"Author"}],
+                  "type":"连载中",
+                  "toc":[{"titleJp":"Chapter","chapterId":"1"}]
+                }
+                """.trimIndent(),
+            ),
+        )
+
+        val detail = repository(token = "expired").getWebNovelDetail("syosetu", "n1")
+
+        assertEquals("Public title", detail.displayTitle)
+        assertEquals("Bearer expired", server.takeRequest().getHeader("Authorization"))
+        assertNull(server.takeRequest().getHeader("Authorization"))
+    }
+
+    @Test
+    fun `get web novel detail drops auth on transient 429`() = runTest {
+        server.enqueue(MockResponse().setResponseCode(429).setBody("busy"))
+        server.enqueue(
+            MockResponse().setResponseCode(200).setBody(
+                """
+                {
+                  "titleJp":"Retried title",
+                  "authors":[{"name":"Author"}],
+                  "type":"连载中",
+                  "toc":[{"titleJp":"Chapter","chapterId":"1"}]
+                }
+                """.trimIndent(),
+            ),
+        )
+
+        val detail = repository(token = "valid-token").getWebNovelDetail("syosetu", "n1")
+
+        assertEquals("Retried title", detail.displayTitle)
+        assertEquals("Bearer valid-token", server.takeRequest().getHeader("Authorization"))
+        assertNull(server.takeRequest().getHeader("Authorization"))
     }
 
     @Test

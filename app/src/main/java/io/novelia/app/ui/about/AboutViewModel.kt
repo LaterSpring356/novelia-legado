@@ -9,6 +9,7 @@ import io.novelia.app.R
 import io.novelia.app.base.BaseViewModel
 import io.novelia.app.constant.AppLog
 import io.novelia.app.constant.NoveliaCompliance
+import io.novelia.app.data.release.GitHubReleaseClient
 import io.novelia.app.help.CrashHandler
 import io.novelia.app.help.config.AppConfig
 import io.novelia.app.utils.FileDoc
@@ -41,9 +42,16 @@ class AboutViewModel(application: Application) : BaseViewModel(application) {
     private val _effects = MutableSharedFlow<AboutEffect>(extraBufferCapacity = 8)
     val effects = _effects.asSharedFlow()
 
+    init {
+        checkForUpdates(userInitiated = false)
+    }
+
     fun onIntent(intent: AboutIntent) {
         when (intent) {
             is AboutIntent.DismissSheet -> _uiState.update { it.copy(sheet = AboutSheet.None) }
+            AboutIntent.CheckUpdate -> checkForUpdates(userInitiated = true)
+            AboutIntent.OpenRelease -> openRelease()
+            AboutIntent.ShowUpdateNotes -> showUpdateNotes()
             is AboutIntent.ShowMdFile -> showMdFile(intent.title, intent.fileName)
             is AboutIntent.ShowCrashLogs -> showCrashLogs()
             AboutIntent.OpenSourceCode -> _effects.tryEmit(
@@ -59,6 +67,84 @@ class AboutViewModel(application: Application) : BaseViewModel(application) {
             is AboutIntent.ClearCrashLogs -> clearCrashLogs()
             is AboutIntent.ReadCrashFile -> readCrashFile(intent.fileDoc)
         }
+    }
+
+    private fun checkForUpdates(userInitiated: Boolean) {
+        if (_uiState.value.checkingUpdate) return
+        _uiState.update { it.copy(checkingUpdate = true, updateCheckFailed = false) }
+        execute {
+            GitHubReleaseClient.latestRelease(
+                repositoryUrl = BuildConfig.SOURCE_CODE_URL,
+                currentVersion = BuildConfig.VERSION_NAME,
+            )
+        }.onSuccess { release ->
+            val updateAvailable = release != null && NoveliaCompliance.isNewerVersion(
+                release.tagName,
+                BuildConfig.VERSION_NAME,
+            )
+            _uiState.update { state ->
+                if (release == null) {
+                    state.copy(
+                        latestRelease = null,
+                        updateAvailable = false,
+                        checkingUpdate = false,
+                        updateCheckFailed = false,
+                    )
+                } else {
+                    state.copy(
+                        latestRelease = AboutReleaseUi(
+                            tagName = release.tagName,
+                            title = release.title.ifBlank { release.tagName },
+                            notes = release.body,
+                            htmlUrl = release.htmlUrl,
+                            prerelease = release.prerelease,
+                        ),
+                        updateAvailable = updateAvailable,
+                        checkingUpdate = false,
+                        updateCheckFailed = false,
+                    )
+                }
+            }
+            if (userInitiated) {
+                val toast = when {
+                    release == null -> "当前已是最新版本"
+                    updateAvailable -> "发现新版本：${release.tagName}"
+                    else -> "当前已是最新版本（${release.tagName}）"
+                }
+                _effects.tryEmit(AboutEffect.ShowToast(toast))
+            }
+        }.onError { error ->
+            _uiState.update {
+                it.copy(checkingUpdate = false, updateCheckFailed = true)
+            }
+            if (userInitiated) {
+                val detail = error.localizedMessage?.takeIf { it.isNotBlank() } ?: "网络异常"
+                _effects.tryEmit(AboutEffect.ShowToast(context.getString(R.string.about_update_failed_detail, detail)))
+            }
+        }
+    }
+
+    private fun openRelease() {
+        val url = _uiState.value.latestRelease?.htmlUrl
+            ?.takeIf { it.isNotBlank() }
+            ?: NoveliaCompliance.releasesUrl(BuildConfig.SOURCE_CODE_URL)
+        if (url.isNotBlank()) openUrl(url)
+    }
+
+    private fun showUpdateNotes() {
+        val release = _uiState.value.latestRelease ?: return
+        _uiState.update {
+            it.copy(
+                sheet = AboutSheet.Markdown(
+                    title = release.title.ifBlank { release.tagName },
+                    content = release.notes.ifBlank { context.getString(R.string.about_no_data) },
+                )
+            )
+        }
+    }
+
+    private fun openUrl(url: String) {
+        if (url.isNotBlank()) _effects.tryEmit(AboutEffect.OpenUrl(url))
     }
 
     private fun showMdFile(title: String, fileName: String) {

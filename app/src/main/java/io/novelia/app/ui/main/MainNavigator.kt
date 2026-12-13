@@ -35,6 +35,8 @@ object MainNavigator {
             is MainRouteTxtTocRule,
             is MainRouteTxtTocRulePreview,
             MainRouteTtsCache,
+            MainRouteVoiceEffect,
+            MainRouteCastHub,
             MainRouteDictRule,
             is MainRouteReplaceRules,
             is MainRouteReplaceEdit -> {
