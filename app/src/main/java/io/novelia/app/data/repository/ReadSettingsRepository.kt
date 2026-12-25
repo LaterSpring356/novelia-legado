@@ -110,6 +110,10 @@ data class ReadPreferences(
     val readMenuBorderColor: Int = 0,
     val readMenuBorderColorNight: Int = 0,
     val readMenuCustomIcons: String = "",
+    val titleBarButtons: String = "",
+    val bottomBarButtons: String = "",
+    val titleBarActions: String = "",
+    val moreActionsConfig: String = "",
     val titleBarCustomIcons: String = "",
     val titleBarIconPosition: Int = 0,
     val showTitleBarIcons: Boolean = true,
@@ -395,6 +399,18 @@ class ReadSettingsRepository(
     suspend fun setReadMenuCustomIcons(value: String) =
         settingsRepository.putString(PreferKey.readMenuCustomIcons, value)
 
+    suspend fun setTitleBarButtons(value: String) =
+        settingsRepository.putString(PreferKey.titleBarButtons, value)
+
+    suspend fun setBottomBarButtons(value: String) =
+        settingsRepository.putString(PreferKey.bottomBarButtons, value)
+
+    suspend fun setTitleBarActions(value: String) =
+        settingsRepository.putString(PreferKey.titleBarActions, value)
+
+    suspend fun setMoreActionsConfig(value: String) =
+        settingsRepository.putString(PreferKey.moreActionsConfig, value)
+
     suspend fun setTitleBarCustomIcons(value: String) =
         settingsRepository.putString(PreferKey.titleBarCustomIcons, value)
 
@@ -418,7 +434,7 @@ class ReadSettingsRepository(
         }
     }
 
-    private fun Preferences.toReadPreferences(): ReadPreferences {
+    internal fun Preferences.toReadPreferences(): ReadPreferences {
         val readStyleSelect = this[Keys.ReadStyleSelect] ?: 0
         return ReadPreferences(
             screenOrientation = this[Keys.ScreenOrientation] ?: "0",
@@ -519,6 +535,10 @@ class ReadSettingsRepository(
             readMenuBorderColor = this[Keys.ReadMenuBorderColor] ?: 0,
             readMenuBorderColorNight = this[Keys.ReadMenuBorderColorNight] ?: 0,
             readMenuCustomIcons = this[Keys.ReadMenuCustomIcons] ?: "",
+            titleBarButtons = this[Keys.TitleBarButtons] ?: "",
+            bottomBarButtons = this[Keys.BottomBarButtons] ?: "",
+            titleBarActions = this[Keys.TitleBarActions] ?: "",
+            moreActionsConfig = this[Keys.MoreActionsConfig] ?: "",
             titleBarCustomIcons = this[Keys.TitleBarCustomIcons] ?: "",
             titleBarIconPosition = this[Keys.TitleBarIconPosition] ?: 0,
             showTitleBarIcons = this[Keys.ShowTitleBarIcons] ?: false,
@@ -626,6 +646,10 @@ class ReadSettingsRepository(
         val ReadMenuBorderColor = intPreferencesKey(PreferKey.readMenuBorderColor)
         val ReadMenuBorderColorNight = intPreferencesKey(PreferKey.readMenuBorderColorNight)
         val ReadMenuCustomIcons = stringPreferencesKey(PreferKey.readMenuCustomIcons)
+        val TitleBarButtons = stringPreferencesKey(PreferKey.titleBarButtons)
+        val BottomBarButtons = stringPreferencesKey(PreferKey.bottomBarButtons)
+        val TitleBarActions = stringPreferencesKey(PreferKey.titleBarActions)
+        val MoreActionsConfig = stringPreferencesKey(PreferKey.moreActionsConfig)
         val TitleBarCustomIcons = stringPreferencesKey(PreferKey.titleBarCustomIcons)
         val TitleBarIconPosition = intPreferencesKey(PreferKey.titleBarIconPosition)
         val ShowTitleBarIcons = booleanPreferencesKey(PreferKey.showTitleBarIcons)

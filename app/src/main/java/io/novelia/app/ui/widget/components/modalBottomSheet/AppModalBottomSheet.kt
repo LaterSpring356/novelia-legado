@@ -43,6 +43,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -156,6 +157,11 @@ fun AppModalBottomSheet(
     contentPaddingEnabled: Boolean = true,
     sheetGesturesEnabled: Boolean = true,
     mochiLayout: MochiSheetLayout = MochiSheetLayout.HalfScreen,
+    /**
+     * Mochi 面板在展开全屏并被触摸后会锁住补底，不再随内容变矮回落；当 Sheet 内切换成另一份
+     * 高度不同的内容时（如「更多操作」网格 ↔ 配置列表）更新此 key，让面板按新内容重新停靠。
+     */
+    mochiRefitKey: Any? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
     val resolvedStartActions = resolveSheetActions(startSheetAction, startSheetActions)
@@ -184,10 +190,30 @@ fun AppModalBottomSheet(
         LaunchedEffect(state, show) {
             if (show) state.show() else state.hide()
         }
+        // MochiSheet 在面板拉到全屏并收到触摸后会锁住补底（bottomFilled），之后 fitTop 即便回落也不会
+        // 重新贴合内容高度。内容换成更矮的视图时用一次 hide/show 脉冲清掉补底锁，再按新内容高度停靠：
+        // hide 让 requested 转 false 并短暂开始收起，两帧后 show 重新走 FitContent 的落位动画。
+        var appliedRefitKey by remember { mutableStateOf(mochiRefitKey) }
+        // 关闭动效时 hide 会立即收尾并回调 onDismiss；脉冲期间先压住它，避免把 Sheet 直接关掉。
+        var refitting by remember { mutableStateOf(false) }
+        LaunchedEffect(state, mochiRefitKey) {
+            if (mochiRefitKey == appliedRefitKey) return@LaunchedEffect
+            appliedRefitKey = mochiRefitKey
+            if (!show) return@LaunchedEffect
+            refitting = true
+            try {
+                state.hide()
+                withFrameNanos { }
+                withFrameNanos { }
+            } finally {
+                refitting = false
+            }
+            if (show) state.show()
+        }
         CompositionLocalProvider(LocalMochiBackdrop provides backdrop) {
             MochiSheet(
                 state = state,
-                onDismiss = { if (show) onDismissRequest() },
+                onDismiss = { if (show && !refitting) onDismissRequest() },
                 color = sheetContainerColor,
                 hideNavigationBar = false,
             ) {

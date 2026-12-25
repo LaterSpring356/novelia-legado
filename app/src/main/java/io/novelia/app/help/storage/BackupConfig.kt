@@ -77,7 +77,11 @@ object BackupConfig {
         PreferKey.clickActionMR,
         PreferKey.clickActionBL,
         PreferKey.clickActionBC,
-        PreferKey.clickActionBR
+        PreferKey.clickActionBR,
+        PreferKey.titleBarButtons,
+        PreferKey.bottomBarButtons,
+        PreferKey.titleBarActions,
+        PreferKey.moreActionsConfig
     )
 
     private val themePrefKeys = arrayOf(

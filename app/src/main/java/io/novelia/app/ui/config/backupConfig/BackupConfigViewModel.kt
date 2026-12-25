@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.novelia.app.R
 import io.novelia.app.domain.usecase.BackupRestoreUseCase
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -21,6 +22,8 @@ class BackupConfigViewModel(
                 withContext(Dispatchers.Main) {
                     onSuccess()
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 withContext(Dispatchers.Main) {
                     onError(e.localizedMessage ?: appCtx.getString(R.string.backup_error))
@@ -36,6 +39,8 @@ class BackupConfigViewModel(
                 withContext(Dispatchers.Main) {
                     onSuccess()
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 withContext(Dispatchers.Main) {
                     onError(e.localizedMessage ?: appCtx.getString(R.string.restore_error))

@@ -495,7 +495,10 @@ val appModule = module {
             readAloudSettingsRepository = get(),
             localPreferencesRepository = get(),
             highlightRuleRepository = get(),
-            uploadRepository = get()
+            uploadRepository = get(),
+            noveliaShelfGateway = get(),
+            noveliaFavoredFolderStore = get(),
+            authTokenProvider = get(),
         )
     }
     viewModelOf(::ChangeCoverViewModel)

@@ -29,7 +29,7 @@ import io.novelia.app.ui.book.read.ReadBookMenuBar
 import io.novelia.app.ui.book.read.ReadBookMenuState
 import io.novelia.app.ui.book.read.ReadBookUiState
 import io.novelia.app.ui.book.read.ReadMenuConfig
-import io.novelia.app.ui.book.read.sheet.readMenuButtonInfos
+import io.novelia.app.ui.book.read.readMenuButtonInfos
 import io.novelia.app.ui.book.readaloud.ReadAloudBarCapsule
 import io.novelia.app.ui.theme.AppTheme
 import io.novelia.app.ui.widget.components.button.series.MediumAnimatedButton

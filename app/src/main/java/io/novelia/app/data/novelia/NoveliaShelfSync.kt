@@ -19,6 +19,44 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
+/**
+ * 阅读器退出时“加入书架”的账号收藏目标。
+ * 文库阅读实体是分卷，收藏必须落到整部作品的父书。
+ */
+data class NoveliaReaderShelfTarget(
+    val bookUrl: String,
+    val origin: String,
+    val kind: NoveliaContentKind,
+)
+
+fun resolveNoveliaReaderShelfTarget(book: Book): NoveliaReaderShelfTarget? = when (book.origin) {
+    NoveliaBookMirror.ORIGIN_WEB -> NoveliaReaderShelfTarget(
+        bookUrl = book.bookUrl,
+        origin = NoveliaBookMirror.ORIGIN_WEB,
+        kind = NoveliaContentKind.Web,
+    )
+    NoveliaBookMirror.ORIGIN_WENKU -> NoveliaReaderShelfTarget(
+        bookUrl = book.bookUrl,
+        origin = NoveliaBookMirror.ORIGIN_WENKU,
+        kind = NoveliaContentKind.Wenku,
+    )
+    NoveliaBookMirror.ORIGIN_WENKU_VOLUME -> {
+        val variables = NoveliaShelfMerger.variableMapOf(book.variable)
+        val parentUrl = variables[NoveliaBookMirror.VAR_PARENT_BOOK_URL]
+            ?.takeIf { it.isNotBlank() }
+            ?: variables[NoveliaBookMirror.VAR_VOLUME_NOVEL_ID]
+                ?.takeIf { it.isNotBlank() }
+                ?.let(NoveliaBookMirror::wenkuBookUrl)
+            ?: return null
+        NoveliaReaderShelfTarget(
+            bookUrl = parentUrl,
+            origin = NoveliaBookMirror.ORIGIN_WENKU,
+            kind = NoveliaContentKind.Wenku,
+        )
+    }
+    else -> null
+}
+
 data class NoveliaShelfMergePlan(
     val inserts: List<Book>,
     val updates: List<Book>,

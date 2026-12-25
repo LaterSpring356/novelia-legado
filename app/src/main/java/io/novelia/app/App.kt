@@ -33,6 +33,7 @@ import io.novelia.app.data.entities.HttpTTS
 import io.novelia.app.data.repository.SettingsRepository
 import io.novelia.app.di.appDatabaseModule
 import io.novelia.app.di.appModule
+import io.novelia.app.domain.gateway.AppUiConfigurationGateway
 import io.novelia.app.help.AppFreezeMonitor
 import io.novelia.app.help.CrashHandler
 import io.novelia.app.help.DefaultData
@@ -63,6 +64,7 @@ import io.novelia.app.utils.defaultSharedPreferences
 import io.novelia.app.utils.getPrefBoolean
 import io.novelia.app.utils.getPrefString
 import io.novelia.app.utils.isDebuggable
+import io.novelia.app.utils.isNightMode
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -83,6 +85,12 @@ class App : Application(), ImageLoaderFactory {
 
     override fun newImageLoader(): ImageLoader {
         return get()
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        // 后台朗读可让进程在没有活跃阅读窗口时继续存活。
+        get<AppUiConfigurationGateway>().synchronizeSystemDarkTheme(newConfig.isNightMode)
     }
 
     override fun onCreate() {

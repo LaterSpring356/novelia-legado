@@ -6,7 +6,6 @@ import android.net.Uri
 import android.os.Environment
 import androidx.core.content.edit
 import androidx.core.net.toUri
-import androidx.documentfile.provider.DocumentFile
 import io.novelia.app.BuildConfig
 import io.novelia.app.R
 import io.novelia.app.constant.AppLog
@@ -45,13 +44,16 @@ import io.novelia.app.utils.LogUtils
 import io.novelia.app.utils.compress.ZipUtils
 import io.novelia.app.utils.defaultSharedPreferences
 import io.novelia.app.utils.fromJsonArray
+import io.novelia.app.utils.fromJsonObject
 import io.novelia.app.utils.getPrefString
 import io.novelia.app.utils.isContentScheme
 import io.novelia.app.utils.isUri
-import io.novelia.app.utils.openInputStream
-import io.novelia.app.utils.toastOnUi
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers.IO
 import kotlinx.coroutines.Dispatchers.Main
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
@@ -60,6 +62,8 @@ import org.xmlpull.v1.XmlPullParserFactory
 import splitties.init.appCtx
 import java.io.File
 import java.io.FileInputStream
+import java.io.FileNotFoundException
+import java.util.UUID
 
 /**
  * 恢复
@@ -69,34 +73,29 @@ object Restore : KoinComponent {
     private val settingsRepository: SettingsRepository by inject()
     private const val TAG = "Restore"
 
-    suspend fun restore(context: Context, uri: Uri) {
+    suspend fun restore(context: Context, uri: Uri) = withContext(IO) {
         BackupRestoreLock.withLock {
             LogUtils.d(TAG, "开始恢复备份 uri:$uri")
-            val unzipResult = kotlin.runCatching {
-                FileUtils.delete(Backup.backupPath)
-                if (uri.isContentScheme()) {
-                    DocumentFile.fromSingleUri(context, uri)!!.openInputStream()!!.use {
-                        ZipUtils.unZipToPath(it, Backup.backupPath)
+            // 只读取本次解压的内容，防止上次中断后残留的文件混入恢复。
+            val staging = File(context.cacheDir, "restore-${UUID.randomUUID()}")
+            try {
+                try {
+                    val input = if (uri.isContentScheme()) {
+                        context.contentResolver.openInputStream(uri) ?: throw FileNotFoundException(uri.toString())
+                    } else {
+                        FileInputStream(uri.path ?: throw FileNotFoundException(uri.toString()))
                     }
-                } else {
-                    ZipUtils.unZipToPath(File(uri.path!!), Backup.backupPath)
+                    input.use { ZipUtils.unZipToPath(it, staging) }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    AppLog.put("复制解压文件出错\n${e.localizedMessage}", e)
+                    throw e
                 }
-            }.onFailure {
-                AppLog.put("复制解压文件出错\n${it.localizedMessage}", it)
-            }
-            if (unzipResult.isSuccess) {
-                kotlin.runCatching {
-                    restoreUnzipped(Backup.backupPath)
-                    LocalConfig.lastBackup = System.currentTimeMillis()
-                }.onFailure {
-            appCtx.toastOnUi(
-                appCtx.getString(
-                    R.string.ui_msg_restore_backup_failed_reason,
-                    it.localizedMessage ?: appCtx.getString(R.string.unknown_error),
-                )
-            )
-                    AppLog.put("恢复备份出错\n${it.localizedMessage}", it)
-                }
+                restoreUnzipped(staging.absolutePath)
+                LocalConfig.lastBackup = System.currentTimeMillis()
+            } finally {
+                staging.deleteRecursively()
             }
         }
     }
@@ -108,10 +107,20 @@ object Restore : KoinComponent {
     }
 
     internal suspend fun restoreUnzipped(path: String) {
+        currentCoroutineContext().ensureActive()
+        // 空文件或非 ZIP 输入也可能正常读到流末尾。兼容只含部分项目的旧备份。
+        val root = File(path)
+        val hasBackup = Backup.backupFileNames.any { name ->
+            val file = File(root, name)
+            file.isFile && file.length() > 0
+        }
+        require(hasBackup) { appCtx.getString(R.string.invalid_format) }
         restore(path)
     }
 
     private suspend fun restore(path: String) {
+        // 先完整解析设置，避免损坏的 XML 在书架等内容已写入后才报错。
+        val config = File(path, "config.xml").takeIf { it.exists() }?.let(::readXmlToMap)
         fileToListT<Book>(path, "bookshelf.json")?.let {
             it.forEach { book ->
                 book.upType()
@@ -254,56 +263,9 @@ object Restore : KoinComponent {
         }?.onFailure {
             AppLog.put("恢复直链上传出错\n${it.localizedMessage}", it)
         }
-        //恢复主题配置
-        if (!BackupConfig.ignoreThemeConfig) {
-            File(path, ThemeConfigStore.configFileName).takeIf {
-                it.exists()
-            }?.runCatching {
-                FileUtils.copyFileAtomic(this, ThemeConfigStore.configFilePath)
-                ThemeConfigStore.upConfig()
-            }?.onFailure {
-                AppLog.put("恢复主题出错\n${it.localizedMessage}", it)
-            }
-        }
-        File(path, BookCover.configFileName).takeIf {
-            it.exists() && !BackupConfig.ignoreCoverConfig
-        }?.runCatching {
-            val json = readText()
-            BookCover.saveCoverRule(json)
-        }?.onFailure {
-            AppLog.put("恢复封面规则出错\n${it.localizedMessage}", it)
-        }
-        if (!BackupConfig.ignoreReadConfig) {
-            // 恢复阅读界面配置：先校验备份文件内容可解析且非空，避免损坏文件覆盖本地已有配置
-            File(path, ReadBookConfig.configFileName).takeIf {
-                it.exists()
-            }?.runCatching {
-                validateReadStyleConfigListForRestore(GSON, readText()).getOrThrow()
-                FileUtils.copyFileAtomic(this, ReadBookConfig.configFilePath)
-            }?.onFailure {
-                AppLog.put("恢复阅读界面出错\n${it.localizedMessage}", it)
-            }
-            File(path, ReadBookConfig.shareConfigFileName).takeIf {
-                it.exists()
-            }?.runCatching {
-                parseReadStyleConfig(GSON, readText()).getOrThrow()
-                FileUtils.copyFileAtomic(this, ReadBookConfig.shareConfigFilePath)
-            }?.onFailure {
-                AppLog.put("恢复阅读界面出错\n${it.localizedMessage}", it)
-            }
-        }
-        // 恢复配置文件 (手动解析 XML，替代反射逻辑)
-        val configFile = File(path, "config.xml")
-        if (configFile.exists()) {
-            try {
-                val map = readXmlToMap(configFile)
-                if (map.isNotEmpty()) {
-                    applyConfigMap(map)
-                }
-            } catch (e: Exception) {
-                AppLog.put("恢复配置 XML 出错\n${e.localizedMessage}", e)
-            }
-        }
+        val failedItems = restoreAppearance(File(path))
+
+        config?.let { applyConfigMap(it) }
         if (!BackupConfig.ignoreReadConfig) {
             // 两个阅读配置文件与 config.xml（含 readStyleSelect / shareLayout）都落地后再整体重读，
             // 既避免 shareConfig 兜底取到旧列表，也保证样式状态与恢复后的选中样式、共享开关一致。
@@ -311,7 +273,6 @@ object Restore : KoinComponent {
             ReadBookConfig.initShareConfig()
         }
 
-        appCtx.toastOnUi(R.string.restore_success)
         withContext(Main) {
             delay(100)
             if (!BuildConfig.DEBUG) {
@@ -319,6 +280,57 @@ object Restore : KoinComponent {
             }
             ThemeConfigStore.applyDayNight(appCtx)
         }
+        // 先完成其余设置的应用和刷新，再向所有恢复入口报告未恢复的项目。
+        check(failedItems.isEmpty()) {
+            appCtx.getString(R.string.restore_incomplete, failedItems.joinToString { appCtx.getString(it) })
+        }
+    }
+
+    /** 旧备份可缺少这些文件。某一项损坏时保留原配置，继续恢复其他项目。 */
+    internal suspend fun restoreAppearance(root: File): Set<Int> {
+        val failures = mutableSetOf<Int>()
+
+        suspend fun restoreItem(name: String, label: Int, apply: suspend File.() -> Unit) {
+            currentCoroutineContext().ensureActive()
+            val file = File(root, name)
+            if (!file.exists()) return
+            try {
+                file.apply()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                failures += label
+                AppLog.put("恢复 $name 出错\n${e.localizedMessage}", e)
+            }
+        }
+
+        if (!BackupConfig.ignoreThemeConfig) {
+            restoreItem(ThemeConfigStore.configFileName, R.string.theme_config) {
+                val themes = GSON.fromJsonArray<ThemeConfigStore.Config>(readText()).getOrThrow()
+                require(themes.isNotEmpty() && themes.all { !it.themeName.isNullOrBlank() && ThemeConfigStore.validateConfig(it) })
+                FileUtils.copyFileAtomic(this, ThemeConfigStore.configFilePath)
+                ThemeConfigStore.upConfig()
+            }
+        }
+        if (!BackupConfig.ignoreCoverConfig) {
+            restoreItem(BookCover.configFileName, R.string.cover_rule) {
+                val json = readText()
+                val rule = GSON.fromJsonObject<BookCover.CoverRule>(json).getOrThrow()
+                require(!rule.searchUrl.isNullOrBlank() && !rule.coverRule.isNullOrBlank())
+                BookCover.saveCoverRule(json)
+            }
+        }
+        if (!BackupConfig.ignoreReadConfig) {
+            restoreItem(ReadBookConfig.configFileName, R.string.read_config) {
+                validateReadStyleConfigListForRestore(GSON, readText()).getOrThrow()
+                FileUtils.copyFileAtomic(this, ReadBookConfig.configFilePath)
+            }
+            restoreItem(ReadBookConfig.shareConfigFileName, R.string.read_config) {
+                parseReadStyleConfig(GSON, readText()).getOrThrow()
+                FileUtils.copyFileAtomic(this, ReadBookConfig.shareConfigFilePath)
+            }
+        }
+        return failures
     }
 
     private suspend fun applyConfigMap(map: Map<String, Any?>) {
@@ -349,31 +361,27 @@ object Restore : KoinComponent {
 
     private fun readXmlToMap(file: File): Map<String, Any?> {
         val map = mutableMapOf<String, Any?>()
-        try {
-            val factory = XmlPullParserFactory.newInstance()
-            val parser = factory.newPullParser()
-            FileInputStream(file).use { fis ->
-                parser.setInput(fis, "UTF-8")
-                var eventType = parser.eventType
-                while (eventType != XmlPullParser.END_DOCUMENT) {
-                    if (eventType == XmlPullParser.START_TAG) {
-                        val tagName = parser.name
-                        val name = parser.getAttributeValue(null, "name")
-                        if (name != null) {
-                            when (tagName) {
-                                "string" -> map[name] = parser.nextText()
-                                "int" -> map[name] = parser.getAttributeValue(null, "value").toInt()
-                                "long" -> map[name] = parser.getAttributeValue(null, "value").toLong()
-                                "float" -> map[name] = parser.getAttributeValue(null, "value").toFloat()
-                                "boolean" -> map[name] = parser.getAttributeValue(null, "value").toBoolean()
-                            }
+        val factory = XmlPullParserFactory.newInstance()
+        val parser = factory.newPullParser()
+        FileInputStream(file).use { fis ->
+            parser.setInput(fis, "UTF-8")
+            var eventType = parser.eventType
+            while (eventType != XmlPullParser.END_DOCUMENT) {
+                if (eventType == XmlPullParser.START_TAG) {
+                    val tagName = parser.name
+                    val name = parser.getAttributeValue(null, "name")
+                    if (name != null) {
+                        when (tagName) {
+                            "string" -> map[name] = parser.nextText()
+                            "int" -> map[name] = parser.getAttributeValue(null, "value").toInt()
+                            "long" -> map[name] = parser.getAttributeValue(null, "value").toLong()
+                            "float" -> map[name] = parser.getAttributeValue(null, "value").toFloat()
+                            "boolean" -> map[name] = parser.getAttributeValue(null, "value").toBoolean()
                         }
                     }
-                    eventType = parser.next()
                 }
+                eventType = parser.next()
             }
-        } catch (e: Exception) {
-            e.printStackTrace()
         }
         return map
     }
@@ -414,15 +422,12 @@ object Restore : KoinComponent {
             } else {
                 LogUtils.d(TAG, "阅读恢复备份 $fileName 文件不存在")
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             AppLog.put("$fileName\n读取解析出错\n${e.localizedMessage}", e)
-            appCtx.toastOnUi(
-                appCtx.getString(
-                    R.string.ui_msg_file_read_failed_reason,
-                    fileName,
-                    e.localizedMessage ?: appCtx.getString(R.string.unknown_error),
-                )
-            )
+            // 损坏的文件不能当成缺失，否则恢复会静默跳过数据。
+            throw e
         }
         return null
     }

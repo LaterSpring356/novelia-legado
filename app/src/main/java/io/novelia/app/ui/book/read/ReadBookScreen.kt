@@ -12,6 +12,7 @@ import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.novelia.app.R
 import io.novelia.app.data.repository.ReadSettingsRepository
+import io.novelia.app.domain.novelia.NoveliaContentKind
 import io.novelia.app.help.config.ReadBookConfig
 import io.novelia.app.ui.book.read.sheet.BgTextConfigSheet
 import io.novelia.app.ui.book.read.sheet.CharsetConfigSheet
@@ -28,13 +29,16 @@ import io.novelia.app.ui.book.read.sheet.PageKeyConfigSheet
 import io.novelia.app.ui.book.read.sheet.PhotoSheet
 import io.novelia.app.ui.book.read.sheet.ReadAloudConfigSheet
 import io.novelia.app.ui.book.read.sheet.ReadAloudNumberConfigSheet
+import io.novelia.app.ui.book.read.sheet.ReaderMoreActionsSheet
 import io.novelia.app.ui.book.read.sheet.ShadowSetSheet
 import io.novelia.app.ui.book.read.sheet.SimulatedReadingSheet
 import io.novelia.app.ui.book.read.sheet.SpeakEngineConfigSheet
 import io.novelia.app.ui.book.read.sheet.TtsReadLanguageConfigSheet
+import io.novelia.app.ui.book.read.sheet.TitleBarActionConfigSheet
 import io.novelia.app.ui.book.read.sheet.TitleBarIconSheet
 import io.novelia.app.ui.book.read.sheet.ToolButtonConfigSheet
 import io.novelia.app.ui.book.read.sheet.UnderlineConfigSheet
+import io.novelia.app.ui.main.bookshelf.FavoredFolderPickerSheet
 import io.novelia.app.ui.widget.components.FontFolderState
 import io.novelia.app.ui.widget.components.FontSelectSheet
 import io.novelia.app.ui.widget.components.alert.AppAlertDialog
@@ -230,6 +234,19 @@ fun ReadBookScreen(
         onDismissRequest = dismissSheet,
         onIntent = onIntent,
     )
+    TitleBarActionConfigSheet(
+        show = state.activeSheet is ReadBookSheet.TitleBarActionConfig,
+        items = state.menuConfig.titleBarActions,
+        customIcons = state.menuConfig.titleBarCustomIcons,
+        onDismissRequest = dismissSheet,
+        onIntent = onIntent,
+    )
+    ReaderMoreActionsSheet(
+        show = state.activeSheet is ReadBookSheet.MoreActions,
+        state = state,
+        onIntent = onIntent,
+        onDismissRequest = dismissSheet,
+    )
     HighlightRuleConfigSheet(
         show = state.activeSheet is ReadBookSheet.HighlightRuleConfig,
         state = state.highlightRuleConfig,
@@ -355,6 +372,19 @@ fun ReadBookScreen(
             onDelete = { onIntent(ReadBookIntent.DeleteBookmark(it)) },
         )
     }
+    val favoredFolderPicker = state.activeSheet as? ReadBookSheet.FavoredFolderPicker
+    FavoredFolderPickerSheet(
+        show = favoredFolderPicker != null,
+        kind = favoredFolderPicker?.kind ?: NoveliaContentKind.Web,
+        currentFavoredId = favoredFolderPicker?.currentFavoredId,
+        title = stringResource(R.string.bookshelf_select_favored),
+        onDismissRequest = dismissSheet,
+        onConfirm = { onIntent(ReadBookIntent.SelectFavoredFolder(it)) },
+        isLoggedIn = true,
+        onCreate = { title, onCreated ->
+            onIntent(ReadBookIntent.CreateFavoredFolder(title, onCreated))
+        },
+    )
 
     // AlertDialog-based sheets and special cases — conditionally composed
     if (state.activeSheet is ReadBookSheet.ThemeManager) {

@@ -1,6 +1,5 @@
 package io.novelia.app.ui.book.read.sheet
 
-import android.content.Context
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -14,20 +13,6 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.List
-import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.Bookmark
-import androidx.compose.material.icons.filled.Brightness6
-import androidx.compose.material.icons.filled.FindReplace
-import androidx.compose.material.icons.filled.Language
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.RecordVoiceOver
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.SkipNext
-import androidx.compose.material.icons.filled.SkipPrevious
-import androidx.compose.material.icons.filled.Translate
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
@@ -35,7 +20,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
@@ -49,14 +33,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.novelia.app.R
@@ -749,6 +730,12 @@ private fun TopBarTab(
                 onIntent(ReadBookIntent.ShowSheet(ReadBookSheet.TitleBarIconConfig))
             },
         )
+        TinyClickableSettingItem(
+            title = stringResource(R.string.title_bar_action_buttons),
+            onClick = {
+                onIntent(ReadBookIntent.ShowSheet(ReadBookSheet.TitleBarActionConfig))
+            },
+        )
         Spacer(Modifier.height(8.dp))
         TinySwitchSettingItem(
             title = stringResource(R.string.read_menu_bar_blur),
@@ -845,33 +832,6 @@ private fun countCustomIcons(value: String): Int {
 }
 
 // ========== Helpers ==========
-
-internal data class ReadMenuButtonInfo(
-    val id: String,
-    val icon: ImageVector,
-    val label: String,
-)
-
-internal fun readMenuButtonInfos(context: Context): List<ReadMenuButtonInfo> = listOf(
-    ReadMenuButtonInfo("ai_chat", Icons.Default.AutoAwesome, context.getString(R.string.ai_chat)),
-    ReadMenuButtonInfo("search", Icons.Default.Search, context.getString(R.string.search_content)),
-    ReadMenuButtonInfo("auto_page", Icons.Default.PlayArrow, context.getString(R.string.auto_next_page)),
-    ReadMenuButtonInfo("catalog", Icons.AutoMirrored.Filled.List, context.getString(R.string.chapter_list)),
-    ReadMenuButtonInfo("read_aloud", Icons.Default.RecordVoiceOver, context.getString(R.string.read_aloud)),
-    ReadMenuButtonInfo("setting", Icons.Default.Settings, context.getString(R.string.setting)),
-    ReadMenuButtonInfo("addBookmark", Icons.Default.Bookmark, context.getString(R.string.bookmark)),
-    ReadMenuButtonInfo("theme", Icons.Default.Brightness6, context.getString(R.string.day_night_switch)),
-    ReadMenuButtonInfo("prev_chapter", Icons.Default.SkipPrevious, context.getString(R.string.previous_chapter)),
-    ReadMenuButtonInfo("next_chapter", Icons.Default.SkipNext, context.getString(R.string.next_chapter)),
-    ReadMenuButtonInfo("replace", Icons.Default.FindReplace, context.getString(R.string.replace_purify)),
-    ReadMenuButtonInfo("replace_badge", Icons.Default.AutoAwesome, context.getString(R.string.replace_purify_badge)),
-    ReadMenuButtonInfo("translate", Icons.Default.Translate, context.getString(R.string.translate)),
-    ReadMenuButtonInfo(
-        "novelia_display",
-        Icons.Default.Language,
-        context.getString(R.string.novelia_web_display),
-    ),
-)
 
 // ========== Color Swatch ==========
 

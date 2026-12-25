@@ -8,7 +8,8 @@ package io.novelia.app.utils
  */
 object ImageLinkFormatter {
 
-    private const val IMG_EXT = "png|jpe?g|gif|webp|bmp|avif|svg"
+    private const val IMG_EXT =
+        "apng|avif|bmp|cur|dib|gif|heic|heif|ico|jfif|jpe|jpeg|jpg|jxl|pjpeg|pjp|png|svg|svgz|tif|tiff|webp"
 
     // URL 终止字符：只放标点和引号，不能放"."，否则会截断域名和扩展名
     private const val URL_STOP = "\\s<>\"'`（）)，。；：！？、【】《》「」"
@@ -32,14 +33,24 @@ object ImageLinkFormatter {
     private val bbCodeImgRegex =
         Regex("\\[img\\]\\s*([^\\[\\]]+?)\\s*\\[/img\\]", RegexOption.IGNORE_CASE)
 
+    private val markedImgRegex = Regex(
+        "<(?:图片|圖片)>\\s*((?:(?:https?:)?//)[^$URL_STOP]+)",
+        RegexOption.IGNORE_CASE
+    )
+
     private val anchorImgRegex = Regex(
         "<a\\b[^>]*\\shref\\s*=\\s*['\"]([^'\"]+)['\"][^>]*>[^<]*</a>",
         RegexOption.IGNORE_CASE
     )
 
-    private val bareImgRegex = Regex(
-        "(?:(?:https?:)?//[^$URL_STOP]+?\\.(?:$IMG_EXT)$IMG_BOUNDARY(?:\\?[^$URL_STOP]*)?)" +
+    private val bareUrlRegex = Regex(
+        "(?:(?:https?:)?//[^$URL_STOP]+)" +
             "|(?:data:image/[a-z0-9.+-]+;base64,[A-Za-z0-9+/=]+)",
+        RegexOption.IGNORE_CASE
+    )
+
+    private val imageQueryRegex = Regex(
+        "[?&](?:format|fm|type|ext|mime)=(?:image/)?(?:$IMG_EXT)(?:[&#]|\\z)",
         RegexOption.IGNORE_CASE
     )
 
@@ -64,6 +75,9 @@ object ImageLinkFormatter {
         text = bbCodeImgRegex.replace(text) {
             holder(holders, imgTag(absolute(baseUrl, it.groupValues[1])))
         }
+        text = markedImgRegex.replace(text) {
+            holder(holders, imgTag(absolute(baseUrl, it.groupValues[1])))
+        }
         text = anchorImgRegex.replace(text) { match ->
             val href = match.groupValues[1]
             if (isImageUrl(href)) {
@@ -74,14 +88,20 @@ object ImageLinkFormatter {
         }
         // 上面几步生成的 img 标签里同样含图片链接，先保护起来再扫裸链接
         text = mask(text, holders)
-        text = bareImgRegex.replace(text) {
-            holder(holders, imgTag(absolute(baseUrl, it.value)))
+        text = bareUrlRegex.replace(text) {
+            if (isImageUrl(it.value)) {
+                holder(holders, imgTag(absolute(baseUrl, it.value)))
+            } else {
+                it.value
+            }
         }
         return unmask(text, holders)
     }
 
     private fun isImageUrl(url: String): Boolean {
-        return url.startsWith("data:image/", true) || imageExtRegex.containsMatchIn(url)
+        return url.startsWith("data:image/", true) ||
+            imageExtRegex.containsMatchIn(url) ||
+            imageQueryRegex.containsMatchIn(url)
     }
 
     private fun absolute(baseUrl: String?, src: String): String {

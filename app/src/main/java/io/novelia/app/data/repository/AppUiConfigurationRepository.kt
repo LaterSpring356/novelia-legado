@@ -17,11 +17,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 
 /**
@@ -34,28 +34,33 @@ class AppUiConfigurationRepository internal constructor(
     initialSystemDarkTheme: Boolean = false,
 ) : AppUiConfigurationGateway {
 
-    private val systemDarkTheme = MutableStateFlow(initialSystemDarkTheme)
-
-    private val initialConfiguration = runBlocking {
-        preferencesFlow.first().toAppUiConfiguration(initialSystemDarkTheme)
-    }
-
-    override val currentConfiguration: AppUiConfiguration
-        get() = configuration.value
-
-    override val configuration: StateFlow<AppUiConfiguration> = combine(
-        preferencesFlow,
-        systemDarkTheme,
-    ) { preferences, isSystemDarkTheme ->
-        preferences.toAppUiConfiguration(isSystemDarkTheme)
-    }.stateIn(
-        scope = processScope,
-        started = SharingStarted.Eagerly,
-        initialValue = initialConfiguration,
+    private val _configuration = MutableStateFlow(
+        runBlocking {
+            preferencesFlow.first().toAppUiConfiguration(initialSystemDarkTheme)
+        }
     )
 
+    override val currentConfiguration: AppUiConfiguration
+        get() = _configuration.value
+
+    override val configuration: StateFlow<AppUiConfiguration> = _configuration.asStateFlow()
+
+    init {
+        processScope.launch {
+            preferencesFlow.collect { preferences ->
+                _configuration.update { current ->
+                    preferences.toAppUiConfiguration(current.isSystemDarkTheme)
+                }
+            }
+        }
+    }
+
     override fun synchronizeSystemDarkTheme(isDarkTheme: Boolean) {
-        systemDarkTheme.value = isDarkTheme
+        // 窗口恢复后会立即读取配置，不能等后台收集偏好时才发布系统模式。
+        _configuration.update { current ->
+            if (current.isSystemDarkTheme == isDarkTheme) current
+            else current.copy(isSystemDarkTheme = isDarkTheme)
+        }
     }
 }
 

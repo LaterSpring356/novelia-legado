@@ -1,6 +1,5 @@
 package io.novelia.app.ui.book.read.sheet
 
-import android.content.Context
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -32,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -40,6 +40,10 @@ import io.novelia.app.R
 import io.novelia.app.ui.book.read.ConfigUpdate
 import io.novelia.app.ui.book.read.ReadBookButtonConfigItem
 import io.novelia.app.ui.book.read.ReadBookIntent
+import io.novelia.app.ui.book.read.ReadMenuButtonInfo
+import io.novelia.app.ui.book.read.moveReadConfigItem
+import io.novelia.app.ui.book.read.readMenuActionButtonInfos
+import io.novelia.app.ui.book.read.readMenuButtonInfos
 import io.novelia.app.ui.theme.LegadoTheme
 import io.novelia.app.ui.widget.components.button.ConfirmDismissButtonsRow
 import io.novelia.app.ui.widget.components.button.series.SmallTonalButton
@@ -63,6 +67,31 @@ fun TitleBarIconSheet(
         customIcons = customIcons,
         onDismissRequest = onDismissRequest,
         onSaved = { onIntent(ReadBookIntent.SaveTitleBarButtonConfig(it)) },
+        onSelectIcon = { id -> onIntent(ReadBookIntent.OpenTitleBarCustomIconPicker(id)) },
+        onClearIcon = { id ->
+            onIntent(ReadBookIntent.UpdateConfig(ConfigUpdate.TitleBarCustomIcon(id, "")))
+        },
+    )
+}
+
+@Composable
+fun TitleBarActionConfigSheet(
+    show: Boolean,
+    items: List<ReadBookButtonConfigItem>,
+    customIcons: Map<String, String>,
+    onDismissRequest: () -> Unit,
+    onIntent: (ReadBookIntent) -> Unit,
+) {
+    val context = LocalContext.current
+    val buttonInfos = remember(context) { readMenuActionButtonInfos(context) }
+    ButtonIconConfigSheet(
+        show = show,
+        title = stringResource(R.string.title_bar_action_buttons),
+        items = items,
+        customIcons = customIcons,
+        buttonInfos = buttonInfos,
+        onDismissRequest = onDismissRequest,
+        onSaved = { onIntent(ReadBookIntent.SaveTitleBarActionConfig(it)) },
         onSelectIcon = { id -> onIntent(ReadBookIntent.OpenTitleBarCustomIconPicker(id)) },
         onClearIcon = { id ->
             onIntent(ReadBookIntent.UpdateConfig(ConfigUpdate.TitleBarCustomIcon(id, "")))
@@ -98,21 +127,22 @@ private fun ButtonIconConfigSheet(
     title: String,
     items: List<ReadBookButtonConfigItem>,
     customIcons: Map<String, String>,
+    buttonInfos: List<ReadMenuButtonInfo>? = null,
     onDismissRequest: () -> Unit,
     onSaved: (List<ReadBookButtonConfigItem>) -> Unit,
     onSelectIcon: (String) -> Unit,
     onClearIcon: (String) -> Unit,
 ) {
     val context = LocalContext.current
-    var draftItems by remember(show, items) {
-        mutableStateOf(buildButtonIconEntries(items, context))
+    val defaultButtonInfos = remember(context) { readMenuButtonInfos(context) }
+    val resolvedButtonInfos = buttonInfos ?: defaultButtonInfos
+    var draftItems by remember(show, items, resolvedButtonInfos) {
+        mutableStateOf(buildButtonIconEntries(items, resolvedButtonInfos))
     }
 
     val lazyListState = rememberLazyListState()
     val reorderableState = rememberReorderableLazyListState(lazyListState) { from, to ->
-        draftItems = draftItems.toMutableList().apply {
-            add(to.index, removeAt(from.index))
-        }
+        draftItems = moveReadConfigItem(draftItems, from.index, to.index)
     }
 
     AppModalBottomSheet(
@@ -134,6 +164,7 @@ private fun ButtonIconConfigSheet(
                     ReorderableItem(reorderableState, key = item.id) { isDragging ->
                         val elevation by animateDpAsState(if (isDragging) 4.dp else 0.dp)
                         NormalCard(
+                            modifier = Modifier.testTag("button_icon_item_${item.id}"),
                             elevation = elevation,
                             cornerRadius = 12.dp,
                             containerColor = LegadoTheme.colorScheme.surfaceContainerLow
@@ -146,7 +177,9 @@ private fun ButtonIconConfigSheet(
                                 },
                                 onSelectIcon = { onSelectIcon(item.id) },
                                 onClearIcon = { onClearIcon(item.id) },
-                                dragHandleModifier = Modifier.draggableHandle(),
+                                dragHandleModifier = Modifier
+                                    .draggableHandle()
+                                    .testTag("button_icon_drag_${item.id}"),
                             )
                         }
                     }
@@ -245,7 +278,9 @@ private fun TitleBarIconItem(
         // Visibility toggle
         IconButton(
             onClick = onToggleEnabled,
-            modifier = Modifier.size(36.dp),
+            modifier = Modifier
+                .size(36.dp)
+                .testTag("button_icon_toggle_${item.id}"),
         ) {
             Icon(
                 imageVector = if (item.enabled) {
@@ -306,9 +341,9 @@ private fun List<ButtonIconEntry>.toggleButtonEnabled(id: String): List<ButtonIc
 
 private fun buildButtonIconEntries(
     items: List<ReadBookButtonConfigItem>,
-    context: Context,
+    buttonInfos: List<ReadMenuButtonInfo>,
 ): List<ButtonIconEntry> {
-    val infoMap = readMenuButtonInfos(context).associateBy { it.id }
+    val infoMap = buttonInfos.associateBy { it.id }
     return items.mapNotNull { item ->
         val id = item.id
         infoMap[id]?.let { info ->

@@ -30,8 +30,32 @@ class ImageLinkFormatterTest {
     }
 
     @Test
+    fun `common and modern image extensions become img tags`() {
+        listOf(
+            "apng", "avif", "bmp", "cur", "dib", "gif", "heic", "heif", "ico",
+            "jfif", "jpe", "jpeg", "jpg", "jxl", "pjpeg", "pjp", "png", "svg", "svgz",
+            "tif", "tiff", "webp"
+        ).forEach { ext ->
+            assertEquals(
+                "<img src=\"https://a.com/1.$ext\">",
+                ImageLinkFormatter.format("https://a.com/1.$ext")
+            )
+        }
+    }
+
+    @Test
+    fun `image format query parameter becomes img tag`() {
+        listOf(
+            "format=webp", "fm=avif", "type=heic", "ext=jxl", "mime=image/png"
+        ).forEach { query ->
+            val src = "https://a.com/image?$query"
+            assertEquals("<img src=\"$src\">", ImageLinkFormatter.format(src))
+        }
+    }
+
+    @Test
     fun `non image page url is untouched`() {
-        val text = "访问 https://a.com/a.png.html 和 https://a.com/page 看看"
+        val text = "访问 https://a.com/a.png.html 和 https://a.com/page?format=html 看看"
         assertEquals(text, ImageLinkFormatter.format(text))
     }
 
@@ -48,6 +72,15 @@ class ImageLinkFormatterTest {
         assertEquals(
             "<img src=\"https://a.com/1.jpg\">",
             ImageLinkFormatter.format("[IMG]https://a.com/1.jpg[/img]")
+        )
+    }
+
+    @Test
+    fun `labeled extensionless image link becomes img tag`() {
+        val src = "https://52550.mitemin.net/userpageimage/viewimagebig/icode/i124000"
+        assertEquals(
+            "插图 <img src=\"$src\">",
+            ImageLinkFormatter.format("插图 <图片>$src")
         )
     }
 

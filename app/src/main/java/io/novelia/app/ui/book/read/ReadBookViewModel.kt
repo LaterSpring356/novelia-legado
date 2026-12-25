@@ -34,6 +34,12 @@ import io.novelia.app.data.local.preferences.LocalPreferencesKeys
 import io.novelia.app.data.local.preferences.LocalPreferencesRepository
 import io.novelia.app.data.novelia.NOVELIA_SECONDARY_MARK
 import io.novelia.app.data.novelia.NoveliaBookMirror
+import io.novelia.app.data.novelia.NoveliaFavoredFolderLoginRequired
+import io.novelia.app.data.novelia.NoveliaFavoredFolderStore
+import io.novelia.app.data.novelia.NoveliaShelfMerger
+import io.novelia.app.data.novelia.createNoveliaFavoredFolder
+import io.novelia.app.data.novelia.createNoveliaFavoredFolderErrorMessage
+import io.novelia.app.data.novelia.resolveNoveliaReaderShelfTarget
 import io.novelia.app.data.novelia.NoveliaChapterAssembler
 import io.novelia.app.data.novelia.NoveliaWebEngine
 import io.novelia.app.data.novelia.NoveliaWebLanguageMode
@@ -47,7 +53,9 @@ import io.novelia.app.data.repository.ReadBookStyleConfigRepository
 import io.novelia.app.data.repository.ReadPreferences
 import io.novelia.app.data.repository.ReadSettingsRepository
 import io.novelia.app.data.repository.UploadRepository
+import io.novelia.app.data.novelia.api.AuthTokenProvider
 import io.novelia.app.data.novelia.api.toUserMessage
+import io.novelia.app.domain.novelia.NoveliaShelfGateway
 import io.novelia.app.exception.NoStackTraceException
 import io.novelia.app.feature.reader.core.navigation.ReaderInternalLinkResolver
 import io.novelia.app.ui.association.OpenUrlConfirmActivity
@@ -59,6 +67,7 @@ import io.novelia.app.help.book.isLocal
 import io.novelia.app.help.book.isLocalModified
 import io.novelia.app.help.book.isLocalTxt
 import io.novelia.app.help.book.isMobi
+import io.novelia.app.help.book.isNotShelf
 import io.novelia.app.help.book.removeType
 import io.novelia.app.help.book.update
 import io.novelia.app.help.config.ReadBookConfig
@@ -153,6 +162,9 @@ class ReadBookViewModel(
     private val localPreferencesRepository: LocalPreferencesRepository,
     private val highlightRuleRepository: HighlightRuleRepository,
     private val uploadRepository: UploadRepository,
+    private val noveliaShelfGateway: NoveliaShelfGateway,
+    private val noveliaFavoredFolderStore: NoveliaFavoredFolderStore,
+    private val authTokenProvider: AuthTokenProvider,
 ) : BaseViewModel(application), ReadBook.CallBack {
 
     // --- MVI State ---
@@ -300,7 +312,6 @@ class ReadBookViewModel(
     init {
         ReadConfig.detectClickArea()
         ReadBook.register(this)
-        refreshButtonConfigs()
         collectReadPreferences()
         collectReadAloudPreferences()
         collectEventBus()
@@ -815,6 +826,8 @@ class ReadBookViewModel(
             is ReadBookIntent.ClearBookmarkBadgeImage -> clearBookmarkBadgeImage()
             is ReadBookIntent.SaveMenuButtonConfig -> saveMenuButtonConfig(intent.items)
             is ReadBookIntent.SaveTitleBarButtonConfig -> saveTitleBarButtonConfig(intent.items)
+            is ReadBookIntent.SaveTitleBarActionConfig -> saveTitleBarActionConfig(intent.items)
+            is ReadBookIntent.SaveMoreActionsConfig -> saveMoreActionsConfig(intent.items)
 
             is ReadBookIntent.KeepLightChanged -> {
                 ReadConfig.keepLight = intent.value
@@ -853,6 +866,8 @@ class ReadBookViewModel(
                 openReadMenuRoute(ReadBookMenuRoute.ReadAloud)
             }
             is ReadBookIntent.ConfirmAddCurrentBookToBookshelf -> addCurrentBookToBookshelfAndFinish()
+            is ReadBookIntent.SelectFavoredFolder -> addCurrentBookToFavoredFolder(intent.favoredId)
+            is ReadBookIntent.CreateFavoredFolder -> createFavoredFolder(intent.title, intent.onCreated)
             is ReadBookIntent.ExitWithoutAddingCurrentBookToBookshelf -> removeCurrentNotShelfBookAndFinish()
             is ReadBookIntent.ConfirmOpenNextWenkuVolume -> openNextWenkuVolume()
 
@@ -2021,7 +2036,7 @@ class ReadBookViewModel(
                 ReadConfig.syncReadPreferences(preferences)
                 ReadBookConfig.readMenuPaletteStyle = preferences.readMenuPaletteStyle
                 _readPreferences.value = preferences
-                _uiState.update { syncFromReadBook(it) }
+                _uiState.update { applyButtonPreferences(syncFromReadBook(it), preferences) }
                 if (!preferences.hasMenuClickArea()) {
                     ReadConfig.detectClickArea()
                     readSettingsRepository.setClickAction(PreferKey.clickActionMC, 0)
@@ -2040,7 +2055,20 @@ class ReadBookViewModel(
         val preferences = readSettingsRepository.preferences.first()
         ReadConfig.syncReadPreferences(preferences)
         _readPreferences.value = preferences
+        _uiState.update { applyButtonPreferences(it, preferences) }
     }
+
+    private fun applyButtonPreferences(
+        state: ReadBookUiState,
+        preferences: ReadPreferences,
+    ): ReadBookUiState = state.copy(
+        menuConfig = state.menuConfig.copy(
+            titleBarButtons = parseReadButtonConfig(preferences.titleBarButtons).toImmutableList(),
+            bottomBarButtons = parseReadButtonConfig(preferences.bottomBarButtons).toImmutableList(),
+            titleBarActions = parseTitleBarActionConfig(preferences.titleBarActions).toImmutableList(),
+            moreActionItems = parseMoreActionsConfig(preferences.moreActionsConfig).toImmutableList(),
+        ),
+    )
 
     private fun collectReadAloudPreferences() {
         viewModelScope.launch {
@@ -2130,6 +2158,10 @@ class ReadBookViewModel(
     }
 
     // --- State Sync ---
+
+    internal fun onReaderThemeApplied() {
+        _uiState.update { it.copy(styleConfig = buildStyleConfig()) }
+    }
 
     private fun buildStyleConfig(): ReadBookStyleConfig {
         val config = ReadBookConfig
@@ -2259,6 +2291,8 @@ class ReadBookViewModel(
                 readMenuCustomIcons = ReadBookConfig.readMenuCustomIcons.toImmutableMap(),
                 titleBarButtons = current.menuConfig.titleBarButtons,
                 bottomBarButtons = current.menuConfig.bottomBarButtons,
+                titleBarActions = current.menuConfig.titleBarActions,
+                moreActionItems = current.menuConfig.moreActionItems,
                 showBrightnessView = ReadBookConfig.showBrightnessView,
                 brightnessVwPos = ReadBookConfig.brightnessVwPos,
                 readBrightness = ReadBookConfig.readBrightness,
@@ -2268,22 +2302,8 @@ class ReadBookViewModel(
         )
     }
 
-    private fun refreshButtonConfigs() {
-        val titleBarButtons = loadButtonConfig(TITLE_BAR_ICON_PREFS, TITLE_BAR_ICON_KEY)
-        val bottomBarButtons = loadButtonConfig(TOOL_BUTTON_PREFS, TOOL_BUTTON_KEY)
-        _uiState.update {
-            it.copy(
-                menuConfig = it.menuConfig.copy(
-                    titleBarButtons = titleBarButtons.toImmutableList(),
-                    bottomBarButtons = bottomBarButtons.toImmutableList(),
-                ),
-            )
-        }
-    }
-
     private fun saveTitleBarButtonConfig(items: List<ReadBookButtonConfigItem>) {
-        val normalized = normalizeButtonConfig(items)
-        saveButtonConfig(TITLE_BAR_ICON_PREFS, TITLE_BAR_ICON_KEY, normalized)
+        val normalized = normalizeReadButtonConfig(items)
         _uiState.update {
             it.copy(
                 menuConfig = it.menuConfig.copy(
@@ -2291,11 +2311,13 @@ class ReadBookViewModel(
                 ),
             )
         }
+        viewModelScope.launch {
+            readSettingsRepository.setTitleBarButtons(encodeReadButtonConfig(normalized))
+        }
     }
 
     private fun saveMenuButtonConfig(items: List<ReadBookButtonConfigItem>) {
-        val normalized = normalizeButtonConfig(items)
-        saveButtonConfig(TOOL_BUTTON_PREFS, TOOL_BUTTON_KEY, normalized)
+        val normalized = normalizeReadButtonConfig(items)
         _uiState.update {
             it.copy(
                 menuConfig = it.menuConfig.copy(
@@ -2303,69 +2325,37 @@ class ReadBookViewModel(
                 ),
             )
         }
-    }
-
-    private fun loadButtonConfig(
-        preferenceName: String,
-        key: String,
-    ): List<ReadBookButtonConfigItem> {
-        val prefs = context.getSharedPreferences(preferenceName, Context.MODE_PRIVATE)
-        val raw = prefs.getString(key, null)
-            ?.split(";")
-            ?.mapNotNull { token ->
-                val parts = token.split(",")
-                val id = parts.getOrNull(0)?.takeIf { it in ReadBookButtonIds }
-                val enabled = parts.getOrNull(1)?.toBooleanStrictOrNull()
-                if (id != null && enabled != null) {
-                    ReadBookButtonConfigItem(id, enabled)
-                } else {
-                    null
-                }
-            }
-            ?: emptyList()
-
-        return if (raw.isEmpty()) {
-            ReadBookButtonIds.mapIndexed { index, id ->
-                ReadBookButtonConfigItem(
-                    id,
-                    enabled = index < DEFAULT_ENABLED_BUTTON_COUNT,
-                )
-            }
-        } else {
-            normalizeButtonConfig(raw)
+        viewModelScope.launch {
+            readSettingsRepository.setBottomBarButtons(encodeReadButtonConfig(normalized))
         }
     }
 
-    private fun saveButtonConfig(
-        preferenceName: String,
-        key: String,
-        items: List<ReadBookButtonConfigItem>,
-    ) {
-        val value = items.joinToString(";") { "${it.id},${it.enabled}" }
-        context.getSharedPreferences(preferenceName, Context.MODE_PRIVATE)
-            .edit()
-            .putString(key, value)
-            .apply()
+    private fun saveTitleBarActionConfig(items: List<ReadBookButtonConfigItem>) {
+        val normalized = normalizeTitleBarActionConfig(items)
+        _uiState.update {
+            it.copy(
+                menuConfig = it.menuConfig.copy(
+                    titleBarActions = normalized.toImmutableList(),
+                ),
+            )
+        }
+        viewModelScope.launch {
+            readSettingsRepository.setTitleBarActions(encodeReadButtonConfig(normalized))
+        }
     }
 
-    private fun normalizeButtonConfig(
-        items: List<ReadBookButtonConfigItem>,
-    ): List<ReadBookButtonConfigItem> {
-        val seen = mutableSetOf<String>()
-        val normalized = items.mapNotNull { item ->
-            val id = item.id
-            if (id in ReadBookButtonIds && seen.add(id)) {
-                ReadBookButtonConfigItem(id, item.enabled)
-            } else {
-                null
-            }
-        }.toMutableList()
-        ReadBookButtonIds.forEach { id ->
-            if (seen.add(id)) {
-                normalized.add(ReadBookButtonConfigItem(id, true))
-            }
+    private fun saveMoreActionsConfig(items: List<ReadBookButtonConfigItem>) {
+        val normalized = normalizeMoreActionsConfig(items)
+        _uiState.update {
+            it.copy(
+                menuConfig = it.menuConfig.copy(
+                    moreActionItems = normalized.toImmutableList(),
+                ),
+            )
         }
-        return normalized
+        viewModelScope.launch {
+            readSettingsRepository.setMoreActionsConfig(encodeReadButtonConfig(normalized))
+        }
     }
 
     private fun calculateSeekProgress(): Int {
@@ -2660,6 +2650,126 @@ class ReadBookViewModel(
 
     private fun addCurrentBookToBookshelfAndFinish() {
         val book = ReadBook.book ?: return removeCurrentNotShelfBookAndFinish()
+        val target = resolveNoveliaReaderShelfTarget(book)
+        if (target == null) {
+            addLocalBookToBookshelfAndFinish(book)
+            return
+        }
+        viewModelScope.launch {
+            if (authTokenProvider.accessToken().isNullOrBlank()) {
+                _uiState.update { it.copy(activeDialog = null) }
+                _effects.tryEmit(ReadBookEffect.OpenNoveliaAuth("reader"))
+                return@launch
+            }
+            // 只有冷启动无缓存时才等待夹列表；已有缓存直接打开，避免同步回包覆盖用户刚选中的夹。
+            if (noveliaFavoredFolderStore.folders(target.kind).isEmpty()) {
+                runCatching { noveliaShelfGateway.syncFolders() }
+            }
+            _uiState.update {
+                it.copy(
+                    activeDialog = null,
+                    activeSheet = ReadBookSheet.FavoredFolderPicker(
+                        kind = target.kind,
+                        currentFavoredId = NoveliaShelfMerger.favoredIdOf(book),
+                    ),
+                )
+            }
+        }
+    }
+
+    private fun addCurrentBookToFavoredFolder(favoredId: String) {
+        val book = ReadBook.book ?: return removeCurrentNotShelfBookAndFinish()
+        val target = resolveNoveliaReaderShelfTarget(book)
+        _uiState.update { it.copy(activeSheet = null) }
+        if (target == null) {
+            addLocalBookToBookshelfAndFinish(book)
+            return
+        }
+        execute {
+            if (authTokenProvider.accessToken().isNullOrBlank()) {
+                throw NoveliaFavoredFolderLoginRequired()
+            }
+            // 第一步不可恢复：先确认账号收藏写入成功。失败时本地仍保持未收藏，允许重试。
+            noveliaShelfGateway.putFavorite(target.bookUrl, target.origin, favoredId)
+            if (book.origin == NoveliaBookMirror.ORIGIN_WEB) {
+                val toc = appDb.bookChapterDao.getChapterList(book.bookUrl)
+                book.removeType(BookType.notShelf)
+                book.variable = NoveliaShelfMerger.withFavoredId(book.variable, favoredId)
+                if (book.order == 0) {
+                    book.order = appDb.bookDao.minOrder - 1
+                }
+                appDb.bookDao.insert(book)
+                if (toc.isNotEmpty()) {
+                    appDb.bookChapterDao.insert(*toc.toTypedArray())
+                }
+            } else {
+                // 文库父书可能只是内存里的详情对象；先清掉旧镜像上的 notShelf，避免 merge 保留旧 type。
+                appDb.bookDao.getBook(target.bookUrl)?.let { existing ->
+                    val updated = existing.withoutNotShelf(favoredId)
+                    if (updated != existing) appDb.bookDao.update(updated)
+                }
+            }
+            // 上云已成功；本地书架刷新失败不能回滚云端收藏，记录失败由返回书架后的同步重试。
+            val refreshError = runCatching {
+                noveliaShelfGateway.syncKind(target.kind, force = true)
+            }.exceptionOrNull()
+            if (refreshError == null) {
+                appDb.bookDao.getBook(target.bookUrl)?.let { shelfBook ->
+                    val updated = shelfBook.withoutNotShelf(favoredId)
+                    if (updated != shelfBook) appDb.bookDao.update(updated)
+                }
+            }
+            ReadBook.inBookshelf = true
+            refreshError
+        }.onSuccess { refreshError ->
+            _uiState.update { it.copy(activeDialog = null, activeSheet = null) }
+            if (refreshError == null) {
+                _effects.tryEmit(ReadBookEffect.ShowToast(context.getString(R.string.ui_msg_added_to_shelf)))
+            } else {
+                AppLog.put("加入书架后刷新书架失败", refreshError)
+                _effects.tryEmit(
+                    ReadBookEffect.ShowToast(context.getString(R.string.novelia_error_sync_favorites_failed)),
+                )
+            }
+            stopReadAloudForClose()
+            _effects.tryEmit(ReadBookEffect.Finish)
+        }.onError {
+            if (it is NoveliaFavoredFolderLoginRequired) {
+                _uiState.update { it.copy(activeDialog = null, activeSheet = null) }
+                _effects.tryEmit(ReadBookEffect.OpenNoveliaAuth("reader"))
+                return@onError
+            }
+            AppLog.put("添加书籍到书架失败", it)
+            context.toastOnUi(it.localizedMessage ?: context.getString(R.string.book_add_failed))
+        }
+    }
+
+    private fun createFavoredFolder(title: String, onCreated: (String?) -> Unit) {
+        val kind = (_uiState.value.activeSheet as? ReadBookSheet.FavoredFolderPicker)?.kind
+        if (kind == null) {
+            onCreated(null)
+            return
+        }
+        execute {
+            createNoveliaFavoredFolder(
+                isLoggedIn = !authTokenProvider.accessToken().isNullOrBlank(),
+                folderStore = noveliaFavoredFolderStore,
+                shelfGateway = noveliaShelfGateway,
+                kind = kind,
+                title = title,
+            )
+        }.onSuccess { onCreated(it) }.onError {
+            if (it is NoveliaFavoredFolderLoginRequired) {
+                _uiState.update { it.copy(activeSheet = null) }
+                _effects.tryEmit(ReadBookEffect.OpenNoveliaAuth("reader"))
+            } else {
+                context.toastOnUi(createNoveliaFavoredFolderErrorMessage(context, it))
+            }
+            onCreated(null)
+        }
+    }
+
+    private fun addLocalBookToBookshelfAndFinish(book: Book) {
         execute {
             val toc = appDb.bookChapterDao.getChapterList(book.bookUrl)
             book.removeType(BookType.notShelf)
@@ -2672,7 +2782,7 @@ class ReadBookViewModel(
             }
             ReadBook.inBookshelf = true
         }.onSuccess {
-            _uiState.update { it.copy(activeDialog = null) }
+            _uiState.update { it.copy(activeDialog = null, activeSheet = null) }
             stopReadAloudForClose()
             _effects.tryEmit(ReadBookEffect.Finish)
         }.onError {
@@ -4494,11 +4604,95 @@ class ReadBookViewModel(
     }
 }
 
-private const val TITLE_BAR_ICON_PREFS = "title_bar_icons"
-private const val TITLE_BAR_ICON_KEY = "icons"
-private const val TOOL_BUTTON_PREFS = "tool_button_config"
-private const val TOOL_BUTTON_KEY = "tool_buttons"
-private const val DEFAULT_ENABLED_BUTTON_COUNT = 5
+internal const val DEFAULT_ENABLED_BUTTON_COUNT = 5
+
+internal fun parseReadButtonConfig(
+    raw: String?,
+    ids: List<String> = ReadBookButtonIds,
+    defaultEnabled: Set<String> = ids.take(DEFAULT_ENABLED_BUTTON_COUNT).toSet(),
+    missingEnabled: Boolean = true,
+): List<ReadBookButtonConfigItem> {
+    val parsed = raw
+        ?.split(";")
+        ?.mapNotNull { token ->
+            val parts = token.split(",")
+            val id = parts.getOrNull(0)?.takeIf { it in ids }
+            val enabled = parts.getOrNull(1)?.toBooleanStrictOrNull()
+            if (id != null && enabled != null) {
+                ReadBookButtonConfigItem(id, enabled)
+            } else {
+                null
+            }
+        }
+        .orEmpty()
+    return if (parsed.isEmpty()) {
+        ids.map { ReadBookButtonConfigItem(id = it, enabled = it in defaultEnabled) }
+    } else {
+        normalizeReadButtonConfig(parsed, ids, missingEnabled)
+    }
+}
+
+internal fun parseTitleBarActionConfig(raw: String?): List<ReadBookButtonConfigItem> =
+    parseReadButtonConfig(
+        raw = raw,
+        ids = ReadMenuActionIds,
+        defaultEnabled = DEFAULT_TITLE_BAR_ACTION_IDS,
+        missingEnabled = false,
+    )
+
+internal fun parseMoreActionsConfig(
+    raw: String?,
+    ids: List<String> = MoreActionIds,
+): List<ReadBookButtonConfigItem> {
+    if (raw.isNullOrBlank()) {
+        return ids.map { ReadBookButtonConfigItem(it, enabled = true) }
+    }
+    val parsed = raw.split(";").mapNotNull { token ->
+        val parts = token.split(",")
+        val id = parts.getOrNull(0)?.takeIf { it in ids }
+        val enabled = parts.getOrNull(1)?.toBooleanStrictOrNull()
+        if (id != null && enabled != null) {
+            ReadBookButtonConfigItem(id, enabled)
+        } else {
+            null
+        }
+    }
+    return normalizeReadButtonConfig(parsed, ids)
+}
+
+internal fun normalizeMoreActionsConfig(
+    items: List<ReadBookButtonConfigItem>,
+): List<ReadBookButtonConfigItem> = normalizeReadButtonConfig(items, MoreActionIds)
+
+internal fun normalizeTitleBarActionConfig(
+    items: List<ReadBookButtonConfigItem>,
+): List<ReadBookButtonConfigItem> =
+    normalizeReadButtonConfig(items, ReadMenuActionIds, missingEnabled = false)
+
+internal fun normalizeReadButtonConfig(
+    items: List<ReadBookButtonConfigItem>,
+    ids: List<String> = ReadBookButtonIds,
+    missingEnabled: Boolean = true,
+): List<ReadBookButtonConfigItem> {
+    val seen = mutableSetOf<String>()
+    val normalized = items.mapNotNull { item ->
+        val id = item.id
+        if (id in ids && seen.add(id)) {
+            ReadBookButtonConfigItem(id, item.enabled)
+        } else {
+            null
+        }
+    }.toMutableList()
+    ids.forEach { id ->
+        if (seen.add(id)) {
+            normalized.add(ReadBookButtonConfigItem(id, enabled = missingEnabled))
+        }
+    }
+    return normalized
+}
+
+internal fun encodeReadButtonConfig(items: List<ReadBookButtonConfigItem>): String =
+    items.joinToString(";") { "${it.id},${it.enabled}" }
 
 private const val DARK_LUX_THRESHOLD = 10f
 private const val BRIGHT_LUX_THRESHOLD = 100f
@@ -4525,3 +4719,7 @@ private fun String.isHttpTtsImportUri(): Boolean {
             && uri.path.equals("/httpTTS", ignoreCase = true)
 }
 
+private fun Book.withoutNotShelf(favoredId: String): Book = copy(
+    type = if (isNotShelf) type and BookType.notShelf.inv() else type,
+    variable = NoveliaShelfMerger.withFavoredId(variable, favoredId),
+)
