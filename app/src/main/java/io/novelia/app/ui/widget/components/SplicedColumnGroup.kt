@@ -209,11 +209,7 @@ fun SplicedColumnGroup(
                         modifier = Modifier
                             .fillMaxWidth()
                             .animateContentSize()
-                            .clip(RoundedCornerShape(cornerRadius))
-                            .then(
-                                border?.let { Modifier.border(it, RoundedCornerShape(cornerRadius)) }
-                                    ?: Modifier
-                            ),
+                            .clip(RoundedCornerShape(cornerRadius)),
                     ) {
                         Spacer(
                             modifier = Modifier

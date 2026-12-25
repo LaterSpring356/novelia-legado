@@ -114,6 +114,7 @@
     <string name="backup_fail">備份失敗\n%s</string>
     <string name="on_restore">正在還原</string>
     <string name="restore_success">還原成功</string>
+    <string name="restore_incomplete">以下項目未能完整還原：%1$s。詳情請查看日誌。</string>
     <string name="restore_fail">還原失敗</string>
     <string name="screen_direction">屏幕方向</string>
     <string name="screen_sensor">跟隨傳感器</string>
@@ -1781,6 +1782,7 @@
     <string name="minify_json">壓縮</string>
     <string name="month_format">%1$d</string>
     <string name="more_actions">更多操作</string>
+    <string name="more_actions_config">設定更多操作</string>
     <string name="more_count">較多（</string>
     <string name="more_setting">更多設定</string>
     <string name="move_to_bottom">移至底部</string>
@@ -2179,6 +2181,7 @@
     <string name="tip_custom_mode">主題引擎依賴 Monet。動態顏色和自訂主題在 Android 12 以下的裝置上不生效。</string>
     <string name="title_bar_icon_position">標題欄圖標位置</string>
     <string name="title_bar_icons">標題欄圖標</string>
+    <string name="title_bar_action_buttons">標題欄動作按鈕</string>
     <string name="title_bar_layout">標題欄佈局</string>
     <string name="title_bar_mode">選單中的標題模式</string>
     <string name="title_color">標題顏色</string>

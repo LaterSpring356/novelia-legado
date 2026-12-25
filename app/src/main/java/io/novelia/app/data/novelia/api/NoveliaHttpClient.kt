@@ -1,6 +1,7 @@
 package io.novelia.app.data.novelia.api
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.MediaType.Companion.toMediaType
@@ -50,15 +51,30 @@ class NoveliaHttpClient(
     suspend fun getText(
         path: String,
         query: Map<String, String> = emptyMap(),
+        allowAnonymousFallback: Boolean = false,
+        retryTransient: Boolean = false,
     ): String {
         val started = System.nanoTime()
         return try {
-            execute(
-                method = "GET",
-                pathSegments = staticPathSegments(path),
-                query = query,
-                trailingSlash = path.endsWith('/'),
-            )
+            var retryCount = 0
+            while (true) {
+                try {
+                    return execute(
+                        method = "GET",
+                        pathSegments = staticPathSegments(path),
+                        query = query,
+                        trailingSlash = path.endsWith('/'),
+                        allowAnonymousFallback = allowAnonymousFallback,
+                    )
+                } catch (error: NoveliaHttpException) {
+                    if (!retryTransient || error.statusCode != 429 || retryCount >= 2) {
+                        throw error
+                    }
+                    delay(if (retryCount == 0) 700L else 1_800L)
+                    retryCount++
+                }
+            }
+            error("unreachable")
         } finally {
             val elapsedMs = (System.nanoTime() - started) / 1_000_000.0
             PreloadEventSink.emit(
@@ -74,6 +90,12 @@ class NoveliaHttpClient(
         body: String = "{}",
     ): String = execute("POST", staticPathSegments(path), query, body)
 
+    suspend fun postTextResponse(
+        path: String,
+        query: Map<String, String> = emptyMap(),
+        body: String = "{}",
+    ): NoveliaHttpResponse = executeResponse("POST", staticPathSegments(path), query, body)
+
     /**
      * Cookie-session POST used by the official auth portal after browser login.
      * [body] null sends an empty body (matches website ky client).
@@ -83,7 +105,7 @@ class NoveliaHttpClient(
         cookie: String,
         query: Map<String, String> = emptyMap(),
         body: String? = null,
-    ): String = withContext(Dispatchers.IO) {
+    ): NoveliaHttpResponse = withContext(Dispatchers.IO) {
         val base = baseUrl.toHttpUrl()
         val builder = base.newBuilder()
         staticPathSegments(path).filter { it.isNotBlank() }.forEach(builder::addPathSegment)
@@ -103,7 +125,7 @@ class NoveliaHttpClient(
                 ByteArray(0).toRequestBody("application/octet-stream".toMediaType()),
             )
         }
-        executeOnce(requestBuilder.build()).requireSuccess()
+        executeOnce(requestBuilder.build()).requireSuccessResponse()
     }
 
     suspend fun putText(path: String, body: String = "{}"): String =
@@ -195,7 +217,24 @@ class NoveliaHttpClient(
         query: Map<String, String>,
         body: String? = null,
         trailingSlash: Boolean = false,
-    ): String = withContext(Dispatchers.IO) {
+        allowAnonymousFallback: Boolean = false,
+    ): String = executeResponse(
+        method,
+        pathSegments,
+        query,
+        body,
+        trailingSlash,
+        allowAnonymousFallback,
+    ).body
+
+    private suspend fun executeResponse(
+        method: String,
+        pathSegments: List<String>,
+        query: Map<String, String>,
+        body: String? = null,
+        trailingSlash: Boolean = false,
+        allowAnonymousFallback: Boolean = false,
+    ): NoveliaHttpResponse = withContext(Dispatchers.IO) {
         val base = baseUrl.toHttpUrl()
         val builder = base.newBuilder()
         pathSegments.filter { it.isNotBlank() }.forEach(builder::addPathSegment)
@@ -208,20 +247,32 @@ class NoveliaHttpClient(
         val firstResponse = executeOnce(
             buildRequest(url.toString(), method, requestBody, accessToken),
         )
-        // 上游可能 401，也可能 4xx +「Token不合法或者过期」文案
-        if (
-            accessToken == null ||
-            unauthorizedHandler == null ||
-            !firstResponse.looksLikeExpiredToken()
-        ) {
-            return@withContext firstResponse.requireSuccess()
+        // 服务端仅对已登录详情请求增加访问量；该非必要写入失败时，公开接口应退回匿名读取。
+        if (firstResponse.statusCode == 429 && accessToken != null && allowAnonymousFallback) {
+            return@withContext executeOnce(
+                buildRequest(url.toString(), method, requestBody, accessToken = null),
+            ).requireSuccessResponse()
         }
-        val refreshedToken = unauthorizedHandler.onUnauthorized(accessToken)
+        // 上游可能 401，也可能 4xx +「Token不合法或者过期」文案
+        if (accessToken == null || !firstResponse.looksLikeExpiredToken()) {
+            return@withContext firstResponse.requireSuccessResponse()
+        }
+        val refreshedToken = unauthorizedHandler?.onUnauthorized(accessToken)
             ?.takeIf { it.isNotBlank() }
-            ?: return@withContext firstResponse.requireSuccess()
-        executeOnce(
-            buildRequest(url.toString(), method, requestBody, refreshedToken),
-        ).requireSuccess()
+        if (refreshedToken != null) {
+            val retryResponse = executeOnce(
+                buildRequest(url.toString(), method, requestBody, refreshedToken),
+            )
+            if (!retryResponse.looksLikeExpiredToken() || !allowAnonymousFallback) {
+                return@withContext retryResponse.requireSuccessResponse()
+            }
+        }
+        if (allowAnonymousFallback) {
+            return@withContext executeOnce(
+                buildRequest(url.toString(), method, requestBody, accessToken = null),
+            ).requireSuccessResponse()
+        }
+        return@withContext firstResponse.requireSuccessResponse()
     }
 
     private fun buildRequest(
@@ -247,7 +298,13 @@ class NoveliaHttpClient(
     private fun executeOnce(request: Request): RawResponse {
         okHttpClient.newCall(request).execute().use { response ->
             val body = response.body?.string() ?: ""
-            return RawResponse(response.code, body)
+            return RawResponse(
+                statusCode = response.code,
+                body = body,
+                cookies = response.headers("Set-Cookie")
+                    .mapNotNull(::parseSetCookie)
+                    .toMap(),
+            )
         }
     }
 
@@ -259,6 +316,11 @@ class NoveliaHttpClient(
             throw NoveliaHttpException(statusCode, detail)
         }
         return body
+    }
+
+    private fun RawResponse.requireSuccessResponse(): NoveliaHttpResponse {
+        requireSuccess()
+        return NoveliaHttpResponse(body = body, cookies = cookies)
     }
 
     private fun RawResponse.looksLikeExpiredToken(): Boolean {
@@ -276,7 +338,18 @@ class NoveliaHttpClient(
                 )
     }
 
-    private data class RawResponse(val statusCode: Int, val body: String)
+    private data class RawResponse(
+        val statusCode: Int,
+        val body: String,
+        val cookies: Map<String, String>,
+    )
+
+    private fun parseSetCookie(header: String): Pair<String, String>? {
+        val pair = header.substringBefore(';').trim()
+        val separator = pair.indexOf('=')
+        if (separator <= 0) return null
+        return pair.substring(0, separator) to pair.substring(separator + 1)
+    }
 
     private fun staticPathSegments(path: String): List<String> =
         path.split('/').filter { it.isNotBlank() }

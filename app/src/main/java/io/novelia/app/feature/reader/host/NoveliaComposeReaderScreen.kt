@@ -44,6 +44,8 @@ import io.novelia.app.core.performance.PreloadRuntimeProvider
 import io.novelia.app.data.appDb
 import io.novelia.app.data.novelia.NOVELIA_SECONDARY_MARK
 import io.novelia.app.help.book.ContentProcessor
+import io.novelia.app.help.config.ReadStyleResolver
+import io.novelia.app.help.config.resolveReadStyleMode
 import io.novelia.app.constant.PreferKey
 import io.novelia.app.data.entities.Book
 import io.novelia.app.data.entities.Bookmark
@@ -168,6 +170,15 @@ fun NoveliaComposeReaderScreen(
     val window = readerRenderState.pageWindow
     val readerSettings = composeReaderSession?.settings
         ?: ReaderSettingsSnapshotFactory.create(book)
+    val readStyleMode = resolveReadStyleMode(
+        isEInkMode = ThemeConfig.isEInkMode,
+        isNightTheme = LegadoTheme.isDark,
+    )
+    val usesImageBackground = when (readStyleMode) {
+        ReadStyleResolver.ReadStyleMode.Day -> readerSettings.bookConfig.bgType
+        ReadStyleResolver.ReadStyleMode.Night -> readerSettings.bookConfig.bgTypeNight
+        ReadStyleResolver.ReadStyleMode.EInk -> readerSettings.bookConfig.bgTypeEInk
+    } != 0
     // bootstrap 归 null（目录未就绪/下载失败/分页异常被吞）时窗口永远无当前页——
     // 不能默默白屏：给加载中指示，耐心等待自动重试或目录到达订阅唤醒
     // 跳章过渡：目标章节名（主辅对照行），加载覆盖层居中显示（对照旧 msg/章名页）
@@ -277,6 +288,7 @@ fun NoveliaComposeReaderScreen(
             styleRevision,
             window.current?.id,
             readerBackgroundFallbackArgb,
+            readStyleMode,
         ) {
             val background = readerSettings.bookConfig
             resolveReaderCanvasBackgroundArgb(
@@ -289,6 +301,8 @@ fun NoveliaComposeReaderScreen(
         val readerBackgroundDrawable = remember(
             window.current?.id,
             ThemeConfig.appTheme,
+            LegadoTheme.isDark,
+            readStyleMode,
             bgRevision,
             widthPx,
             heightPx,
@@ -299,20 +313,33 @@ fun NoveliaComposeReaderScreen(
                 null
             }
         }
+        val themeRevision = (if (LegadoTheme.isDark) 1L else 0L) * 31L + readStyleMode.ordinal
         val localBackgroundRevision =
-            bgRevision.toLong() * 31L + styleRevision.toLong() * 17L + (window.current?.id?.hashCode() ?: 0)
+            bgRevision.toLong() * 31L + styleRevision.toLong() * 17L +
+                (window.current?.id?.hashCode() ?: 0) + themeRevision
         val readerBackgroundState = ReaderBackgroundState(
             drawable = readerBackgroundDrawable,
             meanColorArgb = readerCanvasBackgroundArgb,
             revision = localBackgroundRevision,
         )
         val publishedBackground = readerRenderState.background
+        val publishedBackgroundMatchesCurrent = publishedBackground.revision == localBackgroundRevision
         val readerCanvasBackgroundColor = Color(
-            publishedBackground.meanColorArgb.takeIf { it != 0 } ?: readerCanvasBackgroundArgb
+            if (publishedBackgroundMatchesCurrent) {
+                publishedBackground.meanColorArgb.takeIf { it != 0 } ?: readerCanvasBackgroundArgb
+            } else {
+                readerCanvasBackgroundArgb
+            }
         )
-        val readerBackgroundImage = publishedBackground.drawable ?: readerBackgroundDrawable
-        val readerBackgroundRevision = publishedBackground.revision.takeIf { it != 0L }
-            ?: localBackgroundRevision
+        // 纯色底直接使用当前模式的颜色，避免上一次加载的背景再次盖住它。
+        val readerBackgroundImage = (
+            if (publishedBackgroundMatchesCurrent) {
+                publishedBackground.drawable ?: readerBackgroundDrawable
+            } else {
+                readerBackgroundDrawable
+            }
+        ).takeIf { usesImageBackground }
+        val readerBackgroundRevision = localBackgroundRevision
         LaunchedEffect(readerBackgroundState) {
             onBackgroundChanged(readerBackgroundState)
         }
@@ -638,6 +665,7 @@ fun NoveliaComposeReaderScreen(
                     // ComposeReaderEngine caches the app-boundary snapshot; refresh it before the
                     // debounced repagination below reads text size/font/spacing again.
                     engine.updateSettings(latestSettings)
+                    publish(engine.window())
                     styleRevision++
                 }
             }

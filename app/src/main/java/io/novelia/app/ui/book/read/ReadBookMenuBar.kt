@@ -1,5 +1,4 @@
 package io.novelia.app.ui.book.read
-import androidx.compose.material.icons.filled.AutoAwesome
 
 import android.content.Context
 import android.os.Build
@@ -56,40 +55,26 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.filled.Animation
-import androidx.compose.material.icons.filled.AutoStories
-import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.BrightnessAuto
-import androidx.compose.material.icons.filled.BugReport
-import androidx.compose.material.icons.filled.Build
-import androidx.compose.material.icons.filled.CleanHands
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.CloudDownload
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.FindReplace
-import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Menu
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Replay
-import androidx.compose.material.icons.filled.Rule
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SwapHoriz
-import androidx.compose.material.icons.filled.SwapVert
-import androidx.compose.material.icons.filled.Toc
-import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.referentialEqualityPolicy
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -118,10 +103,15 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -150,7 +140,6 @@ import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 import io.novelia.app.R
 import io.novelia.app.constant.ReadMenuBlurMode
 import io.novelia.app.constant.ReadMenuBlurStyle
-import io.novelia.app.data.entities.Book
 import io.novelia.app.data.novelia.NoveliaBookMirror
 import io.novelia.app.help.config.ReadStyleResolver
 import io.novelia.app.ui.animation.DampedDragAnimation
@@ -159,19 +148,14 @@ import io.novelia.app.ui.book.read.sheet.AutoReadContent
 import io.novelia.app.ui.book.read.sheet.HeaderFooterPage
 import io.novelia.app.ui.book.read.sheet.PaddingConfigContent
 import io.novelia.app.ui.book.read.sheet.ReadAloudContent
-import io.novelia.app.ui.book.read.sheet.ReadMenuButtonInfo
 import io.novelia.app.ui.book.read.sheet.ReadStyleContent
 import io.novelia.app.ui.book.read.sheet.ReadStyleTextTitleContent
-import io.novelia.app.ui.book.read.sheet.readMenuButtonInfos
 import io.novelia.app.ui.config.readConfig.ReadConfig
 import io.novelia.app.ui.theme.LegadoTheme
 import io.novelia.app.ui.theme.hazeStyle.HazeLegado
 import io.novelia.app.ui.widget.components.AppSlider
 import io.novelia.app.ui.widget.components.AppVerticalSlider
-import io.novelia.app.utils.toastOnUi
 import io.novelia.app.ui.widget.components.button.series.SmallTonalButton
-import io.novelia.app.ui.widget.components.divider.PillDivider
-import io.novelia.app.ui.widget.components.menuItem.MenuItemIcon
 import io.novelia.app.ui.widget.components.menuItem.RoundDropdownMenu
 import io.novelia.app.ui.widget.components.menuItem.RoundDropdownMenuItem
 import io.novelia.app.ui.widget.components.text.AppText
@@ -874,8 +858,6 @@ private fun MenuTitleBar(
 ) {
     val titleBarMode = ReadConfig.titleBarMode
 
-    var expanded by remember { mutableStateOf(false) }
-
     val topBarBorderWidth = state.menuConfig.readMenuBorderWidth
     val topBarBorderColor = (if (ReadStyleResolver.isNightTheme()) {
         state.menuConfig.readMenuBorderColorNight
@@ -1005,67 +987,13 @@ private fun MenuTitleBar(
                 }
             }
 
-            // Right group: actions
-            if (readMenuTopBarButtonLiquidGlassEnabled(backdrop, state.menuConfig)) {
-                MenuTitleBarMergedGlassButton(
-                    state = state,
-                    colors = colors,
-                    onIntent = onIntent,
-                    backdrop = backdrop,
-                )
-            } else {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    if (!state.isLocalBook) {
-
-                        RefreshActionButton(
-                            state = state,
-                            colors = colors,
-                            onIntent = onIntent,
-                            backdrop = backdrop,
-                        )
-                        DownloadActionButton(
-                            state = state,
-                            colors = colors,
-                            onIntent = onIntent,
-                            backdrop = backdrop,
-                        )
-                    } else {
-                        if (state.isLocalTxt) {
-                            TxtTocRuleActionButton(
-                                state = state,
-                                colors = colors,
-                                onIntent = onIntent,
-                                backdrop = backdrop,
-                            )
-                        }
-                        CharsetActionButton(
-                            state = state,
-                            colors = colors,
-                            onIntent = onIntent,
-                            backdrop = backdrop,
-                        )
-                    }
-
-                    Box {
-                        MenuTitleGlassButton(
-                            onClick = { expanded = true },
-                            icon = Icons.Default.MoreVert,
-                            state = state,
-                            colors = colors,
-                            backdrop = backdrop,
-                        )
-                        OverflowDropdownMenu(
-                            state = state,
-                            onIntent = onIntent,
-                            expanded = expanded,
-                            onDismiss = { expanded = false },
-                        )
-                    }
-                }
-            }
+            // Right group: actions driven by titleBarActions
+            TitleBarActionButtons(
+                state = state,
+                colors = colors,
+                onIntent = onIntent,
+                backdrop = backdrop,
+            )
         }
 
         // Book name on its own line (mode "1") — hidden when capsule is active
@@ -1137,18 +1065,37 @@ private fun MenuTitleGlassButton(
     modifier: Modifier = Modifier,
     onLongClick: (() -> Unit)? = null,
     contentDescription: String? = null,
+    customIconPath: String? = null,
+    selected: Boolean = false,
 ) {
-    ReadMenuGlassIconButton(
+    ReadMenuGlassButtonSurface(
         onClick = onClick,
-        icon = icon,
         colors = colors,
         backdrop = backdrop,
         menuConfig = state.menuConfig,
         glassEnabled = readMenuTopBarButtonLiquidGlassEnabled(backdrop, state.menuConfig),
         modifier = modifier,
         onLongClick = onLongClick,
-        contentDescription = contentDescription,
-    )
+        selected = selected,
+    ) { tint ->
+        if (customIconPath.isNullOrBlank()) {
+            Icon(
+                imageVector = icon,
+                contentDescription = contentDescription,
+                tint = tint,
+                modifier = Modifier.size(20.dp),
+            )
+        } else {
+            AsyncImage(
+                model = customIconPath,
+                contentDescription = contentDescription,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(CircleShape),
+            )
+        }
+    }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -1326,283 +1273,212 @@ private fun RowScope.TitleCapsuleGlassLayout(
     }
 }
 
+@Composable
+private fun ReadMenuLongPressDropdown(
+    menu: ReadMenuLongPressMenu?,
+    expanded: Boolean,
+    onDismissRequest: () -> Unit,
+    onIntent: (ReadBookIntent) -> Unit,
+) {
+    if (menu == null) return
+    RoundDropdownMenu(
+        expanded = expanded,
+        onDismissRequest = onDismissRequest,
+    ) { dismiss ->
+        when (menu) {
+            ReadMenuLongPressMenu.Refresh -> {
+                RoundDropdownMenuItem(
+                    text = stringResource(R.string.menu_refresh_dur),
+                    onClick = {
+                        dismiss()
+                        onIntent(ReadBookIntent.MenuRefreshDur)
+                    },
+                )
+                RoundDropdownMenuItem(
+                    text = stringResource(R.string.menu_refresh_after),
+                    onClick = {
+                        dismiss()
+                        onIntent(ReadBookIntent.MenuRefreshAfter)
+                    },
+                )
+            }
+        }
+    }
+}
+
 @OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun MergedGlassIconButton(
+    icon: ImageVector,
+    tint: Color,
+    description: String?,
+    onClick: () -> Unit,
+    onLongClick: (() -> Unit)? = null,
+    selected: Boolean = false,
+    customIconPath: String? = null,
+) {
+    val iconTint = if (selected) LegadoTheme.colorScheme.primary else tint
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .size(40.dp)
+            .then(
+                if (onLongClick != null) {
+                    Modifier.combinedClickable(
+                        indication = null,
+                        interactionSource = remember { MutableInteractionSource() },
+                        role = Role.Button,
+                        onClick = onClick,
+                        onLongClick = onLongClick,
+                    )
+                } else {
+                    Modifier.clickable(
+                        indication = null,
+                        interactionSource = remember { MutableInteractionSource() },
+                        role = Role.Button,
+                        onClick = onClick,
+                    )
+                }
+            )
+            .semantics {
+                if (selected) {
+                    this.selected = true
+                }
+                if (description != null) {
+                    contentDescription = description
+                }
+            },
+    ) {
+        if (customIconPath.isNullOrBlank()) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = iconTint,
+                modifier = Modifier.size(20.dp),
+            )
+        } else {
+            AsyncImage(
+                model = customIconPath,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(CircleShape),
+            )
+        }
+    }
+}
+
 @Composable
 private fun MenuTitleBarMergedGlassButton(
     state: ReadBookUiState,
     colors: ReadMenuColors,
-    onIntent: (ReadBookIntent) -> Unit,
     backdrop: Backdrop?,
+    actions: List<ReadMenuActionDef>,
+    itemContent: @Composable (ReadMenuActionDef) -> Unit,
 ) {
-    var refreshExpanded by remember { mutableStateOf(false) }
-    var overflowExpanded by remember { mutableStateOf(false) }
-
     val pillShape = RoundedCornerShape(50)
     val tint = LegadoTheme.colorScheme.onSurfaceVariant
-
-    Box {
-        Row(
-            modifier = Modifier
-                .height(40.dp)
-                .readMenuLiquidGlass(
-                    backdrop = backdrop,
-                    colors = colors,
-                    shape = pillShape,
-                    useTopBarStyle = true,
-                    useLens = true,
-                    blurRadius = 32.dp,
-                    interactive = true,
-                    menuConfig = state.menuConfig,
-                )
-                .padding(horizontal = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-            if (!state.isLocalBook) {
-                // Refresh
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .size(40.dp)
-                        .combinedClickable(
-                            indication = null,
-                            interactionSource = remember { MutableInteractionSource() },
-                            role = Role.Button,
-                            onClick = { onIntent(ReadBookIntent.MenuRefreshAfter) },
-                            onLongClick = { refreshExpanded = true },
-                        ),
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Refresh,
-                        contentDescription = stringResource(R.string.menu_refresh_after),
-                        tint = tint,
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
-
+    Row(
+        modifier = Modifier
+            .height(40.dp)
+            .readMenuLiquidGlass(
+                backdrop = backdrop,
+                colors = colors,
+                shape = pillShape,
+                useTopBarStyle = true,
+                useLens = true,
+                blurRadius = 32.dp,
+                interactive = true,
+                menuConfig = state.menuConfig,
+            )
+            .padding(horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        actions.forEachIndexed { index, def ->
+            if (index > 0) {
                 Box(
                     modifier = Modifier
                         .width(1.dp)
                         .height(20.dp)
-                        .background(tint.copy(alpha = 0.15f))
-                )
-
-                // Download
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clickable(
-                            indication = null,
-                            interactionSource = remember { MutableInteractionSource() },
-                            role = Role.Button,
-                            onClick = { onIntent(ReadBookIntent.ShowSheet(ReadBookSheet.Download)) },
-                        ),
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.CloudDownload,
-                        contentDescription = stringResource(R.string.offline_cache),
-                        tint = tint,
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
-
-                Box(
-                    modifier = Modifier
-                        .width(1.dp)
-                        .height(20.dp)
-                        .background(tint.copy(alpha = 0.15f))
-                )
-            } else {
-                // TXT directory rule
-                if (state.isLocalTxt) {
-                    Box(
-                        contentAlignment = Alignment.Center,
-                        modifier = Modifier
-                            .size(40.dp)
-                            .clickable(
-                                indication = null,
-                                interactionSource = remember { MutableInteractionSource() },
-                                role = Role.Button,
-                                onClick = { onIntent(ReadBookIntent.MenuTocRegex) },
-                            ),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Toc,
-                            contentDescription = stringResource(R.string.txt_toc_rule),
-                            tint = tint,
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
-
-                    Box(
-                        modifier = Modifier
-                            .width(1.dp)
-                            .height(20.dp)
-                            .background(tint.copy(alpha = 0.15f))
-                    )
-                }
-
-                // Text encoding
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clickable(
-                            indication = null,
-                            interactionSource = remember { MutableInteractionSource() },
-                            role = Role.Button,
-                            onClick = { onIntent(ReadBookIntent.ShowSheet(ReadBookSheet.Charset)) },
-                        ),
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Translate,
-                        contentDescription = stringResource(R.string.set_charset),
-                        tint = tint,
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
-
-                Box(
-                    modifier = Modifier
-                        .width(1.dp)
-                        .height(20.dp)
-                        .background(tint.copy(alpha = 0.15f))
+                        .background(tint.copy(alpha = 0.15f)),
                 )
             }
-
-            // MoreVert - overflow menu
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .size(40.dp)
-                    .clickable(
-                        indication = null,
-                        interactionSource = remember { MutableInteractionSource() },
-                        role = Role.Button,
-                        onClick = { overflowExpanded = true },
-                    ),
-            ) {
-                Icon(
-                    imageVector = Icons.Default.MoreVert,
-                    contentDescription = null,
-                    tint = tint,
-                    modifier = Modifier.size(20.dp),
-                )
-            }
+            itemContent(def)
         }
-
-        // Dropdown menus
-
-        if (!state.isLocalBook) {
-            RoundDropdownMenu(
-                expanded = refreshExpanded,
-                onDismissRequest = { refreshExpanded = false },
-            ) { dismiss ->
-                RoundDropdownMenuItem(
-                    text = stringResource(R.string.menu_refresh_dur),
-                    onClick = { dismiss(); onIntent(ReadBookIntent.MenuRefreshDur) },
-                )
-                RoundDropdownMenuItem(
-                    text = stringResource(R.string.menu_refresh_after),
-                    onClick = { dismiss(); onIntent(ReadBookIntent.MenuRefreshAfter) },
-                )
-            }
-        }
-
-        OverflowDropdownMenu(
-            state = state,
-            onIntent = onIntent,
-            expanded = overflowExpanded,
-            onDismiss = { overflowExpanded = false },
-        )
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun RefreshActionButton(
+private fun TitleBarActionButtons(
     state: ReadBookUiState,
     colors: ReadMenuColors,
     onIntent: (ReadBookIntent) -> Unit,
     backdrop: Backdrop?,
 ) {
-    var expanded by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val actions = loadTitleBarActions(context, state, onIntent)
+    val customIcons = state.menuConfig.titleBarCustomIcons
+    val merged = readMenuTopBarButtonLiquidGlassEnabled(backdrop, state.menuConfig)
+    var expandedMenuId by remember { mutableStateOf<String?>(null) }
 
-    Box {
-        MenuTitleGlassButton(
-            onClick = { onIntent(ReadBookIntent.MenuRefreshAfter) },
-            onLongClick = { expanded = true },
-            icon = Icons.Default.Refresh,
-            contentDescription = stringResource(R.string.menu_refresh_after),
+    val itemContent: @Composable (ReadMenuActionDef) -> Unit = { def ->
+        val longPressMenu = def.longPressMenu
+        val onLongClick = when {
+            longPressMenu != null -> ({ expandedMenuId = def.id })
+            def.onLongClick != null -> def.onLongClick
+            else -> null
+        }
+        Box {
+            if (merged) {
+                MergedGlassIconButton(
+                    icon = def.icon,
+                    tint = LegadoTheme.colorScheme.onSurfaceVariant,
+                    description = def.label,
+                    onClick = def.onClick,
+                    onLongClick = onLongClick,
+                    selected = def.isActive,
+                    customIconPath = customIcons[def.id],
+                )
+            } else {
+                MenuTitleGlassButton(
+                    onClick = def.onClick,
+                    icon = def.icon,
+                    state = state,
+                    colors = colors,
+                    backdrop = backdrop,
+                    onLongClick = onLongClick,
+                    contentDescription = def.label,
+                    customIconPath = customIcons[def.id],
+                    selected = def.isActive,
+                )
+            }
+            ReadMenuLongPressDropdown(
+                menu = longPressMenu,
+                expanded = expandedMenuId == def.id,
+                onDismissRequest = { expandedMenuId = null },
+                onIntent = onIntent,
+            )
+        }
+    }
+
+    if (merged) {
+        MenuTitleBarMergedGlassButton(
             state = state,
             colors = colors,
             backdrop = backdrop,
+            actions = actions,
+            itemContent = itemContent,
         )
-
-        RoundDropdownMenu(
-            expanded = expanded,
-            onDismissRequest = { expanded = false },
-        ) { dismiss ->
-            RoundDropdownMenuItem(
-                text = stringResource(R.string.menu_refresh_dur),
-                onClick = { dismiss(); onIntent(ReadBookIntent.MenuRefreshDur) },
-            )
-            RoundDropdownMenuItem(
-                text = stringResource(R.string.menu_refresh_after),
-                onClick = { dismiss(); onIntent(ReadBookIntent.MenuRefreshAfter) },
-            )
+    } else {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            actions.forEach { def -> itemContent(def) }
         }
     }
-}
-
-@Composable
-private fun DownloadActionButton(
-    state: ReadBookUiState,
-    colors: ReadMenuColors,
-    onIntent: (ReadBookIntent) -> Unit,
-    backdrop: Backdrop?,
-) {
-    MenuTitleGlassButton(
-        onClick = { onIntent(ReadBookIntent.ShowSheet(ReadBookSheet.Download)) },
-        icon = Icons.Default.CloudDownload,
-        contentDescription = stringResource(R.string.offline_cache),
-        state = state,
-        colors = colors,
-        backdrop = backdrop,
-    )
-}
-
-@Composable
-private fun TxtTocRuleActionButton(
-    state: ReadBookUiState,
-    colors: ReadMenuColors,
-    onIntent: (ReadBookIntent) -> Unit,
-    backdrop: Backdrop?,
-) {
-    MenuTitleGlassButton(
-        onClick = { onIntent(ReadBookIntent.MenuTocRegex) },
-        icon = Icons.Default.Toc,
-        contentDescription = stringResource(R.string.txt_toc_rule),
-        state = state,
-        colors = colors,
-        backdrop = backdrop,
-    )
-}
-
-@Composable
-private fun CharsetActionButton(
-    state: ReadBookUiState,
-    colors: ReadMenuColors,
-    onIntent: (ReadBookIntent) -> Unit,
-    backdrop: Backdrop?,
-) {
-    MenuTitleGlassButton(
-        onClick = { onIntent(ReadBookIntent.ShowSheet(ReadBookSheet.Charset)) },
-        icon = Icons.Default.Translate,
-        contentDescription = stringResource(R.string.set_charset),
-        state = state,
-        colors = colors,
-        backdrop = backdrop,
-    )
 }
 
 @Composable
@@ -1614,15 +1490,8 @@ private fun FloatingIconRow(
     backdrop: Backdrop?,
 ) {
     val context = LocalContext.current
-    val titleBarIcons = remember(
-        state.menuConfig.titleBarButtons,
-        state.isReadAloudRunning,
-        state.isAutoPage,
-        state.translationMode,
-        state.isTranslationInProgress,
-    ) {
-        loadFloatingIcons(context, state, onIntent)
-    }
+    val defs = buildAllReadMenuActionDefs(context, state, onIntent)
+    val titleBarIcons = selectConfiguredReadMenuActions(state.menuConfig.titleBarButtons, defs)
 
     if (titleBarIcons.isEmpty()) return
 
@@ -1638,238 +1507,57 @@ private fun FloatingIconRow(
         },
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        titleBarIcons.forEach { iconDef ->
-            val customPath = remember(state.menuConfig.titleBarCustomIcons, iconDef.id) {
-                state.menuConfig.titleBarCustomIcons[iconDef.id]
+        titleBarIcons.forEach { action ->
+            var expanded by remember(action.id) { mutableStateOf(false) }
+            val onLongClick = if (action.longPressMenu != null) {
+                { expanded = true }
+            } else {
+                action.onLongClick
             }
+            val customPath = state.menuConfig.titleBarCustomIcons[action.id]
             val isCustom = !customPath.isNullOrBlank()
-            ReadMenuGlassButtonSurface(
-                onClick = iconDef.onClick,
-                colors = colors,
-                backdrop = backdrop,
-                menuConfig = state.menuConfig,
-                glassEnabled = !isCustom && state.menuConfig.readMenuFloatingIconLiquidGlass &&
+            Box {
+                ReadMenuGlassButtonSurface(
+                    onClick = action.onClick,
+                    colors = colors,
+                    backdrop = backdrop,
+                    menuConfig = state.menuConfig,
+                    glassEnabled = !isCustom && state.menuConfig.readMenuFloatingIconLiquidGlass &&
                         readMenuLiquidGlassAvailable(backdrop),
-                selected = iconDef.isActive,
-                modifier = Modifier.padding(horizontal = 4.dp),
-                onLongClick = iconDef.onLongClick,
-            ) {
-                if (isCustom) {
-                    AsyncImage(
-                        model = customPath,
-                        contentDescription = iconDef.label,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(CircleShape),
-                    )
-                } else {
-                    Icon(
-                        imageVector = iconDef.icon,
-                        contentDescription = iconDef.label,
-                        tint = if (iconDef.isActive) LegadoTheme.colorScheme.primary else colors.content,
-                        modifier = Modifier.size(20.dp),
-                    )
+                    selected = action.isActive,
+                    modifier = Modifier.padding(horizontal = 4.dp),
+                    onLongClick = onLongClick,
+                ) { _ ->
+                    if (isCustom) {
+                        AsyncImage(
+                            model = customPath,
+                            contentDescription = action.label,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(CircleShape),
+                        )
+                    } else {
+                        Icon(
+                            imageVector = action.icon,
+                            contentDescription = action.label,
+                            tint = if (action.isActive) {
+                                LegadoTheme.colorScheme.primary
+                            } else {
+                                colors.content
+                            },
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
                 }
-            }
-        }
-    }
-}
-
-@Composable
-private fun OverflowDropdownMenu(
-    state: ReadBookUiState,
-    onIntent: (ReadBookIntent) -> Unit,
-    expanded: Boolean,
-    onDismiss: () -> Unit,
-) {
-    val showIcon = state.menuConfig.showMenuIcon
-    val menuIcon: (ImageVector) -> (@Composable () -> Unit)? = { imageVector ->
-        if (showIcon) {
-            { MenuItemIcon(imageVector = imageVector) }
-        } else {
-            null
-        }
-    }
-
-    RoundDropdownMenu(
-        expanded = expanded,
-        onDismissRequest = onDismiss,
-    ) { dismiss ->
-        var imageStyleExpanded by remember { mutableStateOf(false) }
-
-        // Source actions
-        if (!state.isLocalBook) {
-            RoundDropdownMenuItem(
-                text = stringResource(R.string.menu_refresh_all),
-                leadingIcon = menuIcon(Icons.Default.Replay),
-                onClick = { dismiss(); onIntent(ReadBookIntent.MenuRefreshAll) },
-            )
-        }
-
-        PillDivider()
-
-        // Content operations
-        RoundDropdownMenuItem(
-            text = stringResource(R.string.ai_chat),
-            leadingIcon = menuIcon(Icons.Default.AutoAwesome),
-            onClick = { dismiss(); onIntent(ReadBookIntent.OpenAiChat) },
-        )
-        RoundDropdownMenuItem(
-            text = stringResource(R.string.bookmark_add),
-            leadingIcon = menuIcon(Icons.Default.Bookmark),
-            onClick = { dismiss(); onIntent(ReadBookIntent.AddBookmark) },
-        )
-        RoundDropdownMenuItem(
-            text = stringResource(R.string.edit_content),
-            leadingIcon = menuIcon(Icons.Default.Edit),
-            onClick = {
-                dismiss()
-                onIntent(ReadBookIntent.OpenContentEdit)
-            },
-        )
-        RoundDropdownMenuItem(
-            text = stringResource(R.string.update_toc),
-            leadingIcon = menuIcon(Icons.Default.Replay),
-            onClick = { dismiss(); onIntent(ReadBookIntent.MenuUpdateToc) },
-        )
-        RoundDropdownMenuItem(
-            text = stringResource(R.string.simulated_reading),
-            leadingIcon = menuIcon(Icons.Default.AutoStories),
-            onClick = {
-                dismiss()
-                onIntent(ReadBookIntent.ShowSheet(ReadBookSheet.SimulatedReading))
-            },
-        )
-        RoundDropdownMenuItem(
-            text = stringResource(R.string.reverse_content),
-            leadingIcon = menuIcon(Icons.Default.SwapVert),
-            onClick = { dismiss(); onIntent(ReadBookIntent.MenuReverseContent) },
-        )
-
-        PillDivider()
-
-        // Checkable items
-        RoundDropdownMenuItem(
-            text = stringResource(R.string.replace_rule_title),
-            leadingIcon = menuIcon(Icons.Default.FindReplace),
-            isSelected = state.useReplaceRule,
-            onClick = { onIntent(ReadBookIntent.MenuEnableReplace) },
-        )
-        RoundDropdownMenuItem(
-            text = stringResource(R.string.replace_rule_title_setting),
-            leadingIcon = menuIcon(Icons.Default.Settings),
-            onClick = { dismiss(); onIntent(ReadBookIntent.MenuSettingReplace) },
-        )
-        RoundDropdownMenuItem(
-            text = stringResource(R.string.effective_replaces),
-            leadingIcon = menuIcon(Icons.Default.Rule),
-            onClick = {
-                dismiss()
-                onIntent(ReadBookIntent.ShowSheet(ReadBookSheet.EffectiveReplaces))
-            },
-        )
-        RoundDropdownMenuItem(
-            text = stringResource(R.string.same_title_removed),
-            leadingIcon = menuIcon(Icons.Default.CleanHands),
-            isSelected = state.sameTitleRemoved,
-            onClick = { onIntent(ReadBookIntent.MenuSameTitleRemoved) },
-        )
-        if (!state.isNoveliaWebBook) {
-            RoundDropdownMenuItem(
-                text = stringResource(R.string.re_segment),
-                leadingIcon = menuIcon(Icons.Default.Toc),
-                isSelected = state.reSegment,
-                onClick = { onIntent(ReadBookIntent.MenuReSegment) },
-            )
-        }
-
-        // EPUB
-        if (state.isEpub) {
-            RoundDropdownMenuItem(
-                text = stringResource(R.string.del_ruby_tag),
-                leadingIcon = menuIcon(Icons.Default.CleanHands),
-                isSelected = state.delRubyTag,
-                onClick = { onIntent(ReadBookIntent.MenuDelRubyTag) },
-            )
-            RoundDropdownMenuItem(
-                text = stringResource(R.string.del_h_tag),
-                leadingIcon = menuIcon(Icons.Default.CleanHands),
-                isSelected = state.delHTag,
-                onClick = { onIntent(ReadBookIntent.MenuDelHTag) },
-            )
-        }
-
-        PillDivider()
-
-        // Config
-        Box {
-            RoundDropdownMenuItem(
-                text = stringResource(R.string.image_style),
-                leadingIcon = menuIcon(Icons.Default.Image),
-                onClick = { imageStyleExpanded = true },
-            )
-            RoundDropdownMenu(
-                expanded = imageStyleExpanded,
-                onDismissRequest = { imageStyleExpanded = false },
-            ) { subDismiss ->
-                RoundDropdownMenuItem(
-                    text = stringResource(R.string.btn_default_s),
-                    onClick = {
-                        subDismiss()
-                        onIntent(ReadBookIntent.MenuImageStyle(Book.imgStyleDefault))
-                    },
-                )
-                RoundDropdownMenuItem(
-                    text = stringResource(R.string.image_style_full),
-                    onClick = {
-                        subDismiss()
-                        onIntent(ReadBookIntent.MenuImageStyle(Book.imgStyleFull))
-                    },
-                )
-                RoundDropdownMenuItem(
-                    text = stringResource(R.string.image_style_text),
-                    onClick = {
-                        subDismiss()
-                        onIntent(ReadBookIntent.MenuImageStyle(Book.imgStyleText))
-                    },
-                )
-                RoundDropdownMenuItem(
-                    text = stringResource(R.string.image_style_single),
-                    onClick = {
-                        subDismiss()
-                        onIntent(ReadBookIntent.MenuImageStyle(Book.imgStyleSingle))
-                    },
+                ReadMenuLongPressDropdown(
+                    menu = action.longPressMenu,
+                    expanded = expanded,
+                    onDismissRequest = { expanded = false },
+                    onIntent = onIntent,
                 )
             }
         }
-        RoundDropdownMenuItem(
-            text = stringResource(R.string.book_page_anim),
-            leadingIcon = menuIcon(Icons.Default.Animation),
-            onClick = {
-                dismiss()
-                onIntent(ReadBookIntent.ShowSheet(ReadBookSheet.PageAnim))
-            },
-        )
-        RoundDropdownMenuItem(
-            text = stringResource(R.string.config_btn),
-            leadingIcon = menuIcon(Icons.Default.Build),
-            onClick = {
-                dismiss()
-                onIntent(ReadBookIntent.ShowSheet(ReadBookSheet.ToolButtonConfig))
-            },
-        )
-
-        PillDivider()
-
-        RoundDropdownMenuItem(
-            text = stringResource(R.string.log),
-            leadingIcon = menuIcon(Icons.Default.BugReport),
-            onClick = {
-                dismiss()
-                onIntent(ReadBookIntent.ShowSheet(ReadBookSheet.AppLog))
-            },
-        )
     }
 }
 
@@ -2046,13 +1734,19 @@ private fun MenuBottomBar(
     }
     val progressBarBehavior = ReadConfig.progressBarBehavior
 
+    // 按页预览已经执行跳页，松手、轨道点击和无障碍提交共享同一个去重判断。
+    fun skipToPageIfChanged(target: Int) {
+        if (target == previewPageIndex) return
+        previewPageIndex = target
+        onIntent(ReadBookIntent.SkipToPage(target))
+    }
+
     fun commitSliderValue(value: Float) {
         val target = value.roundToInt().coerceIn(0, seekMax)
         sliderDragging = false
         sliderValue = target.toFloat()
-        previewPageIndex = target
         if (progressBarBehavior == "page") {
-            onIntent(ReadBookIntent.SkipToPage(target))
+            skipToPageIfChanged(target)
         } else {
             onIntent(ReadBookIntent.SeekToChapter(target))
         }
@@ -2063,18 +1757,15 @@ private fun MenuBottomBar(
         sliderDragging = true
         sliderValue = coercedValue
         if (progressBarBehavior == "page") {
-            val target = coercedValue.roundToInt().coerceIn(0, seekMax)
-            if (target != previewPageIndex) {
-                previewPageIndex = target
-                onIntent(ReadBookIntent.SkipToPage(target))
-            }
+            skipToPageIfChanged(coercedValue.roundToInt().coerceIn(0, seekMax))
         }
     }
 
     LaunchedEffect(state.seekProgress, seekMax, progressBarBehavior) {
-        val progress = state.seekProgress.coerceIn(0, seekMax)
-        previewPageIndex = progress
-        if (progressBarBehavior == "page" || !sliderDragging) {
+        // 阅读器会延迟回报页码，拖动期间不要用较早的回报覆盖刚预览的目标。
+        if (!sliderDragging) {
+            val progress = state.seekProgress.coerceIn(0, seekMax)
+            previewPageIndex = progress
             sliderValue = progress.toFloat()
         }
     }
@@ -2135,6 +1826,12 @@ private fun MenuBottomBar(
                         commitSliderValue(sliderValue)
                     },
                     onValueCommit = ::commitSliderValue,
+                    onDragCancel = {
+                        sliderDragging = false
+                        val progress = state.seekProgress.coerceIn(0, seekMax)
+                        previewPageIndex = progress
+                        sliderValue = progress.toFloat()
+                    },
                     valueRange = 0f..sliderMax,
                     steps = (seekMax - 1).coerceAtLeast(0),
                     enabled = seekMax > 0,
@@ -2159,17 +1856,7 @@ private fun MenuBottomBar(
         Spacer(Modifier.height(8.dp))
 
         // Tool buttons
-        val toolButtons = remember(
-            context,
-            state.menuConfig.bottomBarButtons,
-            state.menuConfig.readMenuCustomIcons,
-            state.isReadAloudRunning,
-            state.isAutoPage,
-            state.translationMode,
-            state.isTranslationInProgress,
-        ) {
-            loadToolButtons(context, state, onIntent)
-        }
+        val toolButtons = loadToolButtons(context, state, onIntent)
         val itemsPerRow = state.menuConfig.readMenuIconItemsPerRow
         val rowCount = state.menuConfig.readMenuIconRowCount
         val pageSize = (itemsPerRow * rowCount).coerceAtLeast(1)
@@ -2203,6 +1890,7 @@ private fun MenuBottomBar(
                                 button = button,
                                 state = state,
                                 colors = colors,
+                                onIntent = onIntent,
                                 backdrop = backdrop,
                                 glassEnabled = buttonGlassEnabled,
                                 labelColor = labelColor,
@@ -2239,7 +1927,7 @@ private fun BottomBarGlassIconButton(
 }
 
 @Composable
-private fun ReadMenuSlider(
+internal fun ReadMenuSlider(
     value: Float,
     onValueChange: (Float) -> Unit,
     modifier: Modifier = Modifier,
@@ -2250,18 +1938,25 @@ private fun ReadMenuSlider(
     onValueCommit: ((Float) -> Unit)? = null,
     backdrop: Backdrop?,
     glassThumbEnabled: Boolean,
+    onDragCancel: (() -> Unit)? = null,
+    accessibilityLabel: String? = null,
+    accessibilityValue: String? = null,
 ) {
     if (glassThumbEnabled && backdrop != null) {
         ReadMenuLiquidSlider(
             value = value,
             onValueChange = onValueChange,
             valueRange = valueRange,
+            steps = steps,
             visibilityThreshold = 0.001f,
             backdrop = backdrop,
             modifier = modifier,
             enabled = enabled,
             onValueChangeFinished = onValueChangeFinished,
             onValueCommit = onValueCommit,
+            onDragCancel = onDragCancel,
+            accessibilityLabel = accessibilityLabel,
+            accessibilityValue = accessibilityValue,
         )
         return
     }
@@ -2284,22 +1979,67 @@ private fun ReadMenuLiquidSlider(
     value: Float,
     onValueChange: (Float) -> Unit,
     valueRange: ClosedFloatingPointRange<Float>,
+    steps: Int = 0,
     visibilityThreshold: Float,
     backdrop: Backdrop,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     onValueChangeFinished: (() -> Unit)? = null,
     onValueCommit: ((Float) -> Unit)? = null,
+    onDragCancel: (() -> Unit)? = null,
+    accessibilityLabel: String? = null,
+    accessibilityValue: String? = null,
 ) {
     val accentColor = LegadoTheme.colorScheme.secondary
     val trackColor = LegadoTheme.colorScheme.surfaceContainerLow
-    val thumbColor = Color.White.copy(alpha = 0.9f).compositeOver(LegadoTheme.colorScheme.surfaceContainerLow)
+    val thumbColor =
+        Color.White.copy(alpha = 0.9f).compositeOver(LegadoTheme.colorScheme.surfaceContainerLow)
     val enabledAlpha = if (enabled) 1f else 0.38f
 
+    // Keep callbacks fresh without recreating an in-flight drag animation.
+    val currentEnabled by rememberUpdatedState(enabled)
+    var currentOnValueChange by remember {
+        mutableStateOf(onValueChange, referentialEqualityPolicy())
+    }
+    var currentOnValueCommit by remember {
+        mutableStateOf(onValueCommit, referentialEqualityPolicy())
+    }
+    var currentOnValueChangeFinished by remember {
+        mutableStateOf(onValueChangeFinished, referentialEqualityPolicy())
+    }
+    var currentOnDragCancel by remember {
+        mutableStateOf(onDragCancel, referentialEqualityPolicy())
+    }
+    currentOnValueChange = onValueChange
+    currentOnValueCommit = onValueCommit
+    currentOnValueChangeFinished = onValueChangeFinished
+    currentOnDragCancel = onDragCancel
     val trackBackdrop = rememberLayerBackdrop()
 
     BoxWithConstraints(
-        modifier.fillMaxWidth(),
+        modifier
+            .fillMaxWidth()
+            .semantics {
+                accessibilityLabel?.let { contentDescription = it }
+                accessibilityValue?.let { stateDescription = it }
+                progressBarRangeInfo = ProgressBarRangeInfo(
+                    current = value.coerceIn(valueRange),
+                    range = valueRange,
+                    steps = steps,
+                )
+                if (!enabled) disabled()
+                setProgress { target ->
+                    if (!currentEnabled) {
+                        false
+                    } else {
+                        val nextValue = target.coerceIn(valueRange)
+                        currentOnValueChange(nextValue)
+                        currentOnValueCommit?.invoke(nextValue)
+                            ?: currentOnValueChangeFinished?.invoke()
+                        true
+                    }
+                }
+            },
         contentAlignment = Alignment.CenterStart,
     ) {
         val trackWidth = constraints.maxWidth
@@ -2308,6 +2048,8 @@ private fun ReadMenuLiquidSlider(
         val range = rangeEnd - rangeStart
         val animationScope = rememberCoroutineScope()
         val isLtr = LocalLayoutDirection.current == LayoutDirection.Ltr
+        var currentDragAnimation by remember { mutableStateOf<DampedDragAnimation?>(null) }
+        var activeDrag by remember { mutableStateOf<DampedDragAnimation?>(null) }
         val dampedDragAnimation = remember(animationScope, trackWidth, rangeStart, rangeEnd, isLtr) {
             DampedDragAnimation(
                 animationScope = animationScope,
@@ -2316,22 +2058,40 @@ private fun ReadMenuLiquidSlider(
                 visibilityThreshold = visibilityThreshold,
                 initialScale = 1f,
                 pressedScale = 1.5f,
-                onDragStarted = {},
+                onDragStarted = { activeDrag = this },
                 onDragStopped = {
-                    onValueChange(targetValue)
-                    onValueCommit?.invoke(targetValue) ?: onValueChangeFinished?.invoke()
+                    if (currentEnabled && this === currentDragAnimation && this === activeDrag) {
+                        activeDrag = null
+                        currentOnValueChange(targetValue)
+                        currentOnValueCommit?.invoke(targetValue)
+                            ?: currentOnValueChangeFinished?.invoke()
+                    }
                 },
                 onDrag = { _, dragAmount ->
-                    val delta = range * (dragAmount.x / trackWidth)
-                    val nextValue = if (isLtr) {
-                        (targetValue + delta).coerceIn(valueRange)
-                    } else {
-                        (targetValue - delta).coerceIn(valueRange)
+                    if (currentEnabled && this === currentDragAnimation) {
+                        val delta = range * (dragAmount.x / trackWidth)
+                        val nextValue = if (isLtr) {
+                            (targetValue + delta).coerceIn(valueRange)
+                        } else {
+                            (targetValue - delta).coerceIn(valueRange)
+                        }
+                        updateValue(nextValue)
+                        currentOnValueChange(nextValue)
                     }
-                    updateValue(nextValue)
-                    onValueChange(nextValue)
                 },
             )
+        }
+
+        // A replaced thumb can receive a cancellation while its old node is detached.
+        // Ignore that gesture before it can submit an old chapter's value to fresh callbacks.
+        currentDragAnimation = dampedDragAnimation
+        DisposableEffect(dampedDragAnimation, enabled) {
+            onDispose {
+                if (activeDrag === dampedDragAnimation) {
+                    activeDrag = null
+                    currentOnDragCancel?.invoke()
+                }
+            }
         }
 
         LaunchedEffect(dampedDragAnimation, value) {
@@ -2365,16 +2125,18 @@ private fun ReadMenuLiquidSlider(
                             drawRect(trackColor.copy(alpha = enabledAlpha))
                         },
                     )
-                    .pointerInput(enabled, animationScope, isLtr, trackWidth) {
+                    .pointerInput(enabled, dampedDragAnimation) {
                         if (!enabled) return@pointerInput
                         detectTapGestures { position ->
+                            if (!currentEnabled) return@detectTapGestures
                             val delta = range * (position.x / trackWidth)
                             val targetValue =
                                 (if (isLtr) rangeStart + delta else rangeEnd - delta)
                                     .coerceIn(valueRange)
                             dampedDragAnimation.animateToValue(targetValue)
-                            onValueChange(targetValue)
-                            onValueCommit?.invoke(targetValue) ?: onValueChangeFinished?.invoke()
+                            currentOnValueChange(targetValue)
+                            currentOnValueCommit?.invoke(targetValue)
+                                ?: currentOnValueChangeFinished?.invoke()
                         }
                     }
                     .height(6f.dp)
@@ -2395,84 +2157,93 @@ private fun ReadMenuLiquidSlider(
             )
         }
 
-        Box(
-            Modifier
-                .graphicsLayer {
-                    alpha = enabledAlpha
-                    translationX =
-                        (-size.width / 2f + trackWidth * progress)
-                            .coerceIn(-size.width / 4f, trackWidth - size.width * 3f / 4f) *
-                                if (isLtr) 1f else -1f
-                }
-                .then(if (enabled) dampedDragAnimation.modifier else Modifier)
-                .drawBackdrop(
-                    backdrop = rememberCombinedBackdrop(
-                        backdrop,
-                        rememberBackdrop(trackBackdrop) { drawBackdrop ->
+        key(dampedDragAnimation) {
+            Box(
+                Modifier
+                    .graphicsLayer {
+                        alpha = enabledAlpha
+                        translationX =
+                            (-size.width / 2f + trackWidth * progress)
+                                .coerceIn(-size.width / 4f, trackWidth - size.width * 3f / 4f) *
+                                    if (isLtr) 1f else -1f
+                    }
+                    .then(if (enabled) dampedDragAnimation.modifier else Modifier)
+                    .drawBackdrop(
+                        backdrop = rememberCombinedBackdrop(
+                            backdrop,
+                            rememberBackdrop(trackBackdrop) { drawBackdrop ->
+                                val pressProgress = dampedDragAnimation.pressProgress
+                                val scaleX = 2f / 3f + (1f / 3f) * pressProgress
+                                scale(scaleX, pressProgress) {
+                                    drawBackdrop()
+                                }
+                            },
+                        ),
+                        shape = { ContinuousCapsule },
+                        effects = {
                             val pressProgress = dampedDragAnimation.pressProgress
-                            val scaleX = 2f / 3f + (1f / 3f) * pressProgress
-                            scale(scaleX, pressProgress) {
-                                drawBackdrop()
-                            }
+                            blur(8.dp.toPx() * (1f - pressProgress))
+                            lens(
+                                10.dp.toPx() * pressProgress,
+                                14.dp.toPx() * pressProgress,
+                                chromaticAberration = true,
+                            )
                         },
-                    ),
-                    shape = { ContinuousCapsule },
-                    effects = {
-                        val pressProgress = dampedDragAnimation.pressProgress
-                        blur(8.dp.toPx() * (1f - pressProgress))
-                        lens(
-                            10.dp.toPx() * pressProgress,
-                            14.dp.toPx() * pressProgress,
-                            chromaticAberration = true,
-                        )
-                    },
-                    highlight = {
-                        Highlight.Ambient.copy(
-                            width = Highlight.Ambient.width / 1.5f,
-                            blurRadius = Highlight.Ambient.blurRadius / 1.5f,
-                            alpha = dampedDragAnimation.pressProgress,
-                        )
-                    },
-                    shadow = {
-                        Shadow(
-                            radius = 8.dp,
-                            color = Color.Black.copy(alpha = 0.12f),
-                        )
-                    },
-                    innerShadow = {
-                        InnerShadow(
-                            radius = 4.dp * dampedDragAnimation.pressProgress,
-                            alpha = dampedDragAnimation.pressProgress,
-                        )
-                    },
-                    layerBlock = {
-                        scaleX = dampedDragAnimation.scaleX
-                        scaleY = dampedDragAnimation.scaleY
-                        val velocity = dampedDragAnimation.velocity / 10f
-                        scaleX /= 1f - (velocity * 0.75f).coerceIn(-0.2f, 0.2f)
-                        scaleY *= 1f - (velocity * 0.25f).coerceIn(-0.2f, 0.2f)
-                    },
-                    onDrawSurface = {
-                        val pressProgress = dampedDragAnimation.pressProgress
-                        drawRect(thumbColor.copy(alpha = 1f - pressProgress))
-                    },
-                )
-                .size(40f.dp, 24f.dp),
-        )
+                        highlight = {
+                            Highlight.Ambient.copy(
+                                width = Highlight.Ambient.width / 1.5f,
+                                blurRadius = Highlight.Ambient.blurRadius / 1.5f,
+                                alpha = dampedDragAnimation.pressProgress,
+                            )
+                        },
+                        shadow = {
+                            Shadow(
+                                radius = 8.dp,
+                                color = Color.Black.copy(alpha = 0.12f),
+                            )
+                        },
+                        innerShadow = {
+                            InnerShadow(
+                                radius = 4.dp * dampedDragAnimation.pressProgress,
+                                alpha = dampedDragAnimation.pressProgress,
+                            )
+                        },
+                        layerBlock = {
+                            scaleX = dampedDragAnimation.scaleX
+                            scaleY = dampedDragAnimation.scaleY
+                            val velocity = dampedDragAnimation.velocity / 10f
+                            scaleX /= 1f - (velocity * 0.75f).coerceIn(-0.2f, 0.2f)
+                            scaleY *= 1f - (velocity * 0.25f).coerceIn(-0.2f, 0.2f)
+                        },
+                        onDrawSurface = {
+                            val pressProgress = dampedDragAnimation.pressProgress
+                            drawRect(thumbColor.copy(alpha = 1f - pressProgress))
+                        },
+                    )
+                    .size(40f.dp, 24f.dp),
+            )
+        }
     }
 }
-
 @Composable
 private fun ToolButtonItem(
-    button: ToolButtonDef,
+    button: ReadMenuActionDef,
     state: ReadBookUiState,
     colors: ReadMenuColors,
+    onIntent: (ReadBookIntent) -> Unit,
     backdrop: Backdrop?,
     glassEnabled: Boolean,
     labelColor: Color,
     modifier: Modifier = Modifier,
 ) {
+    var longPressExpanded by remember(button.id) { mutableStateOf(false) }
+    val onLongClick = if (button.longPressMenu != null) {
+        { longPressExpanded = true }
+    } else {
+        button.onLongClick
+    }
     val iconTint = if (button.isActive) LegadoTheme.colorScheme.primary else colors.content
+    val customIconPath = state.menuConfig.readMenuCustomIcons[button.id]
     val badgeCount = when (button.id) {
         "replace_badge" -> state.effectiveReplaceCount
         else -> 0
@@ -2489,83 +2260,94 @@ private fun ToolButtonItem(
         else -> null
     }
 
-    Column(
-        modifier = modifier,
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        if (glassEnabled) {
-            ReadMenuGlassButtonSurface(
-                onClick = button.onClick,
-                colors = colors,
-                backdrop = backdrop,
-                menuConfig = state.menuConfig,
-                glassEnabled = true,
-                selected = button.isActive,
-                onLongClick = button.onLongClick,
-            ) { tint ->
-                ToolButtonContent(
-                    button = button,
-                    tint = if (button.isActive) iconTint else tint,
-                    badgeCount = badgeCount,
-                )
+    Box(modifier = modifier) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            if (glassEnabled) {
+                ReadMenuGlassButtonSurface(
+                    onClick = button.onClick,
+                    colors = colors,
+                    backdrop = backdrop,
+                    menuConfig = state.menuConfig,
+                    glassEnabled = true,
+                    selected = button.isActive,
+                    onLongClick = onLongClick,
+                ) { tint ->
+                    ToolButtonContent(
+                        button = button,
+                        customIconPath = customIconPath,
+                        tint = if (button.isActive) iconTint else tint,
+                        badgeCount = badgeCount,
+                    )
+                }
+            } else {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(buttonShape)
+                        .background(containerColor, buttonShape)
+                        .then(
+                            if (borderStroke != null) Modifier.border(
+                                borderStroke,
+                                buttonShape
+                            ) else Modifier
+                        )
+                        .combinedClickable(
+                            indication = LocalIndication.current,
+                            interactionSource = remember { MutableInteractionSource() },
+                            role = Role.Button,
+                            onLongClick = onLongClick,
+                            onClick = button.onClick,
+                        )
+                        .semantics {
+                            if (button.isActive) {
+                                this.selected = true
+                            }
+                        },
+                ) {
+                    ToolButtonContent(
+                        button = button,
+                        customIconPath = customIconPath,
+                        tint = iconTint,
+                        badgeCount = badgeCount,
+                    )
+                }
             }
-        } else {
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(buttonShape)
-                    .background(containerColor, buttonShape)
-                    .then(
-                        if (borderStroke != null) Modifier.border(
-                            borderStroke,
-                            buttonShape
-                        ) else Modifier
-                    )
-                    .combinedClickable(
-                        indication = LocalIndication.current,
-                        interactionSource = remember { MutableInteractionSource() },
-                        role = Role.Button,
-                        onLongClick = button.onLongClick,
-                        onClick = button.onClick,
-                    )
-                    .semantics {
-                        if (button.isActive) {
-                            this.selected = true
-                        }
-                    },
-            ) {
-                ToolButtonContent(
-                    button = button,
-                    tint = iconTint,
-                    badgeCount = badgeCount,
+            if (state.menuConfig.readMenuIconShowText) {
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = button.label,
+                    style = LegadoTheme.typography.labelSmall.copy(
+                        shadow = androidx.compose.ui.graphics.Shadow(
+                            color = Color.Black.copy(alpha = 0.12f),
+                            offset = Offset.Zero,
+                            blurRadius = 12f,
+                        )
+                    ),
+                    color = labelColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
         }
-        if (state.menuConfig.readMenuIconShowText) {
-            Spacer(Modifier.height(2.dp))
-            Text(
-                text = button.description,
-                style = LegadoTheme.typography.labelSmall.copy(
-                    shadow = androidx.compose.ui.graphics.Shadow(
-                        color = Color.Black.copy(alpha = 0.12f),
-                        offset = Offset.Zero,
-                        blurRadius = 12f,
-                    )
-                ),
-                color = labelColor,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
+        ReadMenuLongPressDropdown(
+            menu = button.longPressMenu,
+            expanded = longPressExpanded,
+            onDismissRequest = { longPressExpanded = false },
+            onIntent = onIntent,
+        )
     }
 }
 
 @Composable
 private fun ToolButtonContent(
-    button: ToolButtonDef,
+    button: ReadMenuActionDef,
+    customIconPath: String?,
     tint: Color,
     badgeCount: Int,
 ) {
@@ -2573,17 +2355,17 @@ private fun ToolButtonContent(
         contentAlignment = Alignment.Center,
         modifier = Modifier.fillMaxSize(),
     ) {
-        if (button.customIconPath.isNullOrBlank()) {
+        if (customIconPath.isNullOrBlank()) {
             Icon(
                 imageVector = button.icon,
-                contentDescription = button.description,
+                contentDescription = button.label,
                 modifier = Modifier.size(20.dp),
                 tint = tint,
             )
         } else {
             AsyncImage(
-                model = button.customIconPath,
-                contentDescription = button.description,
+                model = customIconPath,
+                contentDescription = button.label,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .size(36.dp)
@@ -2607,110 +2389,14 @@ private fun ToolButtonContent(
     }
 }
 
-private data class ToolButtonDef(
-    val id: String,
-    val icon: ImageVector,
-    val description: String,
-    val customIconPath: String?,
-    val isActive: Boolean = false,
-    val onClick: () -> Unit,
-    val onLongClick: (() -> Unit)? = null,
-)
-
 private fun loadToolButtons(
     context: Context,
     state: ReadBookUiState,
     onIntent: (ReadBookIntent) -> Unit,
-): List<ToolButtonDef> {
-    val customIcons = state.menuConfig.readMenuCustomIcons
-    fun ReadMenuButtonInfo.toButton(
-        isActive: Boolean = false,
-        onLongClick: (() -> Unit)? = null,
-        onClick: () -> Unit,
-    ): ToolButtonDef {
-        return ToolButtonDef(id, icon, label, customIcons[id], isActive, onClick, onLongClick)
-    }
-    val infoMap = readMenuButtonInfos(context).associateBy { it.id }
-    val allButtons = listOf(
-        infoMap.getValue("search").toButton {
-            onIntent(ReadBookIntent.OpenSearch(null))
-        },
-        infoMap.getValue("catalog").toButton {
-            onIntent(ReadBookIntent.OpenChapterList)
-        },
-        infoMap.getValue("read_aloud").toButton(
-            isActive = state.isReadAloudRunning,
-            onLongClick = {
-                onIntent(ReadBookIntent.OpenReadMenuRoute(ReadBookMenuRoute.ReadAloud))
-            },
-        ) {
-            if (state.isReadAloudRunning) {
-                onIntent(ReadBookIntent.OpenReadMenuRoute(ReadBookMenuRoute.ReadAloud))
-            } else {
-                onIntent(ReadBookIntent.ToggleReadAloud)
-                onIntent(ReadBookIntent.HideMenu)
-            }
-        },
-        infoMap.getValue("setting").toButton {
-            onIntent(ReadBookIntent.OpenReadMenuRoute(ReadBookMenuRoute.ReadStyle))
-        },
-        infoMap.getValue("ai_chat").toButton { onIntent(ReadBookIntent.OpenAiChat) },
-        infoMap.getValue("addBookmark").toButton {
-            onIntent(ReadBookIntent.AddBookmark)
-        },
-        infoMap.getValue("theme").toButton {
-            onIntent(ReadBookIntent.ToggleDayNight)
-        },
-        infoMap.getValue("prev_chapter").toButton {
-            onIntent(ReadBookIntent.PrevChapter)
-        },
-        infoMap.getValue("next_chapter").toButton {
-            onIntent(ReadBookIntent.NextChapter)
-        },
-        infoMap.getValue("replace").toButton {
-            onIntent(ReadBookIntent.ChangeReplaceRule(true))
-        },
-        infoMap.getValue("replace_badge").toButton {
-            onIntent(ReadBookIntent.ChangeReplaceRule(true))
-        },
-        infoMap.getValue("auto_page").toButton(isActive = state.isAutoPage) {
-            if (state.isAutoPage) {
-                onIntent(ReadBookIntent.OpenReadMenuRoute(ReadBookMenuRoute.AutoRead))
-            } else {
-                onIntent(ReadBookIntent.ToggleAutoPage)
-                onIntent(ReadBookIntent.HideMenu)
-            }
-        },
-        infoMap.getValue("translate").toButton(
-            isActive = state.translationMode,
-            onLongClick = if (state.canRetranslateCurrentChapter()) {
-                { onIntent(ReadBookIntent.ShowDialog(ReadBookDialog.ConfirmRetranslate)) }
-            } else {
-                null
-            },
-        ) {
-            if (state.isNoveliaWebBook) {
-                onIntent(ReadBookIntent.OpenReadMenuRoute(ReadBookMenuRoute.NoveliaWebReader))
-            } else {
-                onIntent(ReadBookIntent.ToggleTranslation)
-            }
-        },
-        infoMap.getValue("novelia_display").toButton {
-            if (state.isNoveliaWebBook) {
-                onIntent(ReadBookIntent.OpenReadMenuRoute(ReadBookMenuRoute.NoveliaWebReader))
-            } else {
-                context.toastOnUi(R.string.novelia_web_display_unavailable)
-            }
-        },
-    )
-
-    val allMap = allButtons.associateBy { it.id }
-    return state.menuConfig.bottomBarButtons
-        .asSequence()
-        .filter { it.enabled }
-        .mapNotNull { allMap[it.id] }
-        .toList()
-}
+): List<ReadMenuActionDef> = selectConfiguredReadMenuActions(
+    config = state.menuConfig.bottomBarButtons,
+    defs = buildAllReadMenuActionDefs(context, state, onIntent),
+)
 
 private data class ReadMenuColors(
     val background: Color,
@@ -2988,96 +2674,7 @@ private fun readMenuColors(): ReadMenuColors {
     }
 }
 
-// ========== Title Bar Icons ==========
-
-private data class TitleBarIconDef(
-    val id: String,
-    val icon: ImageVector,
-    val label: String,
-    val isActive: Boolean = false,
-    val onClick: () -> Unit,
-    val onLongClick: (() -> Unit)? = null,
-)
-
-private fun loadFloatingIcons(
-    context: Context,
-    state: ReadBookUiState,
-    onIntent: (ReadBookIntent) -> Unit,
-): List<TitleBarIconDef> {
-    val infoMap = readMenuButtonInfos(context).associateBy { it.id }
-
-    val actionMap: Map<String, () -> Unit> = mapOf(
-        "search" to { onIntent(ReadBookIntent.OpenSearch(null)) },
-        "catalog" to { onIntent(ReadBookIntent.OpenChapterList) },
-        "read_aloud" to {
-            if (state.isReadAloudRunning) {
-                onIntent(ReadBookIntent.OpenReadMenuRoute(ReadBookMenuRoute.ReadAloud))
-            } else {
-                onIntent(ReadBookIntent.ToggleReadAloud)
-                onIntent(ReadBookIntent.HideMenu)
-            }
-        },
-        "setting" to { onIntent(ReadBookIntent.OpenReadMenuRoute(ReadBookMenuRoute.ReadStyle)) },
-        "ai_chat" to { onIntent(ReadBookIntent.OpenAiChat) },
-        "addBookmark" to { onIntent(ReadBookIntent.AddBookmark) },
-        "theme" to { onIntent(ReadBookIntent.ToggleDayNight) },
-        "prev_chapter" to { onIntent(ReadBookIntent.PrevChapter) },
-        "next_chapter" to { onIntent(ReadBookIntent.NextChapter) },
-        "replace" to { onIntent(ReadBookIntent.ChangeReplaceRule(true)) },
-        "replace_badge" to { onIntent(ReadBookIntent.ChangeReplaceRule(true)) },
-        "auto_page" to {
-            if (state.isAutoPage) {
-                onIntent(ReadBookIntent.OpenReadMenuRoute(ReadBookMenuRoute.AutoRead))
-            } else {
-                onIntent(ReadBookIntent.ToggleAutoPage)
-                onIntent(ReadBookIntent.HideMenu)
-            }
-        },
-        "translate" to {
-            if (state.isNoveliaWebBook) {
-                onIntent(ReadBookIntent.OpenReadMenuRoute(ReadBookMenuRoute.NoveliaWebReader))
-            } else {
-                onIntent(ReadBookIntent.ToggleTranslation)
-            }
-        },
-        "novelia_display" to {
-            if (state.isNoveliaWebBook) {
-                onIntent(ReadBookIntent.OpenReadMenuRoute(ReadBookMenuRoute.NoveliaWebReader))
-            } else {
-                context.toastOnUi(R.string.novelia_web_display_unavailable)
-            }
-        },
-    )
-
-    val activeIds = buildSet {
-        if (state.isReadAloudRunning) add("read_aloud")
-        if (state.isAutoPage) add("auto_page")
-        if (state.translationMode) add("translate")
-    }
-
-    return state.menuConfig.titleBarButtons
-        .asSequence()
-        .filter { it.enabled }
-        .mapNotNull { item ->
-            val id = item.id
-            val info = infoMap[id] ?: return@mapNotNull null
-            TitleBarIconDef(
-                id = id,
-                icon = info.icon,
-                label = info.label,
-                isActive = id in activeIds,
-                onClick = actionMap[id] ?: {},
-                onLongClick = when {
-                    id == "read_aloud" ->
-                        ({ onIntent(ReadBookIntent.OpenReadMenuRoute(ReadBookMenuRoute.ReadAloud)) })
-                    id == "translate" && state.canRetranslateCurrentChapter() ->
-                        ({ onIntent(ReadBookIntent.ShowDialog(ReadBookDialog.ConfirmRetranslate)) })
-                    else -> null
-                },
-            )
-        }
-        .toList()
-}
+// ========== Brightness Bar ==========
 
 @Composable
 private fun BrightnessBar(
@@ -3111,6 +2708,17 @@ private fun BrightnessBar(
         }
     }
 
+    fun applyWindowBrightness(level: Int) {
+        activity?.let { act ->
+            val lp = act.window.attributes
+            val targetBrightness = level / 100f
+            if (lp.screenBrightness != targetBrightness) {
+                lp.screenBrightness = targetBrightness
+                act.window.attributes = lp
+            }
+        }
+    }
+
     fun updateSliderValue(value: Float) {
         if (brightnessAuto) return
         sliderDragging = true
@@ -3118,14 +2726,7 @@ private fun BrightnessBar(
         val target = value.roundToInt().coerceIn(0, 100)
 
         //直接先改亮度，如果在这里onBrightnessChange，会ANR
-        activity?.let { act ->
-            val lp = act.window.attributes
-            val targetBrightness = target / 100f
-            if (lp.screenBrightness != targetBrightness) {
-                lp.screenBrightness = targetBrightness
-                act.window.attributes = lp
-            }
-        }
+        applyWindowBrightness(target)
     }
 
     fun commitSliderValue(value: Float) {
@@ -3210,6 +2811,12 @@ private fun BrightnessBar(
                 },
                 onValueChangeFinished = {
                     commitSliderValue(sliderValue)
+                },
+                onValueCommit = ::commitSliderValue,
+                onDragCancel = {
+                    sliderDragging = false
+                    sliderValue = brightness.toFloat()
+                    if (!brightnessAuto) applyWindowBrightness(brightness)
                 },
                 valueRange = 0f..100f,
                 enabled = !brightnessAuto,

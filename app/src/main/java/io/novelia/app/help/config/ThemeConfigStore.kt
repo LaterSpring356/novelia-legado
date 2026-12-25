@@ -145,7 +145,7 @@ object ThemeConfigStore {
         save()
     }
 
-    private fun validateConfig(config: Config): Boolean {
+    internal fun validateConfig(config: Config): Boolean {
         try {
             config.primaryColor.toColorInt()
             config.accentColor.toColorInt()

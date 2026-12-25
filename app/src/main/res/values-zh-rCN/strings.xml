@@ -170,6 +170,7 @@
     <string name="backup_fail">备份失败\n%s</string>
     <string name="on_restore">正在恢复</string>
     <string name="restore_success">恢复成功</string>
+    <string name="restore_incomplete">以下项目未能完整恢复：%1$s。详情请查看日志。</string>
     <string name="restore_fail">恢复失败</string>
     <string name="restore_fail_with_error">恢复出错：%1$s</string>
     <string name="restore_from_local">本地恢复</string>
@@ -2379,6 +2380,7 @@
     <string name="read_menu_custom_icons_none">使用默认图标</string>
     <string name="read_menu_custom_icons_count">已自定义 %1$d 个图标</string>
     <string name="title_bar_icons">顶栏图标</string>
+    <string name="title_bar_action_buttons">顶栏动作按钮</string>
     <string name="title_bar_layout">顶栏布局</string>
     <string name="show_title_bar_icons">显示浮动图标</string>
     <string name="title_bar_icon_position">顶栏图标位置</string>
@@ -2470,6 +2472,7 @@
     <!-- Compose UI extracted strings -->
     <string name="edit_replace_rule">编辑替换规则</string>
     <string name="more_actions">更多操作</string>
+    <string name="more_actions_config">配置更多操作</string>
     <string name="match_pattern">匹配规则</string>
     <string name="input_regex_or_keyword">输入正则表达式或关键字</string>
     <string name="replace_with">替换为</string>

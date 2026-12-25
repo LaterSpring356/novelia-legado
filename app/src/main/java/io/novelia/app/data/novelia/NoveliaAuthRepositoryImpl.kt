@@ -4,6 +4,7 @@ import io.novelia.app.data.novelia.api.LoginRequestDto
 import io.novelia.app.data.novelia.api.LoginResponseDto
 import io.novelia.app.data.novelia.api.NoveliaApiConfig
 import io.novelia.app.data.novelia.api.NoveliaHttpClient
+import io.novelia.app.data.novelia.api.NoveliaHttpResponse
 import io.novelia.app.data.novelia.api.OtpRequestDto
 import io.novelia.app.data.novelia.api.AttentionStatusDto
 import io.novelia.app.data.novelia.api.RegisterRequestDto
@@ -19,9 +20,12 @@ import io.novelia.app.domain.novelia.NoveliaSession
 import io.novelia.app.domain.novelia.NoveliaUser
 import io.novelia.app.help.http.noveliaOkHttpClient
 import kotlinx.serialization.json.Json
+import okhttp3.OkHttpClient
 
 class NoveliaAuthRepositoryImpl(
     private val sessionStore: NoveliaSessionStore,
+    authBaseUrl: String = NoveliaApiConfig.AuthBaseUrl,
+    okHttpClient: OkHttpClient = noveliaOkHttpClient,
 ) : NoveliaAuthRepository {
 
     private val json = Json { ignoreUnknownKeys = true; isLenient = true; explicitNulls = false }
@@ -30,8 +34,8 @@ class NoveliaAuthRepositoryImpl(
     // 被服务端 401「缺少访问令牌」。不接 unauthorizedHandler（NoveliaTokenRefresher
     // 反向依赖本仓库会成环）；令牌过期由其他 Novelia 域调用的刷新链兜底。
     private val httpClient = NoveliaHttpClient(
-        baseUrl = NoveliaApiConfig.AuthBaseUrl,
-        okHttpClient = noveliaOkHttpClient,
+        baseUrl = authBaseUrl,
+        okHttpClient = okHttpClient,
         tokenProvider = sessionStore,
     )
 
@@ -40,7 +44,7 @@ class NoveliaAuthRepositoryImpl(
             LoginRequestDto.serializer(),
             LoginRequestDto(username, password, NoveliaApiConfig.AppId),
         )
-        val response = httpClient.postText("auth/login", body = request)
+        val response = httpClient.postTextResponse("auth/login", body = request)
         val session = parseAuthResponse(response)
         sessionStore.saveSession(session)
         return session
@@ -62,7 +66,7 @@ class NoveliaAuthRepositoryImpl(
                 app = NoveliaApiConfig.AppId,
             ),
         )
-        val response = httpClient.postText("auth/register", body = request)
+        val response = httpClient.postTextResponse("auth/register", body = request)
         val session = parseAuthResponse(response)
         sessionStore.saveSession(session)
         return session
@@ -98,18 +102,19 @@ class NoveliaAuthRepositoryImpl(
             query = mapOf("app" to NoveliaApiConfig.AppId),
             body = null,
         )
-        val session = parseAuthResponse(response)
+        val session = parseAuthResponse(response, refreshTokenFromCookieHeader(cookieHeader))
         sessionStore.saveSession(session)
         return session
     }
 
     override suspend fun refresh(refreshToken: String): NoveliaSession {
-        val response = httpClient.postText(
-            "auth/refresh",
+        val response = httpClient.postTextWithCookie(
+            path = "auth/refresh",
+            cookie = "$REFRESH_TOKEN_COOKIE=$refreshToken",
             query = mapOf("app" to NoveliaApiConfig.AppId),
-            body = """{"refreshToken":"$refreshToken"}""",
+            body = null,
         )
-        val session = parseAuthResponse(response)
+        val session = parseAuthResponse(response, refreshToken)
         sessionStore.saveSession(session)
         return session
     }
@@ -144,13 +149,20 @@ class NoveliaAuthRepositoryImpl(
         httpClient.putText("me/strikes/read-state", "{\"throughId\":$throughId}")
     }
 
-    private fun parseAuthResponse(raw: String): NoveliaSession {
+    private fun parseAuthResponse(
+        response: NoveliaHttpResponse,
+        fallbackRefreshToken: String? = null,
+    ): NoveliaSession {
+        val raw = response.body
+        val refreshToken = response.cookies[REFRESH_TOKEN_COOKIE]
+            ?.takeIf(String::isNotBlank)
+            ?: fallbackRefreshToken?.takeIf(String::isNotBlank)
         val trimmed = raw.trim().removeSurrounding("\"")
         if (looksLikeJwt(trimmed)) {
             val claims = NoveliaJwtClaims.parse(trimmed)
             return NoveliaSession(
                 accessToken = trimmed,
-                refreshToken = null,
+                refreshToken = refreshToken,
                 user = claims?.toUser(),
                 expiresAtMillis = claims?.expiresAtMillis,
             )
@@ -161,7 +173,7 @@ class NoveliaAuthRepositoryImpl(
         val claims = NoveliaJwtClaims.parse(token)
         return NoveliaSession(
             accessToken = token,
-            refreshToken = dto.refreshToken,
+            refreshToken = dto.refreshToken ?: refreshToken,
             user = claims?.toUser(dto.user?.username ?: jwtSubject(token))?.copy(
                 id = dto.user?.id ?: claims.userId ?: claims.subject,
                 displayName = dto.user?.displayName,
@@ -185,6 +197,15 @@ class NoveliaAuthRepositoryImpl(
         }
 
         fun jwtSubject(token: String): String? = NoveliaJwtClaims.subject(token)
+
+        private const val REFRESH_TOKEN_COOKIE = "refresh-token"
     }
+
+    private fun refreshTokenFromCookieHeader(cookieHeader: String): String? =
+        cookieHeader.split(';')
+            .map(String::trim)
+            .firstOrNull { it.startsWith("$REFRESH_TOKEN_COOKIE=", ignoreCase = true) }
+            ?.substringAfter('=')
+            ?.takeIf(String::isNotBlank)
 }
 

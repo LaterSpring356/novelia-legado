@@ -26,6 +26,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.novelia.app.ui.config.readConfig.ReadConfig
+import io.novelia.app.ui.config.themeConfig.ThemeConfig
+import io.novelia.app.ui.theme.LegadoTheme
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.kyant.backdrop.backdrops.layerBackdrop
@@ -87,6 +89,7 @@ fun ReadBookRouteScreen(
     onOpenReplaceRules: () -> Unit = {},
     onOpenReplaceEditor: (ReplaceEditRoute) -> Unit = {},
     onOpenBookInfo: (name: String, author: String, bookUrl: String) -> Unit = { _, _, _ -> },
+    onOpenNoveliaAuth: (returnTarget: String) -> Unit = {},
     onOpenChapterList: (bookUrl: String) -> Unit = {},
     onOpenTocRulePreview: (bookUrl: String, currentTocRegex: String?) -> Unit = { _, _ -> },
     onOpenHttpTtsLogin: (engineId: Long) -> Unit = {},
@@ -101,6 +104,11 @@ fun ReadBookRouteScreen(
     val composeReaderSession by controller.composeReaderSession.collectAsStateWithLifecycle()
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val readPreferences by viewModel.readPreferences.collectAsStateWithLifecycle()
+    val isDarkTheme = LegadoTheme.isDark
+    val isEInkMode = ThemeConfig.isEInkMode
+    LaunchedEffect(controller, isDarkTheme, isEInkMode) {
+        controller.onAppThemeChanged(isDarkTheme)
+    }
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val effectsReady = remember(viewModel) { CompletableDeferred<Unit>() }
@@ -258,6 +266,7 @@ fun ReadBookRouteScreen(
                                 effect.bookUrl,
                             )
 
+                            is ReadBookEffect.OpenNoveliaAuth -> onOpenNoveliaAuth(effect.returnTarget)
                             is ReadBookEffect.OpenHttpTtsLogin -> onOpenHttpTtsLogin(effect.engineId)
                             is ReadBookEffect.OpenWebView -> {
                                 context.startActivity(

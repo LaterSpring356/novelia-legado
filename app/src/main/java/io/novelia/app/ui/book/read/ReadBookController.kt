@@ -18,6 +18,7 @@ import io.novelia.app.data.entities.Book
 import io.novelia.app.data.entities.BookProgress
 import io.novelia.app.help.TTS
 import io.novelia.app.help.config.ReadBookConfig
+import io.novelia.app.help.config.ReadStyleResolver
 import io.novelia.app.feature.reader.host.ComposeReaderEngine
 import io.novelia.app.feature.reader.host.ComposeReaderSession
 import io.novelia.app.feature.reader.core.model.ReaderPageWindow
@@ -77,6 +78,7 @@ class ReadBookController(
     private var pendingReaderSessionRequest: ComposeReaderSessionRequest? = null
     private val _composeReaderSession = MutableStateFlow<ComposeReaderSession?>(null)
     val composeReaderSession = _composeReaderSession.asStateFlow()
+    private var appliedReaderTheme: ReadStyleResolver.ReadStyleMode? = null
     private var readerPageWindow = ReaderPageWindow()
     private var readerBackground = ReaderBackgroundState()
     private var readerPaginationError: String? = null
@@ -281,6 +283,7 @@ class ReadBookController(
     }
 
     fun onComposeRendererDetached() {
+        appliedReaderTheme = null
         ReadBook.unregisterRender(this)
         _composeReaderSession.value?.engine?.onStreamPage = null
         _composeReaderSession.value = null
@@ -327,6 +330,17 @@ class ReadBookController(
     override fun cancelSelect() {
         pendingSearchResultMark = null
     }
+    fun onAppThemeChanged(isDarkTheme: Boolean) {
+        val currentReadTheme = ReadStyleResolver.currentMode(isDarkTheme)
+        val previous = appliedReaderTheme
+        appliedReaderTheme = currentReadTheme
+        if (previous == null || previous == currentReadTheme) return
+        // 系统换色不会写入排版偏好，需在阅读会话采用新模式后刷新朗读高亮和设置快照。
+        viewModel.onReaderThemeApplied()
+        onComposeStyleRefresh?.invoke()
+        upSystemUiVisibility()
+    }
+
     fun onRouteInitialized() {
         routeInitialized = true
         pendingReaderSessionRequest?.let { applyComposeReaderSession(it, force = true) }
@@ -466,7 +480,10 @@ class ReadBookController(
                         ConfigUpdateAction.UpdatePageAnim -> requestStyleRefresh = true
                     }
                 }
-                if (requestStyleRefresh) onComposeStyleRefresh?.invoke()
+                if (requestStyleRefresh) {
+                    appliedReaderTheme = ReadStyleResolver.currentMode()
+                    onComposeStyleRefresh?.invoke()
+                }
             }
             is ReadBookEffect.UpContent -> {
                 onComposeRefresh?.invoke()
@@ -575,6 +592,7 @@ class ReadBookController(
             // Launcher-dependent effects — handled by route layer, ignored here
             is ReadBookEffect.OpenChapterList,
             is ReadBookEffect.OpenBookInfo,
+            is ReadBookEffect.OpenNoveliaAuth,
             is ReadBookEffect.OpenSearchActivity,
             is ReadBookEffect.OpenWebView,
             is ReadBookEffect.MenuSettingReplace,

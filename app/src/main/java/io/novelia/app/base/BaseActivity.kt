@@ -25,6 +25,7 @@ import io.novelia.app.constant.AppLog
 import io.novelia.app.constant.EventBus
 import io.novelia.app.constant.PreferKey
 import io.novelia.app.constant.Theme
+import io.novelia.app.domain.gateway.AppUiConfigurationGateway
 import io.novelia.app.help.config.AppConfig
 import io.novelia.app.help.config.ThemeConfigStore
 import io.novelia.app.lib.theme.primaryColor
@@ -34,11 +35,15 @@ import io.novelia.app.utils.disableAutoFill
 import io.novelia.app.utils.fullScreen
 import io.novelia.app.utils.getPrefString
 import io.novelia.app.utils.hideSoftInput
+import io.novelia.app.utils.isNightMode
 import io.novelia.app.utils.observeEvent
 import io.novelia.app.utils.setStatusBarColorAuto
+import io.novelia.app.utils.sysConfiguration
 import io.novelia.app.utils.themeColor
 import io.novelia.app.utils.toastOnUi
 import io.novelia.app.utils.windowSize
+import org.koin.core.component.KoinComponent
+import org.koin.core.component.inject
 import java.io.File
 
 
@@ -47,7 +52,9 @@ abstract class BaseActivity<VB : ViewBinding>(
     private val toolBarTheme: Theme = Theme.Auto,
     private val transparent: Boolean = false,
     private val imageBg: Boolean = true
-) : AppCompatActivity() {
+) : AppCompatActivity(), KoinComponent {
+
+    private val appUiConfigurationGateway by inject<AppUiConfigurationGateway>()
 
     protected abstract val binding: VB
 
@@ -93,6 +100,7 @@ abstract class BaseActivity<VB : ViewBinding>(
         }
 
         super.onCreate(savedInstanceState)
+        appUiConfigurationGateway.synchronizeSystemDarkTheme(sysConfiguration.isNightMode)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         if (Build.VERSION.SDK_INT > Build.VERSION_CODES.S)
             enableEdgeToEdge()
@@ -109,6 +117,11 @@ abstract class BaseActivity<VB : ViewBinding>(
         //onActivityCreated(savedInstanceState)
     }
 
+    override fun onStart() {
+        appUiConfigurationGateway.synchronizeSystemDarkTheme(sysConfiguration.isNightMode)
+        super.onStart()
+    }
+
     override fun onMultiWindowModeChanged(isInMultiWindowMode: Boolean, newConfig: Configuration) {
         super.onMultiWindowModeChanged(isInMultiWindowMode, newConfig)
 
@@ -118,6 +131,7 @@ abstract class BaseActivity<VB : ViewBinding>(
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
+        appUiConfigurationGateway.synchronizeSystemDarkTheme(sysConfiguration.isNightMode)
         super.onConfigurationChanged(newConfig)
         // 窗口尺寸变化会重置 resources 配置里的字体缩放，需要重新应用。
         AppContextWrapper.applyFont(this)

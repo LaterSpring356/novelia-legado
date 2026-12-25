@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import io.novelia.app.ui.theme.LegadoTheme
 
@@ -16,7 +17,8 @@ fun MediumTonalButton(
     selected: Boolean = false,
     icon: ImageVector? = null,
     text: String? = null,
-    contentDescription: String? = null
+    contentDescription: String? = null,
+    textStyle: TextStyle = LegadoTheme.typography.labelMedium,
 ) {
     SeriesButton(
         onClick = onClick,
@@ -32,7 +34,7 @@ fun MediumTonalButton(
             text = text,
             contentDescription = contentDescription,
             iconSize = MediumSeriesIconSize,
-            textStyle = LegadoTheme.typography.labelMedium,
+            textStyle = textStyle,
             contentColor = contentColor,
             padding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
             spacing = 8.dp

@@ -116,6 +116,7 @@
     <string name="backup_fail">備份失敗\n%s</string>
     <string name="on_restore">正在復原</string>
     <string name="restore_success">復原成功</string>
+    <string name="restore_incomplete">以下項目未能完整復原：%1$s。詳情請查看日誌。</string>
     <string name="restore_fail">復原失敗</string>
     <string name="screen_direction">螢幕方向</string>
     <string name="screen_sensor">跟隨感測器</string>
@@ -2006,6 +2007,7 @@
     <string name="read_menu_custom_icons_none">使用預設圖示</string>
     <string name="read_menu_custom_icons_count">%1$d 個自訂圖示</string>
     <string name="title_bar_icons">頂部工具列圖示</string>
+    <string name="title_bar_action_buttons">頂欄動作按鈕</string>
     <string name="title_bar_layout">頂部工具列佈局</string>
     <string name="show_title_bar_icons">顯示懸浮圖示</string>
     <string name="title_bar_icon_position">頂部工具列圖示位置</string>
@@ -2087,6 +2089,7 @@
     <string name="import_tag_group_rule">匯入標籤分組規則</string>
     <string name="edit_replace_rule">編輯取代規則</string>
     <string name="more_actions">更多操作</string>
+    <string name="more_actions_config">設定更多操作</string>
     <string name="match_pattern">匹配模式</string>
     <string name="input_regex_or_keyword">輸入正則或關鍵字</string>
     <string name="replace_with">取代為</string>

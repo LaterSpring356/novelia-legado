@@ -12,6 +12,7 @@ import io.novelia.app.data.entities.HighlightRule
 import io.novelia.app.data.entities.HttpTTS
 import io.novelia.app.model.TtsReadLanguage
 import io.novelia.app.domain.model.readaloud.ReadAloudSpeedLimit
+import io.novelia.app.domain.novelia.NoveliaContentKind
 import io.novelia.app.ui.book.searchContent.SearchResult
 import io.novelia.app.ui.widget.components.importComponents.BaseImportUiState
 import kotlinx.collections.immutable.ImmutableList
@@ -283,6 +284,8 @@ data class ReadMenuConfig(
     val readMenuCustomIcons: ImmutableMap<String, String> = persistentMapOf(),
     val titleBarButtons: ImmutableList<ReadBookButtonConfigItem> = persistentListOf(),
     val bottomBarButtons: ImmutableList<ReadBookButtonConfigItem> = persistentListOf(),
+    val titleBarActions: ImmutableList<ReadBookButtonConfigItem> = persistentListOf(),
+    val moreActionItems: ImmutableList<ReadBookButtonConfigItem> = persistentListOf(),
     val showBrightnessView: String = "1",
     val brightnessVwPos: String = "1",
     val readBrightness: Int = 100,
@@ -318,6 +321,7 @@ internal val ReadBookButtonIds = listOf(
     "translate",
     "novelia_display",
     "ai_chat",
+    "more_actions",
 )
 
 sealed interface ReadBookIntent {
@@ -519,6 +523,8 @@ sealed interface ReadBookIntent {
     data object ClearBookmarkBadgeImage : ReadBookIntent
     data class SaveMenuButtonConfig(val items: List<ReadBookButtonConfigItem>) : ReadBookIntent
     data class SaveTitleBarButtonConfig(val items: List<ReadBookButtonConfigItem>) : ReadBookIntent
+    data class SaveTitleBarActionConfig(val items: List<ReadBookButtonConfigItem>) : ReadBookIntent
+    data class SaveMoreActionsConfig(val items: List<ReadBookButtonConfigItem>) : ReadBookIntent
 
     // BgTextConfig (needs Activity for DialogFragment)
     data class OpenBgTextConfig(val index: Int) : ReadBookIntent
@@ -565,6 +571,8 @@ sealed interface ReadBookIntent {
     data object OpenReadAloudPlayer : ReadBookIntent
     data object ConfirmAddCurrentBookToBookshelf : ReadBookIntent
     data object ExitWithoutAddingCurrentBookToBookshelf : ReadBookIntent
+    data class SelectFavoredFolder(val favoredId: String) : ReadBookIntent
+    data class CreateFavoredFolder(val title: String, val onCreated: (String?) -> Unit) : ReadBookIntent
 
     // Read aloud config (needs Activity for DialogFragment)
     data object ShowReadAloudConfig : ReadBookIntent
@@ -651,6 +659,7 @@ sealed interface ReadBookEffect {
     data class TtsCacheCleared(val message: String) : ReadBookEffect
     data object OpenTtsCacheScreen : ReadBookEffect
     data object OpenReadAloudPlayer : ReadBookEffect
+    data class OpenNoveliaAuth(val returnTarget: String = "reader") : ReadBookEffect
 
     // Navigation / lifecycle
     data object Finish : ReadBookEffect
@@ -775,6 +784,8 @@ sealed interface ReadBookSheet {
     data object SimulatedReading : ReadBookSheet
     data object ToolButtonConfig : ReadBookSheet
     data object TitleBarIconConfig : ReadBookSheet
+    data object TitleBarActionConfig : ReadBookSheet
+    data object MoreActions : ReadBookSheet
     data object EffectiveReplaces : ReadBookSheet
     data object ContentEdit : ReadBookSheet
     data object AppLog : ReadBookSheet
@@ -805,6 +816,11 @@ sealed interface ReadBookSheet {
     data class Photo(
         val src: String,
         val sourceOrigin: String? = null,
+    ) : ReadBookSheet
+
+    data class FavoredFolderPicker(
+        val kind: NoveliaContentKind,
+        val currentFavoredId: String? = null,
     ) : ReadBookSheet
 }
 

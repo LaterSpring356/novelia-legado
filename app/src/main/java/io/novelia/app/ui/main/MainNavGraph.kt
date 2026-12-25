@@ -601,6 +601,9 @@ fun MainActivity.mainEntryProvider(
                     )
                 )
             },
+            onOpenNoveliaAuth = { returnTarget ->
+                onNavigateToRoute(MainRouteNoveliaAuth(returnTarget))
+            },
             onOpenChapterList = { bookUrl -> readerTocBookUrl = bookUrl },
             onOpenTocRulePreview = { bookUrl, currentTocRegex ->
                 onNavigateToRoute(MainRouteTxtTocRulePreview(bookUrl, currentTocRegex))

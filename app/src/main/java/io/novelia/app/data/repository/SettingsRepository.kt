@@ -2,11 +2,13 @@ package io.novelia.app.data.repository
 
 import android.content.Context
 import androidx.core.content.edit
+import androidx.datastore.core.DataMigration
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.SharedPreferencesMigration
 import androidx.datastore.preferences.core.*
 import androidx.datastore.preferences.preferencesDataStore
 import io.novelia.app.constant.PreferKey
+import io.novelia.app.help.config.compatDsString
 import io.novelia.app.utils.defaultSharedPreferences
 import io.novelia.app.utils.removePref
 import kotlinx.coroutines.flow.Flow
@@ -22,10 +24,118 @@ val Context.dataStore: DataStore<Preferences> by preferencesDataStore(
             SharedPreferencesMigration(
                 context,
                 "${context.packageName}_preferences"
-            )
+            ),
+            LegacyReadButtonPrefsMigration(context),
         )
     }
 )
+
+internal data class LegacyReadButtonPrefsSnapshot(
+    val titleBarButtons: String?,
+    val bottomBarButtons: String?,
+    val titleBarActions: String?,
+    val hasLegacyEntries: Boolean =
+        titleBarButtons != null || bottomBarButtons != null || titleBarActions != null,
+)
+
+/**
+ * 将旧版独立 SharedPreferences（`title_bar_icons` / `tool_button_config` / `title_bar_actions`）
+ * 中的阅读菜单按钮配置在 DataStore 初始化阶段迁入 `settings` DataStore，并在落盘确认后由
+ * DataStore 的 [cleanUp] 清理旧键，避免升级后首次开书前备份遗漏或 UI 首帧闪烁默认布局。
+ */
+internal class LegacyReadButtonPrefsMigration(
+    private val readLegacy: () -> LegacyReadButtonPrefsSnapshot,
+    private val clearLegacy: () -> Unit,
+) : DataMigration<Preferences> {
+
+    constructor(context: Context) : this(
+        readLegacy = { readLegacyReadButtonPrefs(context) },
+        clearLegacy = { clearLegacyReadButtonPrefs(context) },
+    )
+
+    override suspend fun shouldMigrate(currentData: Preferences): Boolean =
+        readLegacy().hasLegacyEntries
+
+    override suspend fun migrate(currentData: Preferences): Preferences =
+        mergeLegacyReadButtonPrefs(currentData, readLegacy())
+
+    override suspend fun cleanUp() {
+        clearLegacy()
+    }
+
+    internal companion object {
+        const val TITLE_BAR_ICON_PREFS = "title_bar_icons"
+        const val TITLE_BAR_ICON_KEY = "icons"
+        const val TOOL_BUTTON_PREFS = "tool_button_config"
+        const val TOOL_BUTTON_KEY = "tool_buttons"
+        const val TITLE_BAR_ACTION_PREFS = "title_bar_actions"
+        const val TITLE_BAR_ACTION_KEY = "actions"
+        const val LEGACY_MIGRATED_FLAG_PREFS = "read_menu_button_migration"
+
+        fun readLegacyReadButtonPrefs(context: Context): LegacyReadButtonPrefsSnapshot {
+            val titleBarPrefs = context.getSharedPreferences(
+                TITLE_BAR_ICON_PREFS,
+                Context.MODE_PRIVATE,
+            )
+            val toolButtonPrefs = context.getSharedPreferences(
+                TOOL_BUTTON_PREFS,
+                Context.MODE_PRIVATE,
+            )
+            val titleBarActionPrefs = context.getSharedPreferences(
+                TITLE_BAR_ACTION_PREFS,
+                Context.MODE_PRIVATE,
+            )
+            val hasEntries =
+                titleBarPrefs.contains(TITLE_BAR_ICON_KEY) ||
+                    toolButtonPrefs.contains(TOOL_BUTTON_KEY) ||
+                    titleBarActionPrefs.contains(TITLE_BAR_ACTION_KEY)
+            return LegacyReadButtonPrefsSnapshot(
+                titleBarButtons = titleBarPrefs.all[TITLE_BAR_ICON_KEY] as? String,
+                bottomBarButtons = toolButtonPrefs.all[TOOL_BUTTON_KEY] as? String,
+                titleBarActions = titleBarActionPrefs.all[TITLE_BAR_ACTION_KEY] as? String,
+                hasLegacyEntries = hasEntries,
+            )
+        }
+
+        fun clearLegacyReadButtonPrefs(context: Context) {
+            removeLegacyKey(context, TITLE_BAR_ICON_PREFS, TITLE_BAR_ICON_KEY)
+            removeLegacyKey(context, TOOL_BUTTON_PREFS, TOOL_BUTTON_KEY)
+            removeLegacyKey(context, TITLE_BAR_ACTION_PREFS, TITLE_BAR_ACTION_KEY)
+            context.deleteSharedPreferences(LEGACY_MIGRATED_FLAG_PREFS)
+        }
+
+        private fun removeLegacyKey(context: Context, prefsName: String, key: String) {
+            val prefs = context.getSharedPreferences(prefsName, Context.MODE_PRIVATE)
+            if (prefs.contains(key)) {
+                prefs.edit(commit = true) { remove(key) }
+            }
+            if (prefs.all.isEmpty()) {
+                context.deleteSharedPreferences(prefsName)
+            }
+        }
+    }
+}
+
+internal fun mergeLegacyReadButtonPrefs(
+    currentData: Preferences,
+    legacy: LegacyReadButtonPrefsSnapshot,
+): Preferences = currentData.toMutablePreferences().apply {
+    if (currentData.compatDsString(PreferKey.titleBarButtons).isNullOrBlank()) {
+        legacy.titleBarButtons?.takeIf { it.isNotBlank() }?.let {
+            this[stringPreferencesKey(PreferKey.titleBarButtons)] = it
+        }
+    }
+    if (currentData.compatDsString(PreferKey.bottomBarButtons).isNullOrBlank()) {
+        legacy.bottomBarButtons?.takeIf { it.isNotBlank() }?.let {
+            this[stringPreferencesKey(PreferKey.bottomBarButtons)] = it
+        }
+    }
+    if (currentData.compatDsString(PreferKey.titleBarActions).isNullOrBlank()) {
+        legacy.titleBarActions?.takeIf { it.isNotBlank() }?.let {
+            this[stringPreferencesKey(PreferKey.titleBarActions)] = it
+        }
+    }
+}
 
 /**
  * 设置仓储
