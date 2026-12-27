@@ -43,8 +43,8 @@
 
 <table>
   <tr>
-    <td width="33%" align="center"><img src=".github/assets/readme/screens/discover-web.webp" width="270" alt="网络小说发现"><br><sub>网络小说发现</sub></td>
-    <td width="33%" align="center"><img src=".github/assets/readme/screens/wenku-detail.webp" width="270" alt="文库详情"><br><sub>文库详情</sub></td>
+    <td width="33%" align="center"><img src=".github/assets/readme/screens/discover-wenku.webp" width="270" alt="文库发现"><br><sub>文库发现</sub></td>
+    <td width="33%" align="center"><img src=".github/assets/readme/screens/web-detail.webp" width="270" alt="网络小说详情"><br><sub>网络小说详情</sub></td>
     <td width="33%" align="center"><img src=".github/assets/readme/screens/forum.webp" width="270" alt="社区论坛"><br><sub>社区论坛</sub></td>
   </tr>
 </table>
