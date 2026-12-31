@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringArrayResource
@@ -17,6 +19,7 @@ import io.novelia.app.data.repository.ReadPreferences
 import io.novelia.app.data.repository.ReadSettingsRepository
 import io.novelia.app.ui.book.read.ConfigUpdate
 import io.novelia.app.ui.book.read.ReadBookIntent
+import io.novelia.app.ui.dict.ColorDictApp
 import io.novelia.app.ui.widget.components.SectionTitle
 import io.novelia.app.ui.widget.components.modalBottomSheet.AppModalBottomSheet
 import io.novelia.app.ui.widget.components.settingItem.TinyClickableSettingItem
@@ -33,11 +36,17 @@ fun MoreConfigSheet(
     onOpenClickRegionalConfig: () -> Unit,
     onOpenPageKeyConfig: () -> Unit,
     onOpenTextSelectMenuFilterConfig: () -> Unit,
+    externalDictApps: List<ColorDictApp> = emptyList(),
 ) {
     val readSettingsRepository: ReadSettingsRepository = koinInject()
     val preferences by readSettingsRepository.preferences.collectAsStateWithLifecycle(
         initialValue = ReadPreferences()
     )
+    LaunchedEffect(show, preferences.externalDictDirectLaunch) {
+        if (show && preferences.externalDictDirectLaunch) {
+            onIntent(ReadBookIntent.LoadExternalDictApps)
+        }
+    }
 
     AppModalBottomSheet(
         show = show,
@@ -179,6 +188,14 @@ fun MoreConfigSheet(
                 },
                 onShowSelectMenuIconChange = {
                     onIntent(ReadBookIntent.UpdateConfig(ConfigUpdate.ShowSelectMenuIcon(it)))
+                },
+                externalDictApps = externalDictApps,
+                onExternalDictDirectLaunchChange = {
+                    onIntent(ReadBookIntent.UpdateConfig(ConfigUpdate.ExternalDictDirectLaunch(it)))
+                    if (it) onIntent(ReadBookIntent.LoadExternalDictApps)
+                },
+                onExternalDictAppChange = {
+                    onIntent(ReadBookIntent.UpdateConfig(ConfigUpdate.ExternalDictApp(it)))
                 },
                 onShowReadTitleAdditionChange = {
                     onIntent(ReadBookIntent.UpdateConfig(ConfigUpdate.ShowReadTitleAddition(it)))
@@ -407,11 +424,15 @@ private fun OtherSettings(
     onOpenTextSelectMenuFilterConfig: () -> Unit,
     onExpandTextMenuChange: (Boolean) -> Unit,
     onShowSelectMenuIconChange: (Boolean) -> Unit,
+    externalDictApps: List<ColorDictApp>,
+    onExternalDictDirectLaunchChange: (Boolean) -> Unit,
+    onExternalDictAppChange: (String) -> Unit,
     onShowReadTitleAdditionChange: (Boolean) -> Unit,
     onShowMenuIconChange: (Boolean) -> Unit,
 ) {
     val clickImageWayEntries = stringArrayResource(R.array.click_image_way_title)
     val clickImageWayValues = stringArrayResource(R.array.click_image_way_value)
+    val externalDictAutoLabel = stringResource(R.string.external_dict_auto_default)
 
     TinySwitchSettingItem(
         title = stringResource(R.string.enable_slider_vibrator),
@@ -490,6 +511,30 @@ private fun OtherSettings(
         checked = preferences.showSelectMenuIcon,
         onCheckedChange = onShowSelectMenuIconChange,
     )
+    TinySwitchSettingItem(
+        title = stringResource(R.string.external_dict_direct_launch),
+        description = stringResource(R.string.external_dict_direct_launch_desc),
+        checked = preferences.externalDictDirectLaunch,
+        onCheckedChange = onExternalDictDirectLaunchChange,
+    )
+    if (preferences.externalDictDirectLaunch) {
+        val entryValues = remember(externalDictApps) {
+            arrayOf("") + externalDictApps.map { it.componentKey }.toTypedArray()
+        }
+        val entryLabels = remember(externalDictApps, externalDictAutoLabel) {
+            arrayOf(externalDictAutoLabel) + externalDictApps.map { it.label }.toTypedArray()
+        }
+        val selectedDictApp = preferences.externalDictApp
+            .takeIf { value -> externalDictApps.any { it.componentKey == value } }
+            .orEmpty()
+        TinyDropdownSettingItem(
+            title = stringResource(R.string.external_dict_default_app),
+            selectedValue = selectedDictApp,
+            displayEntries = entryLabels,
+            entryValues = entryValues,
+            onValueChange = onExternalDictAppChange,
+        )
+    }
     TinySwitchSettingItem(
         title = stringResource(R.string.show_read_title_addition),
         checked = preferences.showReadTitleAddition,

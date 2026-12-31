@@ -104,6 +104,7 @@ import io.novelia.app.domain.gateway.TranslationCacheGateway
 import io.novelia.app.domain.repository.BookDomainRepository
 import io.novelia.app.domain.usecase.AddToBookshelfUseCase
 import io.novelia.app.domain.usecase.AiChatGenerationUseCase
+import io.novelia.app.domain.usecase.AiChatRunManager
 import io.novelia.app.domain.usecase.AppStartupMaintenanceUseCase
 import io.novelia.app.domain.usecase.BackupRestoreUseCase
 import io.novelia.app.domain.usecase.BatchCacheDownloadUseCase
@@ -322,6 +323,7 @@ val appModule = module {
     single<DictionaryGateway> { DictionaryRepositoryImpl() }
     singleOf(::TranslateChapterUseCase)
     singleOf(::AiChatGenerationUseCase)
+    singleOf(::AiChatRunManager)
 
     // Novelia
     singleOf(::NoveliaSessionStore)
@@ -465,7 +467,7 @@ val appModule = module {
     viewModelOf(::ThemeConfigViewModel)
     viewModelOf(::BackupConfigViewModel)
     viewModelOf(::AiConfigViewModel)
-    viewModel { params -> AiChatViewModel(get(), get(), get(), params.getOrNull()) }
+    viewModel { params -> AiChatViewModel(get(), get(), get(), params.getOrNull<io.novelia.app.domain.model.AiReadingContext>()) }
     viewModel { (providerId: String?) ->
         AiProviderEditViewModel(
             initialProviderId = providerId,

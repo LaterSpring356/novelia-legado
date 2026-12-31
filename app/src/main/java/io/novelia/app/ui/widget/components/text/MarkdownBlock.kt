@@ -102,6 +102,8 @@ class MarkdownSpoilerController {
 
 val LocalMarkdownSpoilerController = staticCompositionLocalOf { MarkdownSpoilerController() }
 
+val LocalMarkdownContentUpdateListener = staticCompositionLocalOf<(() -> Unit)?> { null }
+
 private const val NOVELIA_SPOILER_SCHEME = "novelia-spoiler:"
 
 // ---- Markdown parser (lazy singleton) ----
@@ -140,9 +142,14 @@ fun MarkdownBlock(
     var data by remember { mutableStateOf<MarkdownParseResult?>(null) }
     val context = LocalContext.current
     val latestOnClickLink by rememberUpdatedState(onClickLink)
+    val contentUpdateListener = LocalMarkdownContentUpdateListener.current
+    val currentContentUpdateListener by rememberUpdatedState(contentUpdateListener)
 
     LaunchedEffect(content) {
-        data = withContext(Dispatchers.Default) { parseMarkdown(content) }
+        val parsed = withContext(Dispatchers.Default) { parseMarkdown(content) }
+        val changed = data?.content != parsed.content
+        data = parsed
+        if (changed) currentContentUpdateListener?.invoke()
     }
 
     ProvideTextStyle(style) {

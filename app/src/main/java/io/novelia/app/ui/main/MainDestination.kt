@@ -82,13 +82,83 @@ sealed class MainDestination(
     }
 }
 
-val MainDestination.customIconPath: String
-    get() = when (this) {
-        MainDestination.Home -> ThemeConfig.navIconHome
-        MainDestination.Bookshelf -> ThemeConfig.navIconBookshelf
-        MainDestination.Discover -> ThemeConfig.navIconExplore
-        MainDestination.Rank -> ThemeConfig.navIconRank
-        MainDestination.Forum -> ThemeConfig.navIconForum
-        MainDestination.My -> ThemeConfig.navIconMy
+/**
+ * 解析导航图标路径。
+ * 未选中：夜间未选中 → 日间未选中；
+ * 选中：夜间选中 → 夜间未选中 → 日间选中 → 日间未选中。
+ */
+internal fun resolveNavIconPath(
+    dayUnselected: String,
+    daySelected: String,
+    nightUnselected: String,
+    nightSelected: String,
+    selected: Boolean,
+    dark: Boolean,
+): String {
+    if (!dark) {
+        return if (selected) daySelected.ifEmpty { dayUnselected } else dayUnselected
     }
+    if (!selected) return nightUnselected.ifEmpty { dayUnselected }
+    return nightSelected
+        .ifEmpty { nightUnselected }
+        .ifEmpty { daySelected }
+        .ifEmpty { dayUnselected }
+}
+
+fun MainDestination.resolvedIconPath(
+    selected: Boolean,
+    dark: Boolean,
+): String = when (this) {
+    MainDestination.Home -> resolveNavIconPath(
+        dayUnselected = ThemeConfig.navIconHome,
+        daySelected = ThemeConfig.navIconHomeSelected,
+        nightUnselected = ThemeConfig.navIconHomeNight,
+        nightSelected = ThemeConfig.navIconHomeNightSelected,
+        selected = selected,
+        dark = dark,
+    )
+    MainDestination.Bookshelf -> resolveNavIconPath(
+        dayUnselected = ThemeConfig.navIconBookshelf,
+        daySelected = ThemeConfig.navIconBookshelfSelected,
+        nightUnselected = ThemeConfig.navIconBookshelfNight,
+        nightSelected = ThemeConfig.navIconBookshelfNightSelected,
+        selected = selected,
+        dark = dark,
+    )
+    MainDestination.Discover -> resolveNavIconPath(
+        dayUnselected = ThemeConfig.navIconExplore,
+        daySelected = ThemeConfig.navIconExploreSelected,
+        nightUnselected = ThemeConfig.navIconExploreNight,
+        nightSelected = ThemeConfig.navIconExploreNightSelected,
+        selected = selected,
+        dark = dark,
+    )
+    MainDestination.Rank -> resolveNavIconPath(
+        dayUnselected = ThemeConfig.navIconRank,
+        daySelected = "",
+        nightUnselected = ThemeConfig.navIconRankNight,
+        nightSelected = "",
+        selected = selected,
+        dark = dark,
+    )
+    MainDestination.Forum -> resolveNavIconPath(
+        dayUnselected = ThemeConfig.navIconForum,
+        daySelected = "",
+        nightUnselected = ThemeConfig.navIconForumNight,
+        nightSelected = "",
+        selected = selected,
+        dark = dark,
+    )
+    MainDestination.My -> resolveNavIconPath(
+        dayUnselected = ThemeConfig.navIconMy,
+        daySelected = ThemeConfig.navIconMySelected,
+        nightUnselected = ThemeConfig.navIconMyNight,
+        nightSelected = ThemeConfig.navIconMyNightSelected,
+        selected = selected,
+        dark = dark,
+    )
+}
+
+val MainDestination.customIconPath: String
+    get() = resolvedIconPath(selected = false, dark = false)
 

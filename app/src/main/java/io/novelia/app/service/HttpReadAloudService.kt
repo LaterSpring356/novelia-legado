@@ -16,7 +16,9 @@ import androidx.media3.datasource.cache.CacheDataSink
 import androidx.media3.datasource.cache.CacheDataSource
 import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor
 import androidx.media3.datasource.cache.SimpleCache
+import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.offline.DefaultDownloaderFactory
 import androidx.media3.exoplayer.offline.DownloadRequest
 import androidx.media3.exoplayer.offline.Downloader
@@ -27,6 +29,7 @@ import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
 import com.script.ScriptException
 import io.novelia.app.R
 import io.novelia.app.constant.AppLog
+import io.novelia.app.constant.PreferKey
 import io.novelia.app.data.appDb
 import io.novelia.app.data.entities.Book
 import io.novelia.app.data.entities.BookChapter
@@ -39,6 +42,7 @@ import io.novelia.app.help.book.ContentProcessor
 import io.novelia.app.help.readaloud.effect.VoiceEffectAudio
 import io.novelia.app.help.readaloud.effect.VoiceEffectStore
 import io.novelia.app.help.readaloud.playback.PlaybackSpeedLimits
+import io.novelia.app.help.readaloud.playback.SpeechLevelProcessor
 import io.novelia.app.help.coroutine.Coroutine
 import io.novelia.app.help.exoplayer.InputStreamDataSource
 import io.novelia.app.help.http.okHttpClient
@@ -49,6 +53,7 @@ import io.novelia.app.model.analyzeRule.AnalyzeUrl
 import io.novelia.app.ui.config.readConfig.ReadConfig
 import io.novelia.app.utils.FileUtils
 import io.novelia.app.utils.MD5Utils
+import io.novelia.app.utils.observeSharedPreferences
 import io.novelia.app.utils.printOnDebug
 import io.novelia.app.utils.servicePendingIntent
 import io.novelia.app.utils.toastOnUi
@@ -79,8 +84,22 @@ import java.net.SocketTimeoutException
 @SuppressLint("UnsafeOptInUsageError")
 class HttpReadAloudService : BaseReadAloudService(),
     Player.Listener {
+    private val speechLevels = SpeechLevelProcessor(ReadConfig.readAloudLoudnessBalance)
+
     private val exoPlayer: ExoPlayer by lazy {
-        ExoPlayer.Builder(this).build()
+        val renderers = object : DefaultRenderersFactory(this) {
+            // Keep in sync with DefaultRenderersFactory.buildAudioSink when updating Media3.
+            override fun buildAudioSink(
+                context: android.content.Context,
+                enableFloatOutput: Boolean,
+                enableAudioTrackPlaybackParams: Boolean,
+            ) = DefaultAudioSink.Builder(context)
+                .setEnableFloatOutput(enableFloatOutput)
+                .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
+                .setAudioProcessors(arrayOf(speechLevels))
+                .build()
+        }
+        ExoPlayer.Builder(this, renderers).build()
     }
     private val voiceEffectAudio = VoiceEffectAudio()
 
@@ -122,6 +141,11 @@ class HttpReadAloudService : BaseReadAloudService(),
 
     override fun onCreate() {
         super.onCreate()
+        observeSharedPreferences { _, key ->
+            if (key == PreferKey.readAloudLoudnessBalance) {
+                speechLevels.enabled = ReadConfig.readAloudLoudnessBalance
+            }
+        }
         exoPlayer.addListener(this)
         // 上游 6a89fcc80465：removeCacheFile 只挂在 onDestroy 上，进程被杀、划掉最近任务、
         // 崩溃都跳过它，上一轮（含整本听书下载）的音频就永久留在缓存目录里。起手先扫残留。

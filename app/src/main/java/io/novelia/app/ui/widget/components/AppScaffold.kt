@@ -63,6 +63,7 @@ import ui.feice.mochi.theme.MochiMaterialsScope
 import ui.feice.mochi.theme.MochiTheme
 
 internal val LocalAppContentDrawsBehindBars = compositionLocalOf { false }
+internal val LocalTopBarInMotion = compositionLocalOf { false }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -317,7 +318,7 @@ fun AppScaffold(
                                     val materials = MochiTheme.materials.let {
                                         if (mochiScrollBlur) it else it.copy(scrollEdge = null)
                                     }
-                                    val barMaterials = if (mochiTopBarGlass) {
+                                    val barMaterials = if (mochiTopBarGlass && !LocalTopBarInMotion.current) {
                                         materials.copy(control = MochiGlassDefaults.Regular)
                                     } else {
                                         materials.copy(bar = null, control = null)

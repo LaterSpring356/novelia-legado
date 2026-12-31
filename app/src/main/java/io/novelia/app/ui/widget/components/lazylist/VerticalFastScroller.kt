@@ -1,7 +1,8 @@
+// SPDX-License-Identifier: GPL-3.0-only
 package io.novelia.app.ui.widget.components.lazylist
 
-import android.view.ViewConfiguration
-import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.Orientation
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListItemInfo
 import androidx.compose.foundation.lazy.LazyListState
@@ -24,19 +26,22 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.systemGestureExclusion
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.SubcomposeLayout
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
@@ -44,197 +49,261 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastFirstOrNull
-import androidx.compose.ui.util.fastForEach
 import androidx.compose.ui.util.fastLastOrNull
-import androidx.compose.ui.util.fastMaxBy
 import io.novelia.app.ui.theme.LegadoTheme
 import io.novelia.app.ui.widget.components.lazylist.Scroller.STICKY_HEADER_KEY_PREFIX
-import kotlinx.coroutines.channels.BufferOverflow
-import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.sample
+import kotlinx.coroutines.delay
 import kotlin.math.abs
 import kotlin.math.max
-import kotlin.math.min
 import kotlin.math.roundToInt
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
- * Draws vertical fast scroller to a lazy list
+ * Draws vertical fast scroller to a lazy list.
  *
  * Set key with [STICKY_HEADER_KEY_PREFIX] prefix to any sticky header item in the list.
- * This code is copied from the repository https://github.com/komikku-app/komikku
+ * Scroll position is read strictly in the placement phase (`Modifier.offset { ... }`) so
+ * scrolling never recomposes the list or the scrollbar overlay.
  */
 @Composable
 fun VerticalFastScroller(
     listState: LazyListState,
     modifier: Modifier = Modifier,
-    thumbAllowed: () -> Boolean = { true },
     thumbColor: Color = LegadoTheme.colorScheme.primary,
     topContentPadding: Dp = Dp.Hairline,
     bottomContentPadding: Dp = Dp.Hairline,
     endContentPadding: Dp = Dp.Hairline,
     content: @Composable () -> Unit,
 ) {
-    SubcomposeLayout(modifier = modifier) { constraints ->
-        val contentPlaceable = subcompose("content", content).map { it.measure(constraints) }
-        val contentHeight = contentPlaceable.fastMaxBy { it.height }?.height ?: 0
-        val contentWidth = contentPlaceable.fastMaxBy { it.width }?.width ?: 0
+    var contentHeight by remember { mutableIntStateOf(0) }
+    val canScroll by remember(listState) {
+        derivedStateOf { listState.canScrollBackward || listState.canScrollForward }
+    }
 
-        val scrollerConstraints = constraints.copy(minWidth = 0, minHeight = 0)
-        val scrollerPlaceable = subcompose("scroller") {
-            val layoutInfo = listState.layoutInfo
-            if (layoutInfo.visibleItemsInfo.isEmpty() || layoutInfo.totalItemsCount == 0) return@subcompose
-
-            val thumbTopPadding = with(LocalDensity.current) { topContentPadding.toPx() }
-            var thumbOffsetY by remember(thumbTopPadding) { mutableFloatStateOf(thumbTopPadding) }
-
-            val dragInteractionSource = remember { MutableInteractionSource() }
-            val isThumbDragged by dragInteractionSource.collectIsDraggedAsState()
-            val scrolled = remember {
-                MutableSharedFlow<Unit>(
-                    extraBufferCapacity = 1,
-                    onBufferOverflow = BufferOverflow.DROP_OLDEST,
-                )
+    Box(
+        modifier = modifier.onSizeChanged { size ->
+            if (contentHeight != size.height) {
+                contentHeight = size.height
             }
+        },
+    ) {
+        content()
 
-            // listState.isScrollInProgress occasionally flickers
-            val scrollStateTracker = remember { MutableData(listState.isScrollInProgress) }
-            val stableScrollInProgress = scrollStateTracker.value || listState.isScrollInProgress
-            scrollStateTracker.value = listState.isScrollInProgress
-            val anyScrollInProgress = stableScrollInProgress || isThumbDragged
-
-            val thumbBottomPadding = with(LocalDensity.current) { bottomContentPadding.toPx() }
-            val heightPx = contentHeight.toFloat() -
-                    thumbTopPadding -
-                    thumbBottomPadding -
-                    listState.layoutInfo.afterContentPadding
-            val thumbHeightPx = with(LocalDensity.current) { ThumbLength.toPx() }
-            val trackHeightPx = heightPx - thumbHeightPx
-            val scrollHeightPx = contentHeight.toFloat() -
-                    listState.layoutInfo.beforeContentPadding -
-                    listState.layoutInfo.afterContentPadding -
-                    thumbBottomPadding
-
-            val visibleItems = layoutInfo.visibleItemsInfo
-            val topItem = visibleItems.fastFirstOrNull {
-                it.bottom >= 0 &&
-                        (it.key as? String)?.startsWith(STICKY_HEADER_KEY_PREFIX)?.not() ?: true
-            } ?: visibleItems.first()
-            val bottomItem = visibleItems.fastLastOrNull {
-                it.top <= scrollHeightPx &&
-                        (it.key as? String)?.startsWith(STICKY_HEADER_KEY_PREFIX)?.not() ?: true
-            } ?: visibleItems.last()
-
-            val topHiddenProportion = -1f * topItem.top / topItem.size.coerceAtLeast(1)
-            val bottomHiddenProportion = (bottomItem.bottom - scrollHeightPx) / bottomItem.size.coerceAtLeast(1)
-            val previousSections = topHiddenProportion + topItem.index
-            val remainingSections = bottomHiddenProportion + (layoutInfo.totalItemsCount - (bottomItem.index + 1))
-            val scrollableSections = previousSections + remainingSections
-
-            val layoutChangeTracker = remember { MutableData(scrollableSections) }
-            val layoutChanged = !anyScrollInProgress && abs(layoutChangeTracker.value - scrollableSections) > 0.1
-            layoutChangeTracker.value = scrollableSections
-
-            val estimateConfidence = remember { MutableData(remainingSections) }
-            if (layoutChanged) estimateConfidence.value = remainingSections
-            val maxRemainingSections = remember(estimateConfidence.value) { scrollableSections }
-            estimateConfidence.value = max(estimateConfidence.value, remainingSections)
-
-            if (maxRemainingSections < 0.5) return@subcompose
-
-            // When thumb dragged
-            LaunchedEffect(thumbOffsetY) {
-                if (layoutInfo.totalItemsCount == 0 || !isThumbDragged) return@LaunchedEffect
-                val thumbProportion = (thumbOffsetY - thumbTopPadding) / trackHeightPx
-                if (thumbProportion <= 0.001f) {
-                    estimateConfidence.value = -1f
-                    listState.scrollToItem(index = 0, scrollOffset = 0)
-                    scrolled.tryEmit(Unit)
-                    return@LaunchedEffect
-                }
-                val scrollRemainingSections = (1f - thumbProportion) * maxRemainingSections
-                val currentSection = layoutInfo.totalItemsCount - scrollRemainingSections
-                val scrollSectionIndex = currentSection.toInt().coerceAtMost(layoutInfo.totalItemsCount)
-                val expectedScrollItem = visibleItems.find { it.index == scrollSectionIndex } ?: visibleItems.first()
-                val scrollRelativeOffset = expectedScrollItem.size * (currentSection - scrollSectionIndex)
-                val scrollSectionOffset = (scrollRelativeOffset - scrollHeightPx).roundToInt()
-                val scrollItemIndex = scrollSectionIndex.coerceIn(0, layoutInfo.totalItemsCount - 1)
-                val scrollItemOffset = scrollSectionOffset + (scrollSectionIndex - scrollItemIndex) * bottomItem.size
-                listState.scrollToItem(index = scrollItemIndex, scrollOffset = scrollItemOffset)
-                scrolled.tryEmit(Unit)
-            }
-
-            // When list scrolled
-            if (layoutInfo.totalItemsCount != 0 && !isThumbDragged) {
-                val proportion = 1f - remainingSections / maxRemainingSections
-                thumbOffsetY = trackHeightPx * proportion + thumbTopPadding
-                if (stableScrollInProgress) scrolled.tryEmit(Unit)
-            }
-
-            // Thumb alpha
-            val alpha = remember { Animatable(0f) }
-            val isThumbVisible = alpha.value > 0f
-            LaunchedEffect(scrolled, alpha) {
-                scrolled
-                    .sample(100)
-                    .collectLatest {
-                        if (thumbAllowed()) {
-                            alpha.snapTo(1f)
-                            alpha.animateTo(0f, animationSpec = FadeOutAnimationSpec)
-                        } else {
-                            alpha.animateTo(0f, animationSpec = ImmediateFadeOutAnimationSpec)
-                        }
-                    }
-            }
-
-            Box(
-                modifier = Modifier
-                    .offset { IntOffset(0, thumbOffsetY.roundToInt()) }
-                    .then(
-                        // Recompose opts
-                        if (isThumbVisible && !listState.isScrollInProgress) {
-                            Modifier.draggable(
-                                interactionSource = dragInteractionSource,
-                                orientation = Orientation.Vertical,
-                                state = rememberDraggableState { delta ->
-                                    val newOffsetY = thumbOffsetY + delta
-                                    thumbOffsetY = newOffsetY.coerceIn(
-                                        thumbTopPadding,
-                                        thumbTopPadding + trackHeightPx,
-                                    )
-                                },
-                            )
-                        } else {
-                            Modifier
-                        },
-                    )
-                    .then(
-                        // Exclude thumb from gesture area only when needed
-                        if (isThumbVisible && !isThumbDragged && !listState.isScrollInProgress) {
-                            Modifier.systemGestureExclusion()
-                        } else {
-                            Modifier
-                        },
-                    )
-                    .height(ThumbLength)
-                    .padding(horizontal = 8.dp)
-                    .padding(end = endContentPadding)
-                    .width(ThumbThickness)
-                    .alpha(alpha.value)
-                    .background(color = thumbColor, shape = ThumbShape),
+        if (contentHeight > 0 && canScroll) {
+            ListFastScrollerThumb(
+                listState = listState,
+                contentHeight = contentHeight,
+                thumbColor = thumbColor,
+                topContentPadding = topContentPadding,
+                bottomContentPadding = bottomContentPadding,
+                endContentPadding = endContentPadding,
+                modifier = Modifier.align(Alignment.TopEnd),
             )
-        }.map { it.measure(scrollerConstraints) }
-        val scrollerWidth = scrollerPlaceable.fastMaxBy { it.width }?.width ?: 0
-
-        layout(contentWidth, contentHeight) {
-            contentPlaceable.fastForEach {
-                it.place(0, 0)
-            }
-            scrollerPlaceable.fastForEach {
-                it.placeRelative(contentWidth - scrollerWidth, 0)
-            }
         }
+    }
+}
+
+@Composable
+private fun ListFastScrollerThumb(
+    listState: LazyListState,
+    contentHeight: Int,
+    thumbColor: Color,
+    topContentPadding: Dp,
+    bottomContentPadding: Dp,
+    endContentPadding: Dp,
+    modifier: Modifier = Modifier,
+) {
+    val density = LocalDensity.current
+    val thumbTopPadding = with(density) { topContentPadding.toPx() }
+    val thumbBottomPadding = with(density) { bottomContentPadding.toPx() }
+    val thumbHeightPx = with(density) { ThumbLength.toPx() }
+
+    val dragInteractionSource = remember { MutableInteractionSource() }
+    val isThumbDragged by dragInteractionSource.collectIsDraggedAsState()
+    var dragThumbOffsetY by remember(thumbTopPadding) { mutableFloatStateOf(thumbTopPadding) }
+    val lastRenderedOffsetY = remember { MutableData(thumbTopPadding) }
+    val layoutChangeTracker = remember { MutableData(0f) }
+    val estimateConfidence = remember { MutableData(-1f) }
+    val cachedMaxSections = remember { MutableData(1f) }
+
+    var recentlyTouched by remember { mutableStateOf(false) }
+    LaunchedEffect(isThumbDragged) {
+        if (isThumbDragged) {
+            recentlyTouched = true
+        } else {
+            delay(ThumbActiveDurationMillis.milliseconds)
+            recentlyTouched = false
+        }
+    }
+    val thumbActive = isThumbDragged || recentlyTouched
+
+    val isScrollInProgress by remember(listState) { derivedStateOf { listState.isScrollInProgress } }
+    var capsuleVisible by remember { mutableStateOf(true) }
+    LaunchedEffect(isThumbDragged, isScrollInProgress, recentlyTouched) {
+        if (isThumbDragged || isScrollInProgress || recentlyTouched) {
+            capsuleVisible = true
+        } else {
+            delay(ThumbHideDelayMillis.milliseconds)
+            capsuleVisible = false
+        }
+    }
+
+    val idleThumbColor = LegadoTheme.colorScheme.outlineVariant.copy(alpha = IdleThumbAlpha)
+    val thumbFormProgress by animateFloatAsState(
+        targetValue = if (thumbActive) 1f else 0f,
+        animationSpec = tween(durationMillis = ThumbFormDurationMillis),
+        label = "thumbForm",
+    )
+    val animatedThumbColor by animateColorAsState(
+        targetValue = if (thumbActive) thumbColor else idleThumbColor,
+        animationSpec = tween(durationMillis = ThumbFormDurationMillis),
+        label = "thumbColor",
+    )
+    val thumbVisibilityAlpha = animateFloatAsState(
+        targetValue = if (capsuleVisible) 1f else 0f,
+        animationSpec = tween(durationMillis = ThumbHideFadeMillis),
+        label = "thumbVisibility",
+    )
+    val thumbDraggable = isThumbDragged || (!isScrollInProgress && capsuleVisible)
+    val thumbWidth = IdleThumbThickness + (ThumbThickness - IdleThumbThickness) * thumbFormProgress
+    val thumbHeight = IdleThumbLength + (ThumbLength - IdleThumbLength) * thumbFormProgress
+
+    Box(
+        modifier = modifier
+            .offset {
+                val y = if (isThumbDragged) {
+                    dragThumbOffsetY
+                } else {
+                    val layoutInfo = listState.layoutInfo
+                    val visibleItems = layoutInfo.visibleItemsInfo
+                    val heightPx = contentHeight.toFloat() -
+                        thumbTopPadding -
+                        thumbBottomPadding -
+                        layoutInfo.afterContentPadding
+                    val trackHeightPx = heightPx - thumbHeightPx
+                    if (visibleItems.isEmpty() || layoutInfo.totalItemsCount == 0 || trackHeightPx <= 0f) {
+                        thumbTopPadding
+                    } else {
+                        val scrollHeightPx = contentHeight.toFloat() -
+                            layoutInfo.beforeContentPadding -
+                            layoutInfo.afterContentPadding -
+                            thumbBottomPadding
+                        val topItem = visibleItems.fastFirstOrNull {
+                            it.bottom >= 0 &&
+                                ((it.key as? String)?.startsWith(STICKY_HEADER_KEY_PREFIX)?.not() ?: true)
+                        } ?: visibleItems.first()
+                        val bottomItem = visibleItems.fastLastOrNull {
+                            it.top <= scrollHeightPx &&
+                                ((it.key as? String)?.startsWith(STICKY_HEADER_KEY_PREFIX)?.not() ?: true)
+                        } ?: visibleItems.last()
+                        val topHiddenProportion = -1f * topItem.top / topItem.size.coerceAtLeast(1)
+                        val bottomHiddenProportion =
+                            (bottomItem.bottom - scrollHeightPx) / bottomItem.size.coerceAtLeast(1)
+                        val previousSections = topHiddenProportion + topItem.index
+                        val remainingSections =
+                            bottomHiddenProportion + (layoutInfo.totalItemsCount - (bottomItem.index + 1))
+                        val scrollableSections = previousSections + remainingSections
+                        val anyScrollInProgress = listState.isScrollInProgress || isThumbDragged
+                        val layoutChanged =
+                            !anyScrollInProgress && abs(layoutChangeTracker.value - scrollableSections) > 0.1f
+                        layoutChangeTracker.value = scrollableSections
+                        if (layoutChanged || estimateConfidence.value < 0f) {
+                            estimateConfidence.value = remainingSections
+                            cachedMaxSections.value = scrollableSections.coerceAtLeast(0.5f)
+                        } else if (remainingSections > estimateConfidence.value) {
+                            estimateConfidence.value = remainingSections
+                            cachedMaxSections.value = scrollableSections.coerceAtLeast(0.5f)
+                        }
+                        val proportion = (1f - remainingSections / cachedMaxSections.value).coerceIn(0f, 1f)
+                        trackHeightPx * proportion + thumbTopPadding
+                    }
+                }
+                lastRenderedOffsetY.value = y
+                IntOffset(0, y.roundToInt())
+            }
+            .then(
+                if (thumbDraggable) {
+                    Modifier.draggable(
+                        interactionSource = dragInteractionSource,
+                        orientation = Orientation.Vertical,
+                        onDragStarted = {
+                            dragThumbOffsetY = lastRenderedOffsetY.value
+                        },
+                        state = rememberDraggableState { delta ->
+                            val layoutInfo = listState.layoutInfo
+                            val visibleItems = layoutInfo.visibleItemsInfo
+                            if (layoutInfo.totalItemsCount == 0 || visibleItems.isEmpty()) return@rememberDraggableState
+                            val heightPx = contentHeight.toFloat() -
+                                thumbTopPadding -
+                                thumbBottomPadding -
+                                layoutInfo.afterContentPadding
+                            val trackHeightPx = (heightPx - thumbHeightPx).coerceAtLeast(1f)
+                            dragThumbOffsetY = (dragThumbOffsetY + delta).coerceIn(
+                                thumbTopPadding,
+                                thumbTopPadding + trackHeightPx,
+                            )
+                            val scrollHeightPx = contentHeight.toFloat() -
+                                layoutInfo.beforeContentPadding -
+                                layoutInfo.afterContentPadding -
+                                thumbBottomPadding
+                            val thumbProportion =
+                                ((dragThumbOffsetY - thumbTopPadding) / trackHeightPx).coerceIn(0f, 1f)
+                            if (thumbProportion <= 0.001f) {
+                                estimateConfidence.value = -1f
+                                listState.requestScrollToItem(index = 0, scrollOffset = 0)
+                                return@rememberDraggableState
+                            }
+                            val maxRemainingSections = cachedMaxSections.value.coerceAtLeast(0.5f)
+                            val scrollRemainingSections = (1f - thumbProportion) * maxRemainingSections
+                            val currentSection = layoutInfo.totalItemsCount - scrollRemainingSections
+                            val scrollSectionIndex =
+                                currentSection.toInt().coerceAtMost(layoutInfo.totalItemsCount)
+                            val expectedScrollItem =
+                                visibleItems.find { it.index == scrollSectionIndex } ?: visibleItems.first()
+                            val bottomItem = visibleItems.fastLastOrNull {
+                                it.top <= scrollHeightPx &&
+                                    ((it.key as? String)?.startsWith(STICKY_HEADER_KEY_PREFIX)?.not() ?: true)
+                            } ?: visibleItems.last()
+                            val scrollRelativeOffset =
+                                expectedScrollItem.size * (currentSection - scrollSectionIndex)
+                            val scrollSectionOffset = (scrollRelativeOffset - scrollHeightPx).roundToInt()
+                            val scrollItemIndex =
+                                scrollSectionIndex.coerceIn(0, layoutInfo.totalItemsCount - 1)
+                            val scrollItemOffset =
+                                scrollSectionOffset + (scrollSectionIndex - scrollItemIndex) * bottomItem.size
+                            listState.requestScrollToItem(
+                                index = scrollItemIndex,
+                                scrollOffset = scrollItemOffset,
+                            )
+                        },
+                    )
+                } else {
+                    Modifier
+                },
+            )
+            .then(
+                if (thumbDraggable && !isThumbDragged) {
+                    Modifier.systemGestureExclusion()
+                } else {
+                    Modifier
+                },
+            )
+            .height(ThumbLength)
+            .testTag("fast-scroll-list-thumb")
+            .padding(start = 8.dp, end = 4.dp)
+            .padding(end = endContentPadding)
+            .width(ThumbThickness),
+        contentAlignment = Alignment.CenterEnd,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(thumbWidth, thumbHeight)
+                .graphicsLayer { alpha = thumbVisibilityAlpha.value }
+                .background(
+                    color = animatedThumbColor,
+                    shape = RoundedCornerShape(thumbWidth / 2),
+                ),
+        )
     }
 }
 
@@ -272,7 +341,6 @@ private fun rememberColumnWidthSums(
     VerticalGridFastScroller was written with a regularity assumption, so it is slightly inaccurate for layouts with
     varying row sizes.
  */
-// TODO: Ideally rewrite VerticalGridFastScroller to use similar logic as VerticalFastScroller
 @Composable
 fun VerticalGridFastScroller(
     state: LazyGridState,
@@ -280,11 +348,11 @@ fun VerticalGridFastScroller(
     arrangement: Arrangement.Horizontal,
     contentPadding: PaddingValues,
     modifier: Modifier = Modifier,
-    thumbAllowed: () -> Boolean = { true },
     thumbColor: Color = LegadoTheme.colorScheme.primary,
     topContentPadding: Dp = Dp.Hairline,
     bottomContentPadding: Dp = Dp.Hairline,
     endContentPadding: Dp = Dp.Hairline,
+    leadingItemExtent: Int? = null,
     content: @Composable () -> Unit,
 ) {
     val slotSizesSums = rememberColumnWidthSums(
@@ -292,176 +360,237 @@ fun VerticalGridFastScroller(
         horizontalArrangement = arrangement,
         contentPadding = contentPadding,
     )
+    var contentWidth by remember { mutableIntStateOf(0) }
+    var contentHeight by remember { mutableIntStateOf(0) }
+    val canScroll by remember(state) {
+        derivedStateOf { state.canScrollBackward || state.canScrollForward }
+    }
 
-    SubcomposeLayout(modifier = modifier) { constraints ->
-        val contentPlaceable = subcompose("content", content).map { it.measure(constraints) }
-        val contentHeight = contentPlaceable.fastMaxBy { it.height }?.height ?: 0
-        val contentWidth = contentPlaceable.fastMaxBy { it.width }?.width ?: 0
+    Box(
+        modifier = modifier.onSizeChanged { size ->
+            if (contentWidth != size.width) contentWidth = size.width
+            if (contentHeight != size.height) contentHeight = size.height
+        },
+    ) {
+        content()
 
-        val scrollerConstraints = constraints.copy(minWidth = 0, minHeight = 0)
-        val scrollerPlaceable = subcompose("scroller") {
-            val layoutInfo = state.layoutInfo
-            val showScroller = remember(columns, layoutInfo.totalItemsCount) {
-                layoutInfo.visibleItemsInfo.size < layoutInfo.totalItemsCount
-            }
-            if (!showScroller) return@subcompose
-            val thumbTopPadding = with(LocalDensity.current) { topContentPadding.toPx() }
-            var thumbOffsetY by remember(thumbTopPadding) { mutableFloatStateOf(thumbTopPadding) }
-
-            val dragInteractionSource = remember { MutableInteractionSource() }
-            val isThumbDragged by dragInteractionSource.collectIsDraggedAsState()
-            val scrolled = remember {
-                MutableSharedFlow<Unit>(
-                    extraBufferCapacity = 1,
-                    onBufferOverflow = BufferOverflow.DROP_OLDEST,
-                )
-            }
-
-            val thumbBottomPadding = with(LocalDensity.current) { bottomContentPadding.toPx() }
-            val heightPx = contentHeight.toFloat() -
-                    thumbTopPadding -
-                    thumbBottomPadding -
-                    state.layoutInfo.afterContentPadding
-            val thumbHeightPx = with(LocalDensity.current) { ThumbLength.toPx() }
-            val trackHeightPx = heightPx - thumbHeightPx
-
-            val columnCount = remember(columns) { slotSizesSums(constraints).size.coerceAtLeast(1) }
-            val scrollRange = remember(columns) { computeGridScrollRange(state = state, columnCount = columnCount) }
-
-            // When thumb dragged
-            LaunchedEffect(thumbOffsetY) {
-                if (layoutInfo.totalItemsCount == 0 || !isThumbDragged) return@LaunchedEffect
-                val visibleItems = state.layoutInfo.visibleItemsInfo
-                val startChild = visibleItems.first()
-                val endChild = visibleItems.last()
-                val laidOutArea = (endChild.offset.y + endChild.size.height) - startChild.offset.y
-                val laidOutRows = 1 + abs(endChild.index - startChild.index) / columnCount
-                val avgSizePerRow = laidOutArea.toFloat() / laidOutRows
-
-                val scrollRatio = (thumbOffsetY - thumbTopPadding) / trackHeightPx
-                val scrollAmt = scrollRatio * (scrollRange.toFloat() - heightPx).coerceAtLeast(1f)
-                val rowNumber = (scrollAmt / avgSizePerRow).toInt()
-                val rowOffset = scrollAmt - rowNumber * avgSizePerRow
-
-                state.scrollToItem(index = columnCount * rowNumber, scrollOffset = rowOffset.roundToInt())
-                scrolled.tryEmit(Unit)
-            }
-
-            // When list scrolled. Observe the offset in one effect instead of
-            // restarting a coroutine for every pixel change.
-            LaunchedEffect(state, isThumbDragged, columnCount, scrollRange, heightPx, trackHeightPx, thumbTopPadding) {
-                snapshotFlow {
-                    state.firstVisibleItemIndex to state.firstVisibleItemScrollOffset
-                }
-                    .distinctUntilChanged()
-                    .collect {
-                        if (state.layoutInfo.totalItemsCount == 0 || isThumbDragged) {
-                            return@collect
-                        }
-                        val scrollOffset = computeGridScrollOffset(state = state, columnCount = columnCount)
-                        /*
-                            LazyGridItemInfo doesn't always give the accurate height of the object, so we clamp the proportion
-                            at 1 to ensure that there are no issues due to this -- ideally we would correctly compute the value
-                         */
-                        val extraScrollRange = (scrollRange.toFloat() - heightPx).coerceAtLeast(1f)
-                        val proportion = (scrollOffset.toFloat() / extraScrollRange).coerceAtMost(1f)
-                        thumbOffsetY = trackHeightPx * proportion + thumbTopPadding
-                        scrolled.tryEmit(Unit)
-                    }
-            }
-
-            // Thumb alpha
-            val alpha = remember { Animatable(0f) }
-            val isThumbVisible = alpha.value > 0f
-            LaunchedEffect(scrolled, alpha) {
-                scrolled
-                    .sample(100)
-                    .collectLatest {
-                        if (thumbAllowed()) {
-                            alpha.snapTo(1f)
-                            alpha.animateTo(0f, animationSpec = FadeOutAnimationSpec)
-                        } else {
-                            alpha.animateTo(0f, animationSpec = ImmediateFadeOutAnimationSpec)
-                        }
-                    }
-            }
-
-            Box(
-                modifier = Modifier
-                    .offset { IntOffset(0, thumbOffsetY.roundToInt()) }
-                    .then(
-                        // Recompose opts
-                        if (isThumbVisible && !state.isScrollInProgress) {
-                            Modifier.draggable(
-                                interactionSource = dragInteractionSource,
-                                orientation = Orientation.Vertical,
-                                state = rememberDraggableState { delta ->
-                                    val newOffsetY = thumbOffsetY + delta
-                                    thumbOffsetY = newOffsetY.coerceIn(
-                                        thumbTopPadding,
-                                        thumbTopPadding + trackHeightPx,
-                                    )
-                                },
-                            )
-                        } else {
-                            Modifier
-                        },
-                    )
-                    .then(
-                        // Exclude thumb from gesture area only when needed
-                        if (isThumbVisible && !isThumbDragged && !state.isScrollInProgress) {
-                            Modifier.systemGestureExclusion()
-                        } else {
-                            Modifier
-                        },
-                    )
-                    .height(ThumbLength)
-                    .padding(end = endContentPadding)
-                    .width(ThumbThickness)
-                    .alpha(alpha.value)
-                    .background(color = thumbColor, shape = ThumbShape),
+        if (contentWidth > 0 && contentHeight > 0 && canScroll) {
+            GridFastScrollerThumb(
+                state = state,
+                slotSizesSums = slotSizesSums,
+                contentWidth = contentWidth,
+                contentHeight = contentHeight,
+                thumbColor = thumbColor,
+                topContentPadding = topContentPadding,
+                bottomContentPadding = bottomContentPadding,
+                endContentPadding = endContentPadding,
+                leadingItemExtent = leadingItemExtent,
+                modifier = Modifier.align(Alignment.TopEnd),
             )
-        }.map { it.measure(scrollerConstraints) }
-        val scrollerWidth = scrollerPlaceable.fastMaxBy { it.width }?.width ?: 0
-
-        layout(contentWidth, contentHeight) {
-            contentPlaceable.fastForEach {
-                it.place(0, 0)
-            }
-            scrollerPlaceable.fastForEach {
-                it.placeRelative(contentWidth - scrollerWidth, 0)
-            }
         }
     }
 }
 
-// TODO: not sure why abs corrections are in the following functions; these can probably be removed
+@Composable
+private fun GridFastScrollerThumb(
+    state: LazyGridState,
+    slotSizesSums: Density.(Constraints) -> List<Int>,
+    contentWidth: Int,
+    contentHeight: Int,
+    thumbColor: Color,
+    topContentPadding: Dp,
+    bottomContentPadding: Dp,
+    endContentPadding: Dp,
+    leadingItemExtent: Int?,
+    modifier: Modifier = Modifier,
+) {
+    val density = LocalDensity.current
+    val thumbTopPadding = with(density) { topContentPadding.toPx() }
+    val thumbBottomPadding = with(density) { bottomContentPadding.toPx() }
+    val thumbHeightPx = with(density) { ThumbLength.toPx() }
+    val firstGridIndex = if (leadingItemExtent == null) 0 else 1
+    val leadingExtent = leadingItemExtent ?: 0
+    val columnCount = remember(slotSizesSums, contentWidth, density) {
+        with(density) {
+            slotSizesSums(Constraints(maxWidth = contentWidth, maxHeight = contentHeight)).size.coerceAtLeast(1)
+        }
+    }
 
-private fun computeGridScrollOffset(state: LazyGridState, columnCount: Int): Int {
-    if (state.layoutInfo.totalItemsCount == 0) return 0
-    val visibleItems = state.layoutInfo.visibleItemsInfo
-    val startChild = visibleItems.first()
-    val endChild = visibleItems.last()
-    val laidOutArea = (endChild.offset.y + endChild.size.height) - startChild.offset.y
-    val laidOutRows = 1 + abs(endChild.index - startChild.index) / columnCount
-    val avgSizePerRow = laidOutArea.toFloat() / laidOutRows
+    val dragInteractionSource = remember { MutableInteractionSource() }
+    val isThumbDragged by dragInteractionSource.collectIsDraggedAsState()
+    var dragThumbOffsetY by remember(thumbTopPadding) { mutableFloatStateOf(thumbTopPadding) }
+    val lastRenderedOffsetY = remember { MutableData(thumbTopPadding) }
+    val lastRowHeight = remember(state, firstGridIndex, columnCount) { MutableData(0f) }
+    val dragRowHeight = remember { MutableData(0f) }
 
-    val rowsBefore = min(startChild.index, endChild.index).coerceAtLeast(0) / columnCount
-    return (rowsBefore * avgSizePerRow - startChild.offset.y).roundToInt()
-}
+    var recentlyTouched by remember { mutableStateOf(false) }
+    LaunchedEffect(isThumbDragged) {
+        if (isThumbDragged) {
+            recentlyTouched = true
+        } else {
+            delay(ThumbActiveDurationMillis)
+            recentlyTouched = false
+        }
+    }
+    val thumbActive = isThumbDragged || recentlyTouched
 
-private fun computeGridScrollRange(state: LazyGridState, columnCount: Int): Int {
-    if (state.layoutInfo.totalItemsCount == 0) return 0
-    val visibleItems = state.layoutInfo.visibleItemsInfo
-    val startChild = visibleItems.first()
-    val endChild = visibleItems.last()
-    val laidOutArea = (endChild.offset.y + endChild.size.height) - startChild.offset.y
-    val laidOutRows = 1 + abs(endChild.index - startChild.index) / columnCount
-    val avgSizePerRow = laidOutArea.toFloat() / laidOutRows
+    val isScrollInProgress by remember(state) { derivedStateOf { state.isScrollInProgress } }
+    var capsuleVisible by remember { mutableStateOf(true) }
+    LaunchedEffect(isThumbDragged, isScrollInProgress, recentlyTouched) {
+        if (isThumbDragged || isScrollInProgress || recentlyTouched) {
+            capsuleVisible = true
+        } else {
+            delay(ThumbHideDelayMillis)
+            capsuleVisible = false
+        }
+    }
 
-    val totalRows = 1 + (state.layoutInfo.totalItemsCount - 1) / columnCount
-    val endSpacing = avgSizePerRow - endChild.size.height
-    return (endSpacing + (laidOutArea.toFloat() / laidOutRows) * totalRows).roundToInt()
+    val idleThumbColor = LegadoTheme.colorScheme.outlineVariant.copy(alpha = IdleThumbAlpha)
+    val thumbFormProgress by animateFloatAsState(
+        targetValue = if (thumbActive) 1f else 0f,
+        animationSpec = tween(durationMillis = ThumbFormDurationMillis),
+        label = "thumbForm",
+    )
+    val animatedThumbColor by animateColorAsState(
+        targetValue = if (thumbActive) thumbColor else idleThumbColor,
+        animationSpec = tween(durationMillis = ThumbFormDurationMillis),
+        label = "thumbColor",
+    )
+    val thumbVisibilityAlpha = animateFloatAsState(
+        targetValue = if (capsuleVisible) 1f else 0f,
+        animationSpec = tween(durationMillis = ThumbHideFadeMillis),
+        label = "thumbVisibility",
+    )
+    val thumbDraggable = isThumbDragged || (!isScrollInProgress && capsuleVisible)
+    val thumbWidth = IdleThumbThickness + (ThumbThickness - IdleThumbThickness) * thumbFormProgress
+    val thumbHeight = IdleThumbLength + (ThumbLength - IdleThumbLength) * thumbFormProgress
+
+    Box(
+        modifier = modifier
+            .offset {
+                val y = if (isThumbDragged) {
+                    dragThumbOffsetY
+                } else {
+                    val layoutInfo = state.layoutInfo
+                    val heightPx = contentHeight.toFloat() -
+                        thumbTopPadding -
+                        thumbBottomPadding -
+                        layoutInfo.afterContentPadding
+                    val trackHeightPx = heightPx - thumbHeightPx
+                    if (layoutInfo.totalItemsCount == 0 || trackHeightPx <= 0f) {
+                        thumbTopPadding
+                    } else {
+                        val firstBook = layoutInfo.visibleItemsInfo.firstOrNull { it.index >= firstGridIndex }
+                        val rowsBefore = firstBook?.let { (it.index - firstGridIndex) / columnCount } ?: 0
+                        val measuredRowHeight = firstBook?.let { first ->
+                            val last = layoutInfo.visibleItemsInfo.last()
+                            val rows = 1 + (last.index - firstGridIndex) / columnCount - rowsBefore
+                            (last.offset.y + last.size.height - first.offset.y).toFloat() / rows
+                        }
+                        if (measuredRowHeight != null && measuredRowHeight > 0f) {
+                            lastRowHeight.value = measuredRowHeight
+                        }
+                        val rowHeight = dragRowHeight.value.takeIf { it > 0f }
+                            ?: measuredRowHeight?.takeIf { it > 0f }
+                            ?: lastRowHeight.value.takeIf { it > 0f }
+                            ?: (heightPx / 3f).coerceAtLeast(1f)
+                        val bookCount = (layoutInfo.totalItemsCount - firstGridIndex).coerceAtLeast(0)
+                        val rowCount = if (bookCount == 0) 0 else 1 + (bookCount - 1) / columnCount
+                        val extraScrollRange = (leadingExtent + rowCount * rowHeight - heightPx).coerceAtLeast(1f)
+                        val proportion = when {
+                            !state.canScrollBackward -> 0f
+                            !state.canScrollForward -> 1f
+                            else -> {
+                                val scrollOffset =
+                                    if (state.firstVisibleItemIndex < firstGridIndex || firstBook == null) {
+                                        state.firstVisibleItemScrollOffset.toFloat()
+                                    } else {
+                                        leadingExtent + rowsBefore * rowHeight - firstBook.offset.y
+                                    }
+                                (scrollOffset / extraScrollRange).coerceIn(0f, 1f)
+                            }
+                        }
+                        trackHeightPx * proportion + thumbTopPadding
+                    }
+                }
+                lastRenderedOffsetY.value = y
+                IntOffset(0, y.roundToInt())
+            }
+            .then(
+                if (thumbDraggable) {
+                    Modifier.draggable(
+                        interactionSource = dragInteractionSource,
+                        orientation = Orientation.Vertical,
+                        onDragStarted = {
+                            dragThumbOffsetY = lastRenderedOffsetY.value
+                            val heightPx = (contentHeight.toFloat() - thumbTopPadding - thumbBottomPadding).coerceAtLeast(1f)
+                            dragRowHeight.value = lastRowHeight.value.takeIf { it > 0f } ?: (heightPx / 3f).coerceAtLeast(1f)
+                        },
+                        onDragStopped = { dragRowHeight.value = 0f },
+                        state = rememberDraggableState { delta ->
+                            val layoutInfo = state.layoutInfo
+                            val heightPx = contentHeight.toFloat() -
+                                thumbTopPadding -
+                                thumbBottomPadding -
+                                layoutInfo.afterContentPadding
+                            val trackHeightPx = (heightPx - thumbHeightPx).coerceAtLeast(1f)
+                            dragThumbOffsetY = (dragThumbOffsetY + delta).coerceIn(
+                                thumbTopPadding,
+                                thumbTopPadding + trackHeightPx,
+                            )
+                            val rowHeight = dragRowHeight.value.takeIf { it > 0f }
+                                ?: lastRowHeight.value.takeIf { it > 0f }
+                                ?: (heightPx / 3f).coerceAtLeast(1f)
+                            val bookCount = (layoutInfo.totalItemsCount - firstGridIndex).coerceAtLeast(0)
+                            val rowCount = if (bookCount == 0) 0 else 1 + (bookCount - 1) / columnCount
+                            val extraScrollRange = (leadingExtent + rowCount * rowHeight - heightPx).coerceAtLeast(1f)
+                            val scrollRatio = (dragThumbOffsetY - thumbTopPadding) / trackHeightPx
+                            val scrollAmt = scrollRatio * extraScrollRange
+                            when {
+                                scrollRatio <= 0f -> state.requestScrollToItem(0)
+                                scrollRatio >= 1f -> state.requestScrollToItem(layoutInfo.totalItemsCount - 1)
+                                scrollAmt < leadingExtent || rowCount == 0 -> {
+                                    state.requestScrollToItem(0, scrollAmt.roundToInt())
+                                }
+                                else -> {
+                                    val bookScroll = scrollAmt - leadingExtent
+                                    val rowNumber = (bookScroll / rowHeight).toInt().coerceIn(0, rowCount - 1)
+                                    state.requestScrollToItem(
+                                        index = firstGridIndex + columnCount * rowNumber,
+                                        scrollOffset = (bookScroll - rowNumber * rowHeight).roundToInt(),
+                                    )
+                                }
+                            }
+                        },
+                    )
+                } else {
+                    Modifier
+                },
+            )
+            .then(
+                if (thumbDraggable && !isThumbDragged) {
+                    Modifier.systemGestureExclusion()
+                } else {
+                    Modifier
+                },
+            )
+            .height(ThumbLength)
+            .testTag("fast-scroll-grid-thumb")
+            .padding(start = 8.dp, end = 4.dp)
+            .padding(end = endContentPadding)
+            .width(ThumbThickness),
+        contentAlignment = Alignment.CenterEnd,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(thumbWidth, thumbHeight)
+                .graphicsLayer { alpha = thumbVisibilityAlpha.value }
+                .background(
+                    color = animatedThumbColor,
+                    shape = RoundedCornerShape(thumbWidth / 2),
+                ),
+        )
+    }
 }
 
 private class MutableData<T>(var value: T)
@@ -472,18 +601,16 @@ object Scroller {
 
 private val ThumbLength = 48.dp
 private val ThumbThickness = 12.dp
-private val ThumbShape = RoundedCornerShape(ThumbThickness / 2)
-private val FadeOutAnimationSpec = tween<Float>(
-    durationMillis = ViewConfiguration.getScrollBarFadeDuration(),
-    delayMillis = 2000,
-)
-private val ImmediateFadeOutAnimationSpec = tween<Float>(
-    durationMillis = ViewConfiguration.getScrollBarFadeDuration(),
-)
+private val IdleThumbLength = 36.dp
+private val IdleThumbThickness = 4.dp
+private const val IdleThumbAlpha = 0.8f
+private const val ThumbFormDurationMillis = 250
+private const val ThumbActiveDurationMillis = 3000L
+private const val ThumbHideDelayMillis = 3000L
+private const val ThumbHideFadeMillis = 250
 
 private val LazyListItemInfo.top: Int
     get() = offset
 
 private val LazyListItemInfo.bottom: Int
     get() = offset + size
-

@@ -88,6 +88,7 @@ import io.novelia.app.ui.widget.components.topbar.TopBarNavigationButton
 import io.novelia.app.utils.startActivityForBook
 import io.novelia.app.utils.toastOnUi
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 
 @OptIn(ExperimentalSharedTransitionApi::class)
@@ -107,8 +108,25 @@ fun SearchScreen(
     onRequireLogin: (String) -> Unit = {},
     sharedTransitionScope: SharedTransitionScope? = null,
     animatedVisibilityScope: AnimatedVisibilityScope? = null,
+    /** 仅当该搜索页仍是当前顶层页面时才允许取焦，防止退出动画中重新弹出键盘。 */
+    autoFocusEnabled: Boolean = true,
+    /** 平板作为右栏展开时延迟取焦/弹键盘，避免与分栏动画抢帧。 */
+    autoFocusDelayMillis: Long = 0L,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    var allowAutoFocus by remember {
+        mutableStateOf(autoFocusEnabled && autoFocusDelayMillis <= 0L)
+    }
+    LaunchedEffect(autoFocusEnabled, autoFocusDelayMillis) {
+        if (!autoFocusEnabled) {
+            allowAutoFocus = false
+            return@LaunchedEffect
+        }
+        if (autoFocusDelayMillis > 0L) {
+            delay(autoFocusDelayMillis)
+        }
+        allowAutoFocus = true
+    }
     val activeState = state.active
     val scrollBehavior = GlassTopAppBarDefaults.defaultScrollBehavior()
     val searchLabel = stringResource(R.string.search_book_key)
@@ -232,6 +250,7 @@ fun SearchScreen(
                             .fillMaxWidth()
                             .adaptiveHorizontalPadding()
                             .padding(bottom = 8.dp),
+                        autoFocus = allowAutoFocus,
                     )
                     if (!state.isIdle && !state.fromBookshelf) {
                         AppTabRow(

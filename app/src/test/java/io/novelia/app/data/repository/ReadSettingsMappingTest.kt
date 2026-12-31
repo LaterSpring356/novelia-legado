@@ -2,6 +2,7 @@
 package io.novelia.app.data.repository
 
 import android.app.Application
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.mutablePreferencesOf
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -46,6 +47,24 @@ class ReadSettingsMappingTest {
         assertEquals("", preferences.bottomBarButtons)
         assertEquals("", preferences.titleBarActions)
         assertEquals("", preferences.moreActionsConfig)
+    }
+
+    @Test
+    fun `应用辞典设置映射到 ReadPreferences`() {
+        val repository = createRepository()
+        val datastorePreferences = mutablePreferencesOf(
+            booleanPreferencesKey(PreferKey.externalDictDirectLaunch) to true,
+            stringPreferencesKey(PreferKey.externalDictApp) to "com.example.dict/com.example.Main",
+        )
+        val preferences = with(repository) {
+            datastorePreferences.toReadPreferences()
+        }
+
+        assertEquals(true, preferences.externalDictDirectLaunch)
+        assertEquals(
+            "com.example.dict/com.example.Main",
+            preferences.externalDictApp,
+        )
     }
 
     @Test

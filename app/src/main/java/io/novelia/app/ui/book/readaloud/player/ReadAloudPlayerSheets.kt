@@ -102,6 +102,18 @@ internal fun ReadAloudPlayerSheets(state: ReadAloudPlayerUiState, onIntent: (Rea
                     checked = state.wakeLock, onCheckedChange = { onIntent(ReadAloudPlayerIntent.WakeLock(it)) })
                 TinySwitchSettingItem(title = stringResource(R.string.system_media_control_compatibility_change),
                     checked = state.mediaControl, onCheckedChange = { onIntent(ReadAloudPlayerIntent.MediaControl(it)) })
+                val supportsLoudnessBalance = state.supportsLoudnessBalance
+                TinySwitchSettingItem(
+                    title = stringResource(R.string.read_aloud_loudness_balance),
+                    description = if (supportsLoudnessBalance) {
+                        stringResource(R.string.read_aloud_loudness_balance_summary)
+                    } else {
+                        stringResource(R.string.read_aloud_loudness_balance_unavailable)
+                    },
+                    checked = supportsLoudnessBalance && state.readAloudLoudnessBalance,
+                    enabled = supportsLoudnessBalance,
+                    onCheckedChange = { onIntent(ReadAloudPlayerIntent.LoudnessBalance(it)) },
+                )
                 TinySwitchSettingItem(title = stringResource(R.string.pref_media_button_per_next),
                     checked = state.mediaButtonPerNext, onCheckedChange = { onIntent(ReadAloudPlayerIntent.MediaButtonPerNext(it)) })
                 TinyClickableSettingItem(title = stringResource(R.string.sys_tts_config),

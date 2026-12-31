@@ -35,4 +35,7 @@ interface BookSeriesDao {
 
     @Delete
     suspend fun delete(series: BookSeries)
+
+    @Query("DELETE FROM book_series")
+    suspend fun deleteAll()
 }

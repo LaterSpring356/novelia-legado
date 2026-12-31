@@ -114,6 +114,12 @@ object ReadConfig {
     var textSelectMenuFilter
         get() = ReadMenuConfig.textSelectMenuFilter
         set(value) { ReadMenuConfig.textSelectMenuFilter = value }
+    var externalDictDirectLaunch
+        get() = ReadMenuConfig.externalDictDirectLaunch
+        set(value) { ReadMenuConfig.externalDictDirectLaunch = value }
+    var externalDictApp
+        get() = ReadMenuConfig.externalDictApp
+        set(value) { ReadMenuConfig.externalDictApp = value }
     var showReadTitleAddition
         get() = ReadMenuConfig.showReadTitleAddition
         set(value) { ReadMenuConfig.showReadTitleAddition = value }
@@ -228,6 +234,9 @@ object ReadConfig {
     var streamReadAloudAudio
         get() = ReadTtsConfig.streamReadAloudAudio
         set(value) { ReadTtsConfig.streamReadAloudAudio = value }
+    var readAloudLoudnessBalance
+        get() = ReadTtsConfig.readAloudLoudnessBalance
+        set(value) { ReadTtsConfig.readAloudLoudnessBalance = value }
     var contentSelectSpeakMod
         get() = ReadTtsConfig.contentSelectSpeakMod
         set(value) { ReadTtsConfig.contentSelectSpeakMod = value }
@@ -300,6 +309,8 @@ object ReadConfig {
             expandTextMenu = preferences.expandTextMenu
             showSelectMenuIcon = preferences.showSelectMenuIcon
             textSelectMenuFilter = preferences.textSelectMenuFilter
+            externalDictDirectLaunch = preferences.externalDictDirectLaunch
+            externalDictApp = preferences.externalDictApp
             showReadTitleAddition = preferences.showReadTitleAddition
             showMenuIcon = preferences.showMenuIcon
             clickActionTL = preferences.clickActionTL

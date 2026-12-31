@@ -429,7 +429,11 @@ fun MainScreen(
     val isUnlabeled = labelVisibilityMode == "unlabeled"
     val alwaysShowLabel = labelVisibilityMode == "labeled"
     val showLabel = !isUnlabeled
-    val hasCustomNavigationIcons = destinations.any { it.customIconPath.isNotEmpty() }
+    val isDark = LegadoTheme.isDark
+    val hasCustomNavigationIcons = destinations.any { destination ->
+        destination.resolvedIconPath(selected = false, dark = isDark).isNotEmpty() ||
+            destination.resolvedIconPath(selected = true, dark = isDark).isNotEmpty()
+    }
 
     val engine = LegadoTheme.composeEngine
     val mainShellChromeMode = resolveMainShellChromeMode(engine, mainUiState.usePagerTopBar)

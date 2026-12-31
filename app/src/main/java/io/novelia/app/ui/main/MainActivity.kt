@@ -91,6 +91,7 @@ import io.novelia.app.lib.dialogs.alert
 import io.novelia.app.ui.about.CrashLogsDialog
 import io.novelia.app.ui.book.changecover.ChangeCoverDialog
 import io.novelia.app.ui.book.read.ReadBookInputHandler
+import io.novelia.app.ui.book.read.ReadBookRouteHost
 import io.novelia.app.feature.reader.core.model.PageDirection
 import io.novelia.app.ui.config.otherConfig.OtherConfig
 import io.novelia.app.ui.config.themeConfig.ThemeConfig
@@ -126,6 +127,7 @@ import io.novelia.app.ui.main.pager.resolveMainShellChromeMode
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
 import io.novelia.app.utils.LogUtils
+import io.novelia.app.utils.applyAppSystemBars
 import io.novelia.app.utils.showDialogFragment
 import io.novelia.app.utils.startActivity
 import io.novelia.app.utils.openUrl
@@ -222,9 +224,60 @@ open class MainActivity : BaseComposeActivity(), VariableDialog.Callback, Change
     private val navRouteTracker = MainNavRouteTracker()
     private val latestBackStack: List<NavKey>
         get() = navRouteTracker.backStack.value
-    internal var activeReadBookInputHandler: ReadBookInputHandler? = null
+    private val readBookHostRegistry = ReadBookHostRegistry()
+    private var playbackOverlayVisible = false
+    internal val activeReadBookInputHandler: ReadBookInputHandler?
+        get() = foregroundReadBookInputHandler
     internal var onOpenActiveReadAloudControls: (() -> Unit)? = null
-    internal var activeReadBookRoute: MainRouteReadBook? = null
+    internal val activeReadBookRoute: MainRouteReadBook?
+        get() = readBookHostRegistry.lastActiveRoute
+    private val foregroundReadBookInputHandler: ReadBookInputHandler?
+        get() = readBookHostRegistry.foregroundHandler(
+            currentRoute = navRouteTracker.currentRoute,
+            isPlaybackOverlayVisible = playbackOverlayVisible,
+        )
+    private val foregroundReadBookRouteHost: ReadBookRouteHost?
+        get() = foregroundReadBookInputHandler as? ReadBookRouteHost
+    internal fun registerReadBookHost(
+        route: MainRouteReadBook,
+        handler: ReadBookInputHandler,
+    ) {
+        readBookHostRegistry.register(route, handler)
+        hasActiveReadBookRoute = readBookHostRegistry.hasActive
+    }
+
+    internal fun unregisterReadBookHost(
+        route: MainRouteReadBook,
+        handler: ReadBookInputHandler,
+    ) {
+        readBookHostRegistry.unregister(route, handler)
+        hasActiveReadBookRoute = readBookHostRegistry.hasActive
+    }
+
+    internal fun isForegroundReadBookHost(host: ReadBookRouteHost): Boolean =
+        readBookHostRegistry.isForeground(
+            host = host,
+            currentRoute = navRouteTracker.currentRoute,
+            isPlaybackOverlayVisible = playbackOverlayVisible,
+        )
+
+    override fun setupSystemBar() {
+        when (
+            resolveMainSystemBarMode(
+                currentRoute = navRouteTracker.currentRoute,
+                isPlaybackOverlayVisible = playbackOverlayVisible,
+                hasForegroundReadBookHost = foregroundReadBookRouteHost != null,
+            )
+        ) {
+            MainSystemBarMode.PlaybackOverlay -> applyAppSystemBars(
+                isLightBar = !isAppDarkTheme(),
+                showSystemBars = true,
+            )
+            MainSystemBarMode.ReadBook -> foregroundReadBookRouteHost?.upSystemUiVisibility()
+            MainSystemBarMode.AppShell -> super.setupSystemBar()
+        }
+    }
+
     private var readAloudPlayerVisible by mutableStateOf(false)
     private var audioPlayerVisible by mutableStateOf(false)
     private var audioPlayerBookUrl by mutableStateOf("")
@@ -354,6 +407,9 @@ open class MainActivity : BaseComposeActivity(), VariableDialog.Callback, Change
         // Retired route classes cannot be deserialized from the old saved navigation stack.
         val backStack = key("native-book-navigation-v1") { rememberNavBackStack(*startRoutes) }
         val currentRoute = backStack.lastOrNull()
+        // Keep the tracker synchronized before effects run, so system-bar and input policies
+        // never observe the previous route for one frame.
+        SideEffect { navRouteTracker.onBackStackChanged(backStack) }
 
         // NavDisplay keeps this Activity alive while detail pages are pushed and popped. A
         // route transition can therefore leave the transparent status-bar/insets state from
@@ -422,6 +478,14 @@ open class MainActivity : BaseComposeActivity(), VariableDialog.Callback, Change
         SideEffect {
             shouldApplyDefaultToRead = false
             readerObscuredByPlayer = playerPresent
+            playbackOverlayVisible = playerPresent
+        }
+        LaunchedEffect(playerPresent, currentRoute) {
+            if (playerPresent) {
+                applyAppSystemBars(isLightBar = !isAppDarkTheme(), showSystemBars = true)
+            } else {
+                setupSystemBar()
+            }
         }
 
         LaunchedEffect(backStack) {
@@ -566,6 +630,7 @@ open class MainActivity : BaseComposeActivity(), VariableDialog.Callback, Change
                     entryProvider = mainEntryProvider(
                         backStack = backStack,
                         useRail = useRail,
+                        panesEnabled = panesEnabled,
                         onNavigationRailWidthChanged = { width ->
                             navigationRailWidth.floatValue = width.value
                         },
@@ -690,6 +755,7 @@ open class MainActivity : BaseComposeActivity(), VariableDialog.Callback, Change
                 when (target) {
                     MainChromeTarget.Home -> {
                         val destinations = mainUiState.destinations
+                        val isDark = LegadoTheme.isDark
                         val isMochi = LegadoTheme.composeEngine == ComposeEngine.Mochi
                         val mochiTabs = if (isMochi) {
                             destinations.map { destination ->
@@ -804,12 +870,18 @@ open class MainActivity : BaseComposeActivity(), VariableDialog.Callback, Change
                                     backdrop = floatingBarBackdrop,
                                     tabsCount = destinations.size,
                                     isBlurEnabled = useLiquidGlass,
-                                    hasCustomIcons = destinations.any { it.customIconPath.isNotEmpty() },
+                                    hasCustomIcons = destinations.any { destination ->
+                                        destination.resolvedIconPath(selected = false, dark = isDark).isNotEmpty() ||
+                                            destination.resolvedIconPath(selected = true, dark = isDark).isNotEmpty()
+                                    },
                                     pressedScale = if (navigationTabsCompressed) 68f / 56f else 78f / 56f
                                 ) {
                                     destinations.forEachIndexed { index, destination ->
                                         val selected = tabBarState.selectedIndex == index
-                                        val hasCustomIcon = destination.customIconPath.isNotEmpty()
+                                        val hasCustomIcon = destination.resolvedIconPath(
+                                            selected = selected,
+                                            dark = isDark,
+                                        ).isNotEmpty()
                                         FloatingBottomBarItem(
                                             selected = selected,
                                             enabled = !playbackControlsExpanded && expansion <= 0.05f,
@@ -1047,6 +1119,17 @@ open class MainActivity : BaseComposeActivity(), VariableDialog.Callback, Change
         return super.onKeyUp(keyCode, event)
     }
 
+    override fun onResume() {
+        super.onResume()
+        if (playbackOverlayVisible) {
+            // Returning from background while the playback overlay is visible must reassert
+            // visible app-themed system bars after any reader-owned window state.
+            window.decorView.post {
+                if (playbackOverlayVisible) setupSystemBar()
+            }
+        }
+    }
+
     override fun onDestroy() {
         MainJankStats.stop()
         super.onDestroy()
@@ -1077,6 +1160,55 @@ open class MainActivity : BaseComposeActivity(), VariableDialog.Callback, Change
         callback?.invoke(coverUrl)
     }
 
+}
+
+internal class ReadBookHostRegistry {
+    private val hosts = LinkedHashMap<MainRouteReadBook, ReadBookInputHandler>()
+
+    val hasActive: Boolean
+        get() = hosts.isNotEmpty()
+
+    val lastActiveRoute: MainRouteReadBook?
+        get() = hosts.keys.lastOrNull()
+
+    fun register(route: MainRouteReadBook, handler: ReadBookInputHandler) {
+        hosts[route] = handler
+    }
+
+    fun unregister(route: MainRouteReadBook, handler: ReadBookInputHandler) {
+        if (hosts[route] === handler) hosts.remove(route)
+    }
+
+    fun foregroundHandler(
+        currentRoute: NavKey?,
+        isPlaybackOverlayVisible: Boolean,
+    ): ReadBookInputHandler? {
+        if (isPlaybackOverlayVisible) return null
+        val topRoute = currentRoute as? MainRouteReadBook ?: return null
+        return hosts[topRoute]
+    }
+
+    fun isForeground(
+        host: ReadBookRouteHost,
+        currentRoute: NavKey?,
+        isPlaybackOverlayVisible: Boolean,
+    ): Boolean = foregroundHandler(currentRoute, isPlaybackOverlayVisible) === host
+}
+
+internal enum class MainSystemBarMode {
+    PlaybackOverlay,
+    ReadBook,
+    AppShell,
+}
+
+internal fun resolveMainSystemBarMode(
+    currentRoute: NavKey?,
+    isPlaybackOverlayVisible: Boolean,
+    hasForegroundReadBookHost: Boolean,
+): MainSystemBarMode = when {
+    isPlaybackOverlayVisible -> MainSystemBarMode.PlaybackOverlay
+    currentRoute is MainRouteReadBook && hasForegroundReadBookHost -> MainSystemBarMode.ReadBook
+    else -> MainSystemBarMode.AppShell
 }
 
 internal enum class PlaybackPlayerEntry { None, ReadAloudOverlay, AudioBookOverlay }

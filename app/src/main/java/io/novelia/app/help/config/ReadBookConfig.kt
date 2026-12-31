@@ -31,6 +31,13 @@ import java.io.InputStream
 import kotlin.properties.ReadWriteProperty
 import kotlin.reflect.KProperty
 
+/** 在 IO 线程触发 [ReadBookConfig] 首次加载，避免样式文件 IO 落到主线程首帧。 */
+fun preloadReadBookConfigStyle() {
+    Coroutine.async {
+        ReadBookConfig.configList.size
+    }
+}
+
 /**
  * 阅读界面配置
  */
@@ -1357,6 +1364,17 @@ object ReadBookConfig {
             }
         }
 
+        internal fun <T> styleValue(
+            mode: ReadStyleResolver.ReadStyleMode,
+            eInk: T,
+            night: T,
+            day: T
+        ): T = when (mode) {
+            ReadStyleResolver.ReadStyleMode.EInk -> eInk
+            ReadStyleResolver.ReadStyleMode.Night -> night
+            ReadStyleResolver.ReadStyleMode.Day -> day
+        }
+
         private inline fun <T> currentModeValue(
             eInk: () -> T,
             night: () -> T,
@@ -1440,12 +1458,15 @@ object ReadBookConfig {
             )
         }
 
-        fun curTextAccentColor(): Int {
+        fun curTextAccentColor(): Int = curTextAccentColor(ReadStyleResolver.currentMode())
+
+        internal fun curTextAccentColor(mode: ReadStyleResolver.ReadStyleMode): Int {
             ensureAccentColorInts()
-            return currentModeValue(
-                eInk = { textAccentColorIntEInk },
-                night = { textAccentColorIntNight },
-                day = { textAccentColorInt }
+            return styleValue(
+                mode = mode,
+                eInk = textAccentColorIntEInk,
+                night = textAccentColorIntNight,
+                day = textAccentColorInt
             )
         }
 
@@ -1479,12 +1500,15 @@ object ReadBookConfig {
             )
         }
 
-        fun curTextColor(): Int {
+        fun curTextColor(): Int = curTextColor(ReadStyleResolver.currentMode())
+
+        internal fun curTextColor(mode: ReadStyleResolver.ReadStyleMode): Int {
             ensureColorInts()
-            return currentModeValue(
-                eInk = { textColorIntEInk },
-                night = { textColorIntNight },
-                day = { textColorInt }
+            return styleValue(
+                mode = mode,
+                eInk = textColorIntEInk,
+                night = textColorIntNight,
+                day = textColorInt
             )
         }
 
@@ -1504,11 +1528,14 @@ object ReadBookConfig {
             )
         }
 
-        fun curStatusIconDark(): Boolean {
-            return currentModeValue(
-                eInk = { darkStatusIconEInk },
-                night = { darkStatusIconNight },
-                day = { darkStatusIcon }
+        fun curStatusIconDark(): Boolean = curStatusIconDark(ReadStyleResolver.currentMode())
+
+        internal fun curStatusIconDark(mode: ReadStyleResolver.ReadStyleMode): Boolean {
+            return styleValue(
+                mode = mode,
+                eInk = darkStatusIconEInk,
+                night = darkStatusIconNight,
+                day = darkStatusIcon
             )
         }
 

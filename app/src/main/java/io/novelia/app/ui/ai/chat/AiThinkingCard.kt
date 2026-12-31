@@ -20,10 +20,12 @@ import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,8 +39,10 @@ import io.novelia.app.ui.widget.components.card.NormalCard
 import io.novelia.app.ui.widget.components.card.TextCard
 import io.novelia.app.ui.widget.components.icon.AppIcon
 import io.novelia.app.ui.widget.components.text.AppText
+import io.novelia.app.ui.widget.components.text.LocalMarkdownContentUpdateListener
 import io.novelia.app.ui.widget.components.text.MarkdownBlock
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.conflate
 
 /**
  * Unified thinking/tool card.
@@ -89,6 +93,46 @@ fun AiThinkingCard(
         }
     }
 
+    val scrollState = rememberScrollState()
+    var followBottom by remember { mutableStateOf(true) }
+    var autoScrolling by remember { mutableStateOf(false) }
+    LaunchedEffect(expanded, isStreaming) {
+        if (expanded && isStreaming) followBottom = true
+    }
+    if (expanded && isStreaming) {
+        LaunchedEffect(scrollState) {
+            snapshotFlow {
+                Triple(scrollState.isScrollInProgress, scrollState.canScrollForward, autoScrolling)
+            }.collect { (isScrolling, canScrollForward, isAutoScrolling) ->
+                if (isAutoScrolling) return@collect
+                if (isScrolling) {
+                    if (canScrollForward) followBottom = false
+                } else if (!canScrollForward) {
+                    followBottom = true
+                }
+            }
+        }
+        LaunchedEffect(scrollState) {
+            snapshotFlow { ThinkingScrollRequest(followBottom, scrollState.maxValue) }
+                .conflate()
+                .collect { request ->
+                    if (!request.followBottom) return@collect
+                    autoScrolling = true
+                    try {
+                        scrollState.scrollTo(request.maxValue)
+                    } finally {
+                        autoScrolling = false
+                    }
+                }
+        }
+    }
+    val contentUpdateListener = LocalMarkdownContentUpdateListener.current
+    val forwardedContentUpdateListener: (() -> Unit)? = remember(contentUpdateListener, scrollState) {
+        contentUpdateListener?.let {
+            { if (scrollState.maxValue == 0) it() }
+        }
+    }
+
     // Show time only for reasoning (not tool-only)
     val showTime = hasReasoning && displaySeconds > 0
 
@@ -136,12 +180,15 @@ fun AiThinkingCard(
             enter = expandVertically(),
             exit = shrinkVertically()
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 400.dp)
-                    .verticalScroll(rememberScrollState())
+            CompositionLocalProvider(
+                LocalMarkdownContentUpdateListener provides forwardedContentUpdateListener
             ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 400.dp)
+                        .verticalScroll(scrollState)
+                ) {
                 steps.forEach { step ->
                     when (step) {
                         is AiThinkingStep.ReasoningStep -> {
@@ -160,14 +207,21 @@ fun AiThinkingCard(
                         }
                     }
                 }
+                }
             }
         }
     }
 }
 
+private data class ThinkingScrollRequest(
+    val followBottom: Boolean,
+    val maxValue: Int,
+)
+
 @Composable
 private fun ToolStepContent(tool: AiMessagePart.Tool) {
-    val hasContent = tool.output.isNotBlank() || tool.input.isNotBlank()
+    val content = remember(tool.input, tool.output) { buildToolContent(tool) }
+    val hasContent = content.isNotBlank()
 
     Column(
         modifier = Modifier
@@ -191,7 +245,7 @@ private fun ToolStepContent(tool: AiMessagePart.Tool) {
         }
         if (hasContent) {
             MarkdownBlock(
-                content = buildToolContent(tool),
+                content = content,
                 style = LegadoTheme.typography.bodySmall.copy(
                     color = LegadoTheme.colorScheme.onSurfaceVariant
                 ),

@@ -13,7 +13,7 @@ class ReadStyleResolverTest {
             resolveReadStyleMode(isEInkMode = true, isNightTheme = true),
         )
         assertEquals(
-            ReadStyleResolver.ReadStyleMode.EInk,
+            ReadStyleResolver.ReadStyleMode.Day,
             resolveReadStyleMode(isEInkMode = true, isNightTheme = false),
         )
         assertEquals(

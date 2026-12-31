@@ -372,4 +372,37 @@ class ListDetailSceneStrategyTest {
 
         assertEquals(4, backStack.size)
     }
+    @Test
+    fun homeSearchUsesDedicatedSceneAndSearchRemainsNestedListPane() {
+        val environment = MainAdaptiveLayoutEnvironment(
+            bounds = Rect(0f, 0f, 1000f, 800f),
+            windowSize = DpSize(1000.dp, 800.dp),
+            hinges = persistentListOf(),
+        )
+        val home = entry(MainRouteHome, ListDetailSceneStrategy.containerPane())
+        val search = entry(
+            MainRouteSearch(key = null),
+            ListDetailSceneStrategy.listAndDetailPane() +
+                ListDetailSceneStrategy.containerPane() +
+                ListDetailSceneStrategy.dynamicPairKey(),
+        )
+        val book = entry(
+            MainRouteBookInfo(name = null, author = null, bookUrl = "book-a"),
+            ListDetailSceneStrategy.detailPane(),
+        )
+        val strategy = ListDetailSceneStrategy(
+            isEnabled = { true },
+            stackSize = { 2 },
+            environment = { environment },
+        )
+
+        val searchScene = strategy.calculateScene(listOf(home, search))
+        assertTrue(searchScene is HomeSearchScene)
+        assertEquals(listOf(home, search), searchScene?.entries)
+        assertEquals(home.contentKey, searchScene?.key)
+
+        val nested = strategy.calculateScene(listOf(home, search, book)) as ListDetailScene
+        assertEquals(search, nested.entries.first())
+        assertEquals(book, nested.entries.last())
+    }
 }

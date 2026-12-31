@@ -45,6 +45,7 @@ import io.novelia.app.help.StartupTaskQueue
 import io.novelia.app.help.book.BookHelp
 import io.novelia.app.help.config.AppConfig
 import io.novelia.app.help.config.ReadBookConfig
+import io.novelia.app.help.config.preloadReadBookConfigStyle
 import io.novelia.app.help.config.ThemeConfigStore
 import io.novelia.app.help.config.ThemeConfigStore.applyDayNightInit
 import io.novelia.app.help.coroutine.Coroutine
@@ -134,11 +135,11 @@ class App : Application(), ImageLoaderFactory {
         // 普通 Context，强转 RhinoContext 会直接崩溃并把该线程永久污染。
         // 这里改为在 onCreate 中同步执行；RhinoWrapFactory 注册同理要早于任何脚本执行。
         initRhino()
+        preloadReadBookConfigStyle()
         Coroutine.async {
             // Light / necessary init only before first frames.
             LogUtils.init(this@App)
             LogUtils.d("App", "onCreate")
-            LogUtils.logDeviceInfo()
             createNotificationChannels()
             LiveEventBus.config()
                 .lifecycleObserverAlwaysActive(true)
@@ -152,6 +153,7 @@ class App : Application(), ImageLoaderFactory {
             // do not collide with first main-tab interactions (see MainUiJankProbe / adb).
             MainUiWarmup.isWarm.first { it }
             MainUiJankProbe.event("App.warmGate")
+            LogUtils.logDeviceInfo()
             delay(2_500)
             MainUiJankProbe.event("App.heavy.start")
             val startupTasks = StartupTaskQueue(

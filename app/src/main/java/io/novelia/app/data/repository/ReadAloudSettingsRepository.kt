@@ -24,6 +24,7 @@ data class ReadAloudPreferences(
     val readAloudByPage: Boolean = false,
     val systemMediaControlCompatibilityChange: Boolean = true,
     val streamReadAloudAudio: Boolean = false,
+    val readAloudLoudnessBalance: Boolean = false,
     val ttsTimer: Int = 0,
     val ttsFollowSys: Boolean = true,
     val ttsSpeechRate: Int = 5,
@@ -88,6 +89,10 @@ class ReadAloudSettingsRepository(
         ReadConfig.streamReadAloudAudio = value
     }
 
+    suspend fun setReadAloudLoudnessBalance(value: Boolean) {
+        ReadConfig.readAloudLoudnessBalance = value
+    }
+
     suspend fun setTtsTimer(value: Int) {
         val timer = value.coerceIn(0, 180)
         ReadConfig.ttsTimer = timer
@@ -135,6 +140,7 @@ class ReadAloudSettingsRepository(
             systemMediaControlCompatibilityChange =
                 this[Keys.SystemMediaControlCompatibilityChange] ?: true,
             streamReadAloudAudio = this[Keys.StreamReadAloudAudio] ?: false,
+            readAloudLoudnessBalance = this[Keys.ReadAloudLoudnessBalance] ?: false,
             ttsTimer = this[Keys.TtsTimer] ?: 0,
             ttsFollowSys = this[Keys.TtsFollowSys] ?: true,
             ttsSpeechRate = this[Keys.TtsSpeechRate] ?: 5,
@@ -160,6 +166,7 @@ class ReadAloudSettingsRepository(
         val SystemMediaControlCompatibilityChange =
             booleanPreferencesKey(PreferKey.systemMediaControlCompatibilityChange)
         val StreamReadAloudAudio = booleanPreferencesKey(PreferKey.streamReadAloudAudio)
+        val ReadAloudLoudnessBalance = booleanPreferencesKey(PreferKey.readAloudLoudnessBalance)
         val TtsTimer = androidx.datastore.preferences.core.intPreferencesKey(PreferKey.ttsTimer)
         val TtsFollowSys = booleanPreferencesKey(PreferKey.ttsFollowSys)
         val TtsSpeechRate = androidx.datastore.preferences.core.intPreferencesKey(

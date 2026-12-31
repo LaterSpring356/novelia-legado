@@ -5,6 +5,7 @@ import io.novelia.app.data.entities.Book
 import io.novelia.app.feature.reader.core.selection.ReaderSelection
 import io.novelia.app.feature.reader.core.selection.ReaderSelectionMenuAnchor
 import io.novelia.app.ui.book.read.ReadBookIntent
+import io.novelia.app.ui.dict.ColorDictGeometry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -32,12 +33,16 @@ class ComposeTextActionMenuTest {
     private fun build(
         onIntent: (ReadBookIntent) -> Unit = {},
         onDismiss: () -> Unit = {},
+        externalDictAvailable: Boolean = false,
+        externalDictGeometry: ColorDictGeometry? = null,
     ) = buildMenuActions(
         context = RuntimeEnvironment.getApplication(),
         state = state(),
         book = Book(name = "菜单书", author = "作者", bookUrl = "menu://book"),
         onIntent = onIntent,
         onDismiss = onDismiss,
+        externalDictAvailable = externalDictAvailable,
+        externalDictGeometry = externalDictGeometry,
     )
 
     /** 按资源 id 取标题（避免硬编码英文串随 locale/文案漂移）。 */
@@ -65,6 +70,27 @@ class ComposeTextActionMenuTest {
             ),
             titles.take(9),
         )
+    }
+
+    @Test
+    fun externalDictActionCarriesSelectionGeometryAndDismisses() {
+        val intents = mutableListOf<ReadBookIntent>()
+        var dismissed = false
+        val geometry = ColorDictGeometry(gravity = 48, height = 500, width = 1080)
+        val actions = build(
+            onIntent = { intents += it },
+            onDismiss = { dismissed = true },
+            externalDictAvailable = true,
+            externalDictGeometry = geometry,
+        )
+        actions.byRes(io.novelia.app.R.string.external_dict).run()
+
+        assertTrue("动作后应收起菜单", dismissed)
+        val request = intents.single() as ReadBookIntent.RequestExternalDict
+        assertEquals("被选中的文字", request.text)
+        assertEquals(48, request.gravity)
+        assertEquals(500, request.height)
+        assertEquals(1080, request.width)
     }
 
     @Test

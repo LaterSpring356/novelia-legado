@@ -19,6 +19,7 @@ import io.novelia.app.ui.book.read.sheet.CharsetConfigSheet
 import io.novelia.app.ui.book.read.sheet.ClickActionConfigSheet
 import io.novelia.app.ui.book.read.sheet.ContentEditSheet
 import io.novelia.app.ui.dict.DictSheet
+import io.novelia.app.ui.dict.ExternalDictSheet
 import io.novelia.app.ui.book.read.sheet.DownloadSheet
 import io.novelia.app.ui.book.read.sheet.EffectiveReplacesSheet
 import io.novelia.app.ui.book.read.sheet.HighlightRuleConfigSheet
@@ -263,6 +264,7 @@ fun ReadBookScreen(
         show = state.activeSheet is ReadBookSheet.MoreConfig,
         onDismissRequest = dismissSheet,
         onIntent = onIntent,
+        externalDictApps = state.externalDictApps,
         onOpenClickRegionalConfig = {
             onIntent(ReadBookIntent.DismissSheet)
             onIntent(ReadBookIntent.ShowSheet(ReadBookSheet.ClickActionConfig))
@@ -353,6 +355,27 @@ fun ReadBookScreen(
     DictSheet(
         show = dictSheet != null,
         word = dictSheet?.word ?: "",
+        onDismissRequest = dismissSheet,
+    )
+    val externalDictSheet = state.activeSheet as? ReadBookSheet.ExternalDict
+    ExternalDictSheet(
+        show = externalDictSheet != null,
+        apps = state.externalDictApps,
+        loading = state.externalDictLoading,
+        onSelect = { app ->
+            externalDictSheet?.let { sheet ->
+                onIntent(
+                    ReadBookIntent.SelectExternalDictApp(
+                        app = app,
+                        text = sheet.word,
+                        gravity = sheet.gravity,
+                        height = sheet.height,
+                        width = sheet.width,
+                    )
+                )
+                dismissSheet()
+            }
+        },
         onDismissRequest = dismissSheet,
     )
     val photoSheet = state.activeSheet as? ReadBookSheet.Photo

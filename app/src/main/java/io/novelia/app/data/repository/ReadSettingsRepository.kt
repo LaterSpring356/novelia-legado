@@ -59,6 +59,10 @@ data class ReadPreferences(
     val expandTextMenu: Boolean = false,
     val showSelectMenuIcon: Boolean = true,
     val textSelectMenuFilter: String = "",
+    /** 应用辞典入口：true 直接打开默认外部辞典，false 弹出应用列表。 */
+    val externalDictDirectLaunch: Boolean = false,
+    /** 默认外部辞典组件（包名/类名）；空串表示自动取第一个可用应用。 */
+    val externalDictApp: String = "",
     val showReadTitleAddition: Boolean = true,
     val autoReadSpeed: Int = 10,
     val prevKeys: String = "",
@@ -266,6 +270,12 @@ class ReadSettingsRepository(
 
     suspend fun setTextSelectMenuFilter(value: String) =
         settingsRepository.putString(PreferKey.textSelectMenuFilter, value)
+
+    suspend fun setExternalDictDirectLaunch(value: Boolean) =
+        settingsRepository.putBoolean(PreferKey.externalDictDirectLaunch, value)
+
+    suspend fun setExternalDictApp(value: String) =
+        settingsRepository.putString(PreferKey.externalDictApp, value)
 
     suspend fun setShowReadTitleAddition(value: Boolean) =
         settingsRepository.putBoolean(PreferKey.showReadTitleAddition, value)
@@ -480,6 +490,8 @@ class ReadSettingsRepository(
             expandTextMenu = this[Keys.ExpandTextMenu] ?: false,
             showSelectMenuIcon = this[Keys.ShowSelectMenuIcon] ?: true,
             textSelectMenuFilter = this[Keys.TextSelectMenuFilter] ?: "",
+            externalDictDirectLaunch = this[Keys.ExternalDictDirectLaunch] ?: false,
+            externalDictApp = this[Keys.ExternalDictApp] ?: "",
             showReadTitleAddition = this[Keys.ShowReadTitleAddition] ?: true,
             autoReadSpeed = this[Keys.AutoReadSpeed] ?: 10,
             prevKeys = this[Keys.PrevKeys] ?: "",
@@ -591,6 +603,8 @@ class ReadSettingsRepository(
         val ExpandTextMenu = booleanPreferencesKey(PreferKey.expandTextMenu)
         val ShowSelectMenuIcon = booleanPreferencesKey(PreferKey.showSelectMenuIcon)
         val TextSelectMenuFilter = stringPreferencesKey(PreferKey.textSelectMenuFilter)
+        val ExternalDictDirectLaunch = booleanPreferencesKey(PreferKey.externalDictDirectLaunch)
+        val ExternalDictApp = stringPreferencesKey(PreferKey.externalDictApp)
         val ShowReadTitleAddition = booleanPreferencesKey(PreferKey.showReadTitleAddition)
         val AutoReadSpeed = intPreferencesKey(PreferKey.autoReadSpeed)
         val PrevKeys = stringPreferencesKey(PreferKey.prevKeys)

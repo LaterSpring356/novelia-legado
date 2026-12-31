@@ -2,14 +2,10 @@ package io.novelia.app.ui.book.read
 
 import android.annotation.SuppressLint
 import android.content.pm.ActivityInfo
-import android.os.Build
 import android.view.KeyEvent
-import android.view.View
-import android.view.WindowInsets
 import android.view.WindowManager
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
-import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.doOnAttach
 import androidx.core.view.updateLayoutParams
 import androidx.lifecycle.lifecycleScope
@@ -39,7 +35,7 @@ import io.novelia.app.utils.Debounce
 import io.novelia.app.utils.buildMainHandler
 import io.novelia.app.utils.invisible
 import io.novelia.app.utils.longToastOnUi
-import io.novelia.app.utils.setLightStatusBar
+import io.novelia.app.utils.applyReaderSystemBars
 import io.novelia.app.utils.setOnApplyWindowInsetsListenerCompat
 import io.novelia.app.utils.sysBattery
 import io.novelia.app.utils.sysScreenOffTime
@@ -60,6 +56,7 @@ class ReadBookController(
     val activity: AppCompatActivity,
     val viewModel: ReadBookViewModel,
     private val readerSessionViewModel: ReaderSessionViewModel,
+    private val canControlSystemBars: () -> Boolean = { true },
 ) : ReadBookRouteHost,
     ReadBookInputHandler,
     ReadBook.ReaderRenderCallback {
@@ -374,47 +371,21 @@ class ReadBookController(
         onClose?.invoke() ?: activity.finish()
     }
 
-    @SuppressLint("WrongConstant")
     override fun upSystemUiVisibility(isInMultiWindow: Boolean, toolBarHide: Boolean) {
-        val window = activity.window
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            window.insetsController?.run {
-                if (toolBarHide && ReadBookConfig.hideNavigationBar) {
-                    hide(WindowInsets.Type.navigationBars())
-                } else {
-                    show(WindowInsets.Type.navigationBars())
-                }
-                if (toolBarHide && ReadBookConfig.hideStatusBar) {
-                    hide(WindowInsets.Type.statusBars())
-                } else {
-                    show(WindowInsets.Type.statusBars())
-                }
-            }
-        }
-
-        // Legacy flags
-        var flag = (View.SYSTEM_UI_FLAG_LAYOUT_STABLE
-                or View.SYSTEM_UI_FLAG_IMMERSIVE
-                or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY)
-        if (!isInMultiWindow) {
-            flag = flag or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
-        }
-        if (ReadBookConfig.hideNavigationBar) {
-            flag = flag or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
-            if (toolBarHide) {
-                flag = flag or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
-            }
-        }
-        if (ReadBookConfig.hideStatusBar && toolBarHide) {
-            flag = flag or View.SYSTEM_UI_FLAG_FULLSCREEN
-        }
-        window.decorView.systemUiVisibility = flag
-
-        if (toolBarHide) {
-            activity.setLightStatusBar(ReadBookConfig.durConfig.curStatusIconDark())
+        if (!canControlSystemBars()) return
+        val lightStatusBar = if (toolBarHide) {
+            ReadBookConfig.durConfig.curStatusIconDark()
         } else {
-            activity.setLightStatusBar(ColorUtils.isColorLight(ReadBookConfig.resolvedMenuBgColor))
+            ColorUtils.isColorLight(ReadBookConfig.resolvedMenuBgColor)
         }
+        applyReaderSystemBars(
+            activity = activity,
+            isInMultiWindow = isInMultiWindow,
+            toolBarHide = toolBarHide,
+            hideStatusBar = ReadBookConfig.hideStatusBar,
+            hideNavigationBar = ReadBookConfig.hideNavigationBar,
+            lightStatusBar = lightStatusBar,
+        )
     }
 
     fun showActionMenu() {
@@ -434,7 +405,7 @@ class ReadBookController(
         onScreenOffTimerStart?.invoke() ?: screenOffTimerStartInternal()
     }
 
-    fun upSystemUiVisibility() {
+    override fun upSystemUiVisibility() {
         val state = viewModel.uiState.value
         upSystemUiVisibility(isInMultiWindowModeCompat, !state.menuVisible)
     }
@@ -610,6 +581,7 @@ class ReadBookController(
             is ReadBookEffect.OpenMenuCustomIconPicker,
             is ReadBookEffect.OpenTitleBarCustomIconPicker,
             is ReadBookEffect.OpenSystemTtsSettings,
+            is ReadBookEffect.LaunchExternalDict,
             is ReadBookEffect.OpenHttpTtsImportPicker,
             is ReadBookEffect.OpenHttpTtsExportPicker,
             is ReadBookEffect.OpenHttpTtsLogin,

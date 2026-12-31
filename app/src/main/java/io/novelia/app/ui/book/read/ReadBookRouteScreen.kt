@@ -43,6 +43,7 @@ import io.novelia.app.model.ReadBook
 import io.novelia.app.feature.reader.core.model.PageDirection
 import io.novelia.app.ui.book.searchContent.SearchContentResult
 import io.novelia.app.ui.browser.WebViewActivity
+import io.novelia.app.ui.dict.ColorDictProtocol
 import io.novelia.app.ui.replace.ReplaceEditRoute
 import io.novelia.app.utils.takePersistablePermissionSafely
 import io.novelia.app.utils.toastOnUi
@@ -55,6 +56,8 @@ interface ReadBookRouteHost {
     val isInMultiWindowModeCompat: Boolean
 
     fun closeReadBook()
+
+    fun upSystemUiVisibility()
 
     fun upSystemUiVisibility(
         isInMultiWindow: Boolean,
@@ -84,6 +87,7 @@ fun ReadBookRouteScreen(
     readerSessionViewModel: ReaderSessionViewModel,
     host: ReadBookRouteHost,
     controller: ReadBookController,
+    isTopRoute: Boolean = true,
     onEffectsReady: () -> Unit = {},
     onOpenTtsCache: () -> Unit = {},
     onOpenReplaceRules: () -> Unit = {},
@@ -343,6 +347,34 @@ fun ReadBookRouteScreen(
                                 context.toastOnUi(effect.message)
                             }
                             is ReadBookEffect.OpenTtsCacheScreen -> onOpenTtsCache()
+                            is ReadBookEffect.LaunchExternalDict -> {
+                                val intent = ColorDictProtocol.buildSearchIntent(
+                                    effect.app,
+                                    effect.text,
+                                    effect.geometry,
+                                )
+                                runCatching {
+                                    context.startActivity(intent)
+                                }.onFailure { error ->
+                                    AppLog.put(
+                                        "启动外部辞典失败\n${error.localizedMessage}",
+                                        error,
+                                        true,
+                                    )
+                                    context.toastOnUi(
+                                        error.localizedMessage
+                                            ?: context.getString(R.string.external_dict_empty)
+                                    )
+                                    viewModel.onIntent(
+                                        ReadBookIntent.TextActionExternalDict(
+                                            text = effect.text,
+                                            gravity = effect.geometry?.gravity,
+                                            height = effect.geometry?.height,
+                                            width = effect.geometry?.width,
+                                        )
+                                    )
+                                }
+                            }
                             ReadBookEffect.OpenReadAloudPlayer -> {
                                 io.novelia.app.ui.book.readaloud.ReadAloudPlayerOverlayBus.request()
                             }
@@ -371,8 +403,10 @@ fun ReadBookRouteScreen(
 
     // ── System UI sync ────────────────────────────────────────────────
 
-    LaunchedEffect(state.menuVisible) {
-        host.upSystemUiVisibility(host.isInMultiWindowModeCompat, !state.menuVisible)
+    LaunchedEffect(isTopRoute, state.menuVisible) {
+        if (isTopRoute) {
+            host.upSystemUiVisibility(host.isInMultiWindowModeCompat, !state.menuVisible)
+        }
     }
 
     // ── Search result collection (from Navigation3 search route) ──────

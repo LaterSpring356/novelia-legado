@@ -104,6 +104,20 @@ fun MainNavigationSettingsSection(
         ThemeConfig.navIconRank,
         ThemeConfig.navIconForum,
         ThemeConfig.navIconMy,
+        ThemeConfig.navIconHomeSelected,
+        ThemeConfig.navIconBookshelfSelected,
+        ThemeConfig.navIconExploreSelected,
+        ThemeConfig.navIconMySelected,
+        ThemeConfig.navIconHomeNight,
+        ThemeConfig.navIconBookshelfNight,
+        ThemeConfig.navIconExploreNight,
+        ThemeConfig.navIconRankNight,
+        ThemeConfig.navIconForumNight,
+        ThemeConfig.navIconMyNight,
+        ThemeConfig.navIconHomeNightSelected,
+        ThemeConfig.navIconBookshelfNightSelected,
+        ThemeConfig.navIconExploreNightSelected,
+        ThemeConfig.navIconMyNightSelected,
     ).count { it.isNotEmpty() }
 
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {

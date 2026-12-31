@@ -103,6 +103,11 @@ object ReadTtsConfig {
         false
     )
 
+    var readAloudLoudnessBalance by prefDelegate(
+        PreferKey.readAloudLoudnessBalance,
+        false
+    )
+
     var contentSelectSpeakMod by prefDelegate(
         PreferKey.contentSelectSpeakMod,
         0

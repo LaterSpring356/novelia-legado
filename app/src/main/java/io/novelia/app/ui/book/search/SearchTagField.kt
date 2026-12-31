@@ -52,6 +52,7 @@ fun SearchTagField(
     onClearAll: () -> Unit,
     placeholder: String,
     modifier: Modifier = Modifier,
+    autoFocus: Boolean = false,
 ) {
     Surface(
         modifier = modifier.fillMaxWidth(),
@@ -97,6 +98,7 @@ fun SearchTagField(
                     query.isBlank() && selectedTags.isEmpty()
                 },
                 modifier = Modifier.weight(1f),
+                autoFocus = autoFocus,
             )
 
             if (query.isNotEmpty() || selectedTags.isNotEmpty()) {
@@ -171,10 +173,17 @@ private fun TagFieldInput(
     onSearch: (String) -> Unit,
     placeholder: String?,
     modifier: Modifier = Modifier,
+    autoFocus: Boolean = false,
 ) {
     val textFieldState = rememberTextFieldState(initialText = query)
     val focusRequester = remember { FocusRequester() }
     val latestOnQueryChange = rememberUpdatedState(onQueryChange)
+
+    LaunchedEffect(autoFocus) {
+        if (autoFocus) {
+            focusRequester.requestFocus()
+        }
+    }
 
     LaunchedEffect(query) {
         if (query != textFieldState.text.toString()) {

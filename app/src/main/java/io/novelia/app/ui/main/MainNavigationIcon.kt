@@ -8,6 +8,7 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import io.novelia.app.ui.widget.components.icon.AppIcon
 import io.novelia.app.ui.widget.components.icon.AppIcons
+import io.novelia.app.ui.theme.LegadoTheme
 
 /**
  * 底部导航图标。悬浮底栏由 MainActivity 在 NavDisplay 之外绘制，故此函数从 MainScreen 移出为
@@ -20,7 +21,10 @@ internal fun NavigationIcon(
     modifier: Modifier = Modifier,
     tint: Color = Color.Unspecified,
 ) {
-    val customIconPath = destination.customIconPath
+    val customIconPath = destination.resolvedIconPath(
+        selected = selected,
+        dark = LegadoTheme.isDark,
+    )
     if (customIconPath.isNotEmpty()) {
         AsyncImage(
             model = customIconPath,

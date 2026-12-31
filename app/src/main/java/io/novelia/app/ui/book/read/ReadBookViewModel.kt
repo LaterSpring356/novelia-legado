@@ -94,6 +94,9 @@ import io.novelia.app.model.translation.TranslationManager
 import io.novelia.app.model.webBook.NoveliaWebBook
 import io.novelia.app.service.BaseReadAloudService
 import io.novelia.app.ui.book.searchContent.SearchResult
+import io.novelia.app.ui.dict.ColorDictApp
+import io.novelia.app.ui.dict.ColorDictGeometry
+import io.novelia.app.ui.dict.ColorDictProtocol
 import io.novelia.app.ui.config.otherConfig.OtherConfig
 import io.novelia.app.ui.config.readConfig.ReadConfig
 import io.novelia.app.ui.config.themeConfig.ThemeConfig
@@ -192,6 +195,27 @@ class ReadBookViewModel(
     private suspend fun emitEffectWhenSubscribed(effect: ReadBookEffect) {
         _effects.subscriptionCount.first { it > 0 }
         _effects.emit(effect)
+    }
+
+    /** 查询支持 ColorDict/GoldenDict 协议的已安装辞典应用，更新状态并返回。 */
+    private suspend fun loadExternalDictApps(): List<ColorDictApp> {
+        _uiState.update { it.copy(externalDictLoading = true) }
+        val apps = withContext(IO) {
+            ColorDictProtocol.queryApps(getApplication(), loadIcons = true)
+        }
+        _uiState.update {
+            it.copy(externalDictApps = apps.toImmutableList(), externalDictLoading = false)
+        }
+        return apps
+    }
+
+    private fun externalDictGeometry(
+        gravity: Int?,
+        height: Int?,
+        width: Int?,
+    ): ColorDictGeometry? {
+        if (gravity == null || height == null || width == null) return null
+        return ColorDictGeometry(gravity = gravity, height = height, width = width)
     }
 
     private fun closeReadMenu() {
@@ -1090,6 +1114,12 @@ class ReadBookViewModel(
                 viewModelScope.launch { readAloudSettingsRepository.setStreamReadAloudAudio(intent.value) }
                 if (intent.value) postEvent(EventBus.MEDIA_BUTTON, false)
             }
+            is ReadBookIntent.SetReadAloudLoudnessBalance -> {
+                viewModelScope.launch {
+                    readAloudSettingsRepository.setReadAloudLoudnessBalance(intent.value)
+                }
+                _uiState.update { it.copy(readAloudLoudnessBalance = intent.value) }
+            }
             is ReadBookIntent.ReadAloudPrevParagraph -> ReadAloud.prevParagraph(context)
             is ReadBookIntent.ReadAloudTogglePause -> _effects.tryEmit(ReadBookEffect.ToggleReadAloud)
             is ReadBookIntent.ReadAloudStop -> {
@@ -1348,6 +1378,68 @@ class ReadBookViewModel(
 
             is ReadBookIntent.TextActionDict -> {
                 _uiState.update { it.copy(activeSheet = ReadBookSheet.Dict(intent.text)) }
+            }
+
+            is ReadBookIntent.TextActionExternalDict -> {
+                _uiState.update {
+                    it.copy(
+                        activeSheet = ReadBookSheet.ExternalDict(
+                            word = intent.text,
+                            gravity = intent.gravity,
+                            height = intent.height,
+                            width = intent.width,
+                        )
+                    )
+                }
+            }
+
+            is ReadBookIntent.LoadExternalDictApps -> viewModelScope.launch {
+                loadExternalDictApps()
+            }
+
+            is ReadBookIntent.RequestExternalDict -> viewModelScope.launch {
+                val apps = loadExternalDictApps()
+                // 仅「自动」时取第一个可用应用；指定了具体组件但已失效时回退到列表
+                val target = if (ReadConfig.externalDictDirectLaunch) {
+                    val defaultApp = ReadConfig.externalDictApp
+                    if (defaultApp.isBlank()) {
+                        apps.firstOrNull()
+                    } else {
+                        apps.firstOrNull { it.componentKey == defaultApp }
+                    }
+                } else {
+                    null
+                }
+                if (target != null) {
+                    _effects.emit(
+                        ReadBookEffect.LaunchExternalDict(
+                            app = target,
+                            text = intent.text,
+                            geometry = externalDictGeometry(intent.gravity, intent.height, intent.width),
+                        )
+                    )
+                } else {
+                    _uiState.update {
+                        it.copy(
+                            activeSheet = ReadBookSheet.ExternalDict(
+                                word = intent.text,
+                                gravity = intent.gravity,
+                                height = intent.height,
+                                width = intent.width,
+                            )
+                        )
+                    }
+                }
+            }
+
+            is ReadBookIntent.SelectExternalDictApp -> viewModelScope.launch {
+                _effects.emit(
+                    ReadBookEffect.LaunchExternalDict(
+                        app = intent.app,
+                        text = intent.text,
+                        geometry = externalDictGeometry(intent.gravity, intent.height, intent.width),
+                    )
+                )
             }
 
             is ReadBookIntent.ApplySimulatedReading -> {
@@ -2109,6 +2201,7 @@ class ReadBookViewModel(
                         readAloudByPage = prefs.readAloudByPage,
                         readAloudSystemMediaCompat = prefs.systemMediaControlCompatibilityChange,
                         readAloudStreamAudio = prefs.streamReadAloudAudio,
+                        readAloudLoudnessBalance = prefs.readAloudLoudnessBalance,
                         readAloudTtsFollowSys = prefs.ttsFollowSys,
                         readAloudTtsSpeechRate = prefs.ttsSpeechRate,
                         readAloudMaxPlaybackSpeed = ReadAloud.maxPlaybackSpeed,
@@ -3866,6 +3959,18 @@ class ReadBookViewModel(
                 ReadConfig.textSelectMenuFilter = update.value
                 viewModelScope.launch {
                     readSettingsRepository.setTextSelectMenuFilter(update.value)
+                }
+            }
+            is ConfigUpdate.ExternalDictDirectLaunch -> {
+                ReadConfig.externalDictDirectLaunch = update.value
+                viewModelScope.launch {
+                    readSettingsRepository.setExternalDictDirectLaunch(update.value)
+                }
+            }
+            is ConfigUpdate.ExternalDictApp -> {
+                ReadConfig.externalDictApp = update.value
+                viewModelScope.launch {
+                    readSettingsRepository.setExternalDictApp(update.value)
                 }
             }
             is ConfigUpdate.ShowReadTitleAddition -> {

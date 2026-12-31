@@ -14,6 +14,8 @@ import io.novelia.app.model.TtsReadLanguage
 import io.novelia.app.domain.model.readaloud.ReadAloudSpeedLimit
 import io.novelia.app.domain.novelia.NoveliaContentKind
 import io.novelia.app.ui.book.searchContent.SearchResult
+import io.novelia.app.ui.dict.ColorDictApp
+import io.novelia.app.ui.dict.ColorDictGeometry
 import io.novelia.app.ui.widget.components.importComponents.BaseImportUiState
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.ImmutableMap
@@ -187,6 +189,9 @@ data class ReadBookUiState(
     val activeDialog: ReadBookDialog? = null,
     val cacheRangePreview: CacheRangePreview? = null,
     val cacheDownloadTask: CacheDownloadTaskUiState = CacheDownloadTaskUiState(),
+    /** 支持 ColorDict/GoldenDict 协议的已安装辞典应用（ViewModel 查询）。 */
+    val externalDictApps: ImmutableList<ColorDictApp> = persistentListOf(),
+    val externalDictLoading: Boolean = false,
     // Menu state (for overflow menu)
     val isLocalTxt: Boolean = false,
     val isEpub: Boolean = false,
@@ -224,6 +229,7 @@ data class ReadBookUiState(
     val readAloudByPage: Boolean = false,
     val readAloudSystemMediaCompat: Boolean = true,
     val readAloudStreamAudio: Boolean = false,
+    val readAloudLoudnessBalance: Boolean = false,
     val readAloudTtsFollowSys: Boolean = false,
     val readAloudTtsSpeechRate: Int = 10,
     val readAloudMaxPlaybackSpeed: Float = ReadAloudSpeedLimit.SYSTEM_TTS_MAX,
@@ -239,6 +245,10 @@ data class ReadBookUiState(
 ) {
     val menuVisible: Boolean
         get() = menuState.visible
+
+    /** 仅在线 TTS（HttpReadAloudService / ExoPlayer 链）支持播放端响度平衡。 */
+    val supportsReadAloudLoudnessBalance: Boolean
+        get() = selectedTtsEngine?.toLongOrNull() != null
 }
 
 internal fun ReadBookUiState.canRetranslateCurrentChapter(): Boolean {
@@ -545,6 +555,29 @@ sealed interface ReadBookIntent {
     data class TextActionReplace(val text: String) : ReadBookIntent
     data class TextActionSearchContent(val text: String) : ReadBookIntent
     data class TextActionDict(val text: String) : ReadBookIntent
+    data class TextActionExternalDict(
+        val text: String,
+        val gravity: Int? = null,
+        val height: Int? = null,
+        val width: Int? = null,
+    ) : ReadBookIntent
+    /** 加载支持 ColorDict/GoldenDict 协议的已安装辞典应用。 */
+    data object LoadExternalDictApps : ReadBookIntent
+    /** 按设置直达默认辞典，否则弹出应用列表。 */
+    data class RequestExternalDict(
+        val text: String,
+        val gravity: Int? = null,
+        val height: Int? = null,
+        val width: Int? = null,
+    ) : ReadBookIntent
+    /** 用户在应用列表中点选了一个辞典应用。 */
+    data class SelectExternalDictApp(
+        val app: ColorDictApp,
+        val text: String,
+        val gravity: Int? = null,
+        val height: Int? = null,
+        val width: Int? = null,
+    ) : ReadBookIntent
 
     /** Compose 渲染器（C3）下滑手势：页范围由窗口提供，不读 View 排版态 curTextChapter。 */
     data class ToggleBookmarkAt(
@@ -608,6 +641,7 @@ sealed interface ReadBookIntent {
     data class SetReadAloudByPage(val value: Boolean) : ReadBookIntent
     data class SetReadAloudSystemMediaCompat(val value: Boolean) : ReadBookIntent
     data class SetReadAloudStreamAudio(val value: Boolean) : ReadBookIntent
+    data class SetReadAloudLoudnessBalance(val value: Boolean) : ReadBookIntent
     data object ReadAloudPrevParagraph : ReadBookIntent
     data object ReadAloudTogglePause : ReadBookIntent
     data object ReadAloudStop : ReadBookIntent
@@ -725,6 +759,13 @@ sealed interface ReadBookEffect {
     data class TextActionSpeak(val text: String) : ReadBookEffect
     data class TextActionReplace(val text: String, val bookName: String?) : ReadBookEffect
 
+    // 应用辞典：由 Route/Activity 构造并启动外部辞典 Intent
+    data class LaunchExternalDict(
+        val app: ColorDictApp,
+        val text: String,
+        val geometry: ColorDictGeometry?,
+    ) : ReadBookEffect
+
     // Screen / selection
     data object UpScreenTimeOut : ReadBookEffect
     data class UpTextSelectAble(val enabled: Boolean) : ReadBookEffect
@@ -808,6 +849,12 @@ sealed interface ReadBookSheet {
     data object TextSelectMenuFilterConfig : ReadBookSheet
     data object InfoConfig : ReadBookSheet
     data class Dict(val word: String) : ReadBookSheet
+    data class ExternalDict(
+        val word: String,
+        val gravity: Int? = null,
+        val height: Int? = null,
+        val width: Int? = null,
+    ) : ReadBookSheet
     data class Bookmark(
         val bookmark: io.novelia.app.data.entities.Bookmark,
         val editPos: Int = -1,
@@ -1392,6 +1439,12 @@ sealed interface ConfigUpdate {
         override val actions = emptySet<ConfigUpdateAction>()
     }
     data class TextSelectMenuFilter(val value: String) : ConfigUpdate {
+        override val actions = emptySet<ConfigUpdateAction>()
+    }
+    data class ExternalDictDirectLaunch(val value: Boolean) : ConfigUpdate {
+        override val actions = emptySet<ConfigUpdateAction>()
+    }
+    data class ExternalDictApp(val value: String) : ConfigUpdate {
         override val actions = emptySet<ConfigUpdateAction>()
     }
     data class ShowReadTitleAddition(val value: Boolean) : ConfigUpdate {

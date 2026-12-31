@@ -138,6 +138,7 @@ import io.novelia.app.ui.main.novelia.bookcard.WenkuBookCard
 import io.novelia.app.ui.theme.ComposeEngine
 import io.novelia.app.ui.theme.LegadoTheme
 import io.novelia.app.ui.theme.ThemeResolver
+import io.novelia.app.ui.main.LocalMainPaneWidthAnimating
 import io.novelia.app.ui.theme.adaptiveContentPaddingBookshelf
 import io.novelia.app.ui.theme.adaptiveHorizontalPadding
 import io.novelia.app.ui.theme.adaptiveHorizontalPaddingTab
@@ -2011,7 +2012,21 @@ fun BookshelfPage(
                 ) { isDragging ->
                     val itemModifier = Modifier
                         .then(
-                            if (reorderEnabled) {
+                            if (isGridMode &&
+                                LocalMainPaneWidthAnimating.current &&
+                                !gridState.isScrollInProgress &&
+                                !reorderableState.isAnyItemDragging
+                            ) {
+                                Modifier.animateItem(
+                                    fadeInSpec = null,
+                                    placementSpec = tween(180, easing = FastOutSlowInEasing),
+                                    fadeOutSpec = null,
+                                )
+                            } else {
+                                Modifier
+                            }
+                        )
+                        .then(                            if (reorderEnabled) {
                                 Modifier.longPressDraggableHandle(
                                     onDragStarted = {
                                         onDragStarted(displayBooks)

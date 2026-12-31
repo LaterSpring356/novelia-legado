@@ -167,6 +167,9 @@ interface BookGroupDao {
     @Delete
     fun delete(vararg bookGroup: BookGroup)
 
+    @Query("DELETE FROM book_groups")
+    fun deleteAll()
+
     @Query("UPDATE book_groups SET cover = NULL WHERE groupId = :groupId")
     fun clearCover(groupId: Long)
 

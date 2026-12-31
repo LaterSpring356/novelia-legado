@@ -49,6 +49,7 @@ import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.outlined.HourglassEmpty
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -100,6 +101,7 @@ import io.novelia.app.ui.widget.components.card.GlassCard
 import io.novelia.app.ui.widget.components.card.NormalCard
 import io.novelia.app.ui.widget.components.image.cover.CoilBookCover
 import io.novelia.app.ui.widget.components.modalBottomSheet.AppModalBottomSheet
+import io.novelia.app.ui.widget.components.progressIndicator.AppCircularProgressIndicator
 import io.novelia.app.ui.widget.components.text.AppText
 import io.novelia.app.ui.widget.components.text.MarkdownBlock
 import kotlinx.coroutines.flow.Flow
@@ -122,6 +124,9 @@ fun AiChatRouteScreen(
         parameters = { parametersOf(readingContext) },
     ),
 ) {
+    LaunchedEffect(readingContext) {
+        viewModel.onIntent(AiChatIntent.SetReadingContext(readingContext))
+    }
     AiChatScreen(
         state = viewModel.uiState.collectAsStateWithLifecycle().value,
         effects = viewModel.effects,
@@ -196,6 +201,12 @@ fun AiChatScreen(
                 is AiChatEffect.ShowMessage -> snackbarHostState.showSnackbar(effect.message)
             }
         }
+    }
+
+    LaunchedEffect(state.pendingNotice?.id) {
+        val notice = state.pendingNotice ?: return@LaunchedEffect
+        snackbarHostState.showSnackbar(notice.message)
+        onIntent(AiChatIntent.AcknowledgeNotice(notice.id))
     }
 
     ModalNavigationDrawer(
@@ -333,10 +344,10 @@ fun AiChatScreen(
                             onCopy = {
                                 clipboardManager.setText(AnnotatedString(message.content))
                             },
-                            onRegenerate = if (message.role == AiMessageRole.ASSISTANT && message.parentMessageId != null) {
+                            onRegenerate = if (!state.isRunActive && message.role == AiMessageRole.ASSISTANT && message.parentMessageId != null) {
                                 { onIntent(AiChatIntent.RegenerateMessage(message.id)) }
                             } else null,
-                            onSwitchBranch = if (message.totalBranches > 1) { direction ->
+                            onSwitchBranch = if (!state.isRunActive && message.totalBranches > 1) { direction ->
                                 val siblings = state.messages.filter {
                                     it.parentMessageId == message.parentMessageId && it.role == message.role
                                 }
@@ -455,10 +466,10 @@ fun AiChatScreen(
                                 PendingToolConfirmationCard(
                                     confirmation = confirmation,
                                     onConfirm = {
-                                        onIntent(AiChatIntent.ConfirmPendingTool)
+                                        onIntent(AiChatIntent.ConfirmPendingTool(confirmation.runId))
                                     },
                                     onReject = {
-                                        onIntent(AiChatIntent.RejectPendingTool)
+                                        onIntent(AiChatIntent.RejectPendingTool(confirmation.runId))
                                     }
                                 )
                             }
@@ -471,14 +482,14 @@ fun AiChatScreen(
                                             if (context.chapterTitle.isNotBlank()) AppText(context.chapterTitle,
                                                 style = LegadoTheme.typography.bodySmall, maxLines = 1)
                                         }
-                                        SmallPlainButton(onClick = { onIntent(AiChatIntent.ClearReadingContext) },
+                                        SmallPlainButton(onClick = { onIntent(AiChatIntent.SetReadingContext(null)) },
                                             text = stringResource(R.string.ai_reading_context_clear))
                                     }
                                 }
                             }
                             ChatInputBar(
                                 value = draft,
-                                isSending = state.isSending,
+                                isSending = state.isRunActive,
                                 reasoningLevel = state.reasoningLevel,
                                 onValueChange = { draft = it },
                                 onSend = {
@@ -486,7 +497,7 @@ fun AiChatScreen(
                                     draft = ""
                                     onIntent(AiChatIntent.SendMessage(text))
                                 },
-                                onStop = { onIntent(AiChatIntent.StopGenerating) },
+                                onStop = { state.activeRunId?.let { onIntent(AiChatIntent.StopGenerating(it)) } },
                                 onUpdateReasoningLevel = {
                                     onIntent(AiChatIntent.UpdateReasoningLevel(it))
                                 }
@@ -724,16 +735,42 @@ private fun RecentChatsDrawer(
                             .fillMaxWidth()
                             .padding(horizontal = 12.dp, vertical = 10.dp)
                     ) {
-                        AppText(
-                            text = conversation.title,
-                            style = LegadoTheme.typography.bodyMedium,
-                            maxLines = 2,
-                            color = if (isSelected) {
-                                LegadoTheme.colorScheme.onPrimaryContainer
-                            } else {
-                                LegadoTheme.colorScheme.onSurface
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            AppText(
+                                text = conversation.title,
+                                style = LegadoTheme.typography.bodyMedium,
+                                maxLines = 2,
+                                color = if (isSelected) {
+                                    LegadoTheme.colorScheme.onPrimaryContainer
+                                } else {
+                                    LegadoTheme.colorScheme.onSurface
+                                },
+                                modifier = Modifier.weight(1f),
+                            )
+                            when (conversation.activity) {
+                                AiChatConversationActivity.Generating -> {
+                                    AppCircularProgressIndicator(
+                                        modifier = Modifier.size(14.dp),
+                                        strokeWidth = 2.dp,
+                                    )
+                                }
+                                AiChatConversationActivity.AwaitingConfirmation -> {
+                                    Icon(
+                                        imageVector = Icons.Outlined.HourglassEmpty,
+                                        contentDescription = stringResource(
+                                            R.string.ai_awaiting_confirmation
+                                        ),
+                                        tint = LegadoTheme.colorScheme.tertiary,
+                                        modifier = Modifier.size(14.dp),
+                                    )
+                                }
+                                AiChatConversationActivity.Idle -> Unit
                             }
-                        )
+                        }
                         Spacer(modifier = Modifier.height(2.dp))
                         AppText(
                             text = formatRelativeTime(conversation.updatedAt),

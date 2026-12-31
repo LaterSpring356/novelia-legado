@@ -8,6 +8,7 @@ import io.novelia.app.domain.gateway.AiStreamEvent
 import io.novelia.app.domain.gateway.AiMemoryGateway
 import io.novelia.app.domain.gateway.AiTextGateway
 import io.novelia.app.domain.gateway.AiToolGateway
+import io.novelia.app.domain.model.AiChatPromptMessage
 import io.novelia.app.domain.model.AiGenerateRequest
 import io.novelia.app.domain.model.AiMessage
 import io.novelia.app.domain.model.AiMessagePart
@@ -19,7 +20,6 @@ import io.novelia.app.domain.model.AiToolApprovalState
 import io.novelia.app.domain.model.AiToolCall
 import io.novelia.app.domain.model.toolParts
 import io.novelia.app.ui.ai.chat.AiChatBookResultUi
-import io.novelia.app.ui.ai.chat.AiChatMessageUi
 import io.novelia.app.utils.GSON
 
 /**
@@ -36,7 +36,7 @@ class AiChatGenerationUseCase(
 
     suspend fun buildRequest(
         userContent: String,
-        history: List<AiChatMessageUi>,
+        history: List<AiChatPromptMessage>,
         reasoningLevel: AiReasoningLevel,
         conversationId: String? = null,
         readingContext: AiReadingContext? = null,
@@ -129,7 +129,8 @@ class AiChatGenerationUseCase(
     suspend fun generateTitle(
         userContent: String,
         assistantContent: String,
-        reasoningLevel: AiReasoningLevel
+        reasoningLevel: AiReasoningLevel,
+        conversationId: String? = null,
     ): String {
         val preset = aiProfileGateway.getTaskPreset(AiTaskType.CHAT)
             ?: error("No AI model configured")
@@ -151,7 +152,7 @@ class AiChatGenerationUseCase(
 
     private suspend fun buildRequestMessages(
         newContent: String,
-        history: List<AiChatMessageUi>,
+        history: List<AiChatPromptMessage>,
         basePrompt: String,
         conversationId: String? = null,
         readingContext: AiReadingContext? = null,
@@ -175,7 +176,7 @@ class AiChatGenerationUseCase(
      * are never split — if a tool_result would be kept without its tool_call,
      * the message is dropped.
      */
-    private fun List<AiChatMessageUi>.trimForRequest(maxMessages: Int): List<AiChatMessageUi> {
+    private fun List<AiChatPromptMessage>.trimForRequest(maxMessages: Int): List<AiChatPromptMessage> {
         if (size <= maxMessages) return this
         val trimmed = takeLast(maxMessages)
         // Find the first message where all Tool parts with output have their
@@ -190,7 +191,7 @@ class AiChatGenerationUseCase(
         return if (firstSafe > 0) trimmed.drop(firstSafe) else trimmed
     }
 
-    private fun AiChatMessageUi.toRequestMessages(): List<AiMessage> {
+    private fun AiChatPromptMessage.toRequestMessages(): List<AiMessage> {
         val tools = parts.toolParts()
         val toolCalls = tools.filter {
             it.output.isNotBlank() || it.approvalState == AiToolApprovalState.AUTO
@@ -243,9 +244,12 @@ class AiChatGenerationUseCase(
 class ToolTraceBuilder {
     private val calls = linkedMapOf<String, ToolCallTrace>()
     private val indexKeys = mutableMapOf<Int, String>()
+    private var cachedParts: List<AiMessagePart>? = null
+    private var cachedBookResults: List<AiMessagePart.BookResult>? = null
 
     fun beginResponse() {
         indexKeys.clear()
+        invalidateCache()
     }
 
     fun append(event: AiStreamEvent.ToolCallDelta): String {
@@ -265,11 +269,13 @@ class ToolTraceBuilder {
         event.name?.takeIf { it.isNotBlank() }?.let { call.name = it }
         event.argumentsDelta?.takeIf { it.isNotEmpty() }?.let { call.arguments.append(it) }
         if (call.rawType.isBlank()) call.rawType = event.rawType
+        invalidateCache()
         return toString()
     }
 
     fun appendResult(id: String, result: String): String {
         calls[id]?.result = result
+        invalidateCache()
         return toString()
     }
 
@@ -285,6 +291,7 @@ class ToolTraceBuilder {
     }
 
     fun toParts(): List<AiMessagePart> {
+        cachedParts?.let { return it }
         val parts = mutableListOf<AiMessagePart>()
         calls.values.forEach { call ->
             val name = call.name.takeIf { it.isNotBlank() } ?: return@forEach
@@ -301,10 +308,11 @@ class ToolTraceBuilder {
                 }
             )
         }
-        return parts
+        return parts.toList().also { cachedParts = it }
     }
 
     fun bookResults(): List<AiMessagePart.BookResult> {
+        cachedBookResults?.let { return it }
         val books = linkedMapOf<String, AiMessagePart.BookResult>()
         calls.values.mapNotNull { it.result }.forEach { result ->
             val root = runCatching {
@@ -319,7 +327,12 @@ class ToolTraceBuilder {
                 books.putIfAbsent(it.bookUrl, it)
             }
         }
-        return books.values.toList()
+        return books.values.toList().also { cachedBookResults = it }
+    }
+
+    private fun invalidateCache() {
+        cachedParts = null
+        cachedBookResults = null
     }
 
     override fun toString(): String {

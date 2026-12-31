@@ -4,6 +4,11 @@ import android.app.SearchManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
+import android.util.DisplayMetrics
+import android.view.Gravity
+import android.view.View
+import android.view.WindowManager
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.clickable
@@ -24,17 +29,22 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import io.novelia.app.R
 import io.novelia.app.data.entities.Book
 import io.novelia.app.feature.reader.core.selection.ReaderSelection
 import io.novelia.app.feature.reader.core.selection.ReaderSelectionMenuAnchor
 import io.novelia.app.ui.book.read.ReadBookIntent
+import io.novelia.app.ui.dict.ColorDictGeometry
+import io.novelia.app.ui.dict.ColorDictProtocol
 import io.novelia.app.ui.theme.LegadoTheme
 import io.novelia.app.utils.isAbsUrl
 import io.novelia.app.utils.sendToClip
@@ -116,8 +126,30 @@ internal fun ComposeTextActionMenu(
     textSelectMenuFilter: String,
 ) {
     val context = LocalContext.current
-    val actions = remember(state.text, book, textSelectMenuFilter) {
-        buildMenuActions(context, state, book, onIntent, onDismiss, textSelectMenuFilter)
+    val view = LocalView.current
+    val externalDictAvailable = remember(context) {
+        ColorDictProtocol.queryApps(context, loadIcons = false).isNotEmpty()
+    }
+    val externalDictGeometry = remember(state.anchor, view) {
+        computeExternalDictGeometry(context, view, state.anchor)
+    }
+    val actions = remember(
+        state.text,
+        book,
+        textSelectMenuFilter,
+        externalDictAvailable,
+        externalDictGeometry,
+    ) {
+        buildMenuActions(
+            context = context,
+            state = state,
+            book = book,
+            onIntent = onIntent,
+            onDismiss = onDismiss,
+            textSelectMenuFilter = textSelectMenuFilter,
+            externalDictAvailable = externalDictAvailable,
+            externalDictGeometry = externalDictGeometry,
+        )
     }
     var showAllActions by remember(state.text, expandTextMenu) { mutableStateOf(expandTextMenu) }
     val visibleActions = visibleMenuActions(
@@ -176,6 +208,45 @@ internal fun visibleMenuActions(
     else -> actions.take(TextActionMenuCollapsedCount) + MenuAction(moreTitle, onMore)
 }
 
+private fun computeExternalDictGeometry(
+    context: Context,
+    view: View,
+    anchor: ReaderSelectionMenuAnchor,
+): ColorDictGeometry? {
+    val windowManager = context.getSystemService(WindowManager::class.java) ?: return null
+    val fullWidth: Int
+    val fullHeight: Int
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        val bounds = windowManager.maximumWindowMetrics.bounds
+        fullWidth = bounds.width()
+        fullHeight = bounds.height()
+    } else {
+        val metrics = DisplayMetrics()
+        @Suppress("DEPRECATION")
+        windowManager.defaultDisplay.getRealMetrics(metrics)
+        fullWidth = metrics.widthPixels
+        fullHeight = metrics.heightPixels
+    }
+    val insets = ViewCompat.getRootWindowInsets(view)
+        ?.getInsets(WindowInsetsCompat.Type.systemBars())
+    val insetLeft = insets?.left ?: 0
+    val insetTop = insets?.top ?: 0
+    val insetRight = insets?.right ?: 0
+    val insetBottom = insets?.bottom ?: 0
+    val usableWidth = fullWidth - insetLeft - insetRight
+    val usableHeight = fullHeight - insetTop - insetBottom
+    val wordTop = (anchor.startTopY.toInt() - insetTop).coerceIn(0, usableHeight)
+    val wordBottom = (anchor.endBottomY.toInt() - insetTop).coerceIn(wordTop, usableHeight)
+    return ColorDictProtocol.computeGeometry(
+        usableWidth = usableWidth,
+        usableHeight = usableHeight,
+        wordTop = wordTop,
+        wordBottom = wordBottom,
+        topGravity = Gravity.TOP,
+        bottomGravity = Gravity.BOTTOM,
+    )
+}
+
 internal fun buildMenuActions(
     context: Context,
     state: ComposeSelectionMenuState,
@@ -183,6 +254,8 @@ internal fun buildMenuActions(
     onIntent: (ReadBookIntent) -> Unit,
     onDismiss: () -> Unit,
     textSelectMenuFilter: String = "",
+    externalDictAvailable: Boolean = false,
+    externalDictGeometry: ColorDictGeometry? = null,
 ): List<MenuAction> {
     val text = state.text
     fun action(
@@ -190,10 +263,10 @@ internal fun buildMenuActions(
         onLongClick: (() -> Unit)? = null,
         run: () -> Unit,
     ) = MenuAction(title, { run(); onDismiss() }, onLongClick)
-    val fixed = listOf(
-        action(context.getString(R.string.replace)) { onIntent(ReadBookIntent.TextActionReplace(text)) },
-        action(context.getString(android.R.string.copy)) { context.sendToClip(text) },
-        action(context.getString(R.string.bookmark)) {
+    val fixed = buildList {
+        add(action(context.getString(R.string.replace)) { onIntent(ReadBookIntent.TextActionReplace(text)) })
+        add(action(context.getString(android.R.string.copy)) { context.sendToClip(text) })
+        add(action(context.getString(R.string.bookmark)) {
             // 对照 View TextPage.createBookmark：bookText 存选中文字（getSelectedText），
             // chapterPos 用选区起点（View 由 TextPos 行列换算，Compose 选区原生携带章内位置）
             onIntent(
@@ -206,8 +279,8 @@ internal fun buildMenuActions(
                     }
                 )
             )
-        },
-        action(
+        })
+        add(action(
             context.getString(R.string.read_aloud),
             onLongClick = {
                 // 对照 View 菜单长按：切换「朗读选中 / 从选处连续读」模式；
@@ -218,13 +291,25 @@ internal fun buildMenuActions(
             // mod-1：从选处连续朗读——选区起点（引擎空间）即本章起播游标；
             // mod-0：只读选中文字
             onIntent(ReadBookIntent.TextActionAloud(text, chapterPos = state.selection.anchor))
-        },
-        action(context.getString(R.string.dict)) { onIntent(ReadBookIntent.TextActionDict(text)) },
-        action(context.getString(R.string.edit)) { onIntent(ReadBookIntent.OpenContentEdit) },
-        action(context.getString(R.string.search_content)) {
+        })
+        add(action(context.getString(R.string.dict)) { onIntent(ReadBookIntent.TextActionDict(text)) })
+        if (externalDictAvailable) {
+            add(action(context.getString(R.string.external_dict)) {
+                onIntent(
+                    ReadBookIntent.RequestExternalDict(
+                        text = text,
+                        gravity = externalDictGeometry?.gravity,
+                        height = externalDictGeometry?.height,
+                        width = externalDictGeometry?.width,
+                    )
+                )
+            })
+        }
+        add(action(context.getString(R.string.edit)) { onIntent(ReadBookIntent.OpenContentEdit) })
+        add(action(context.getString(R.string.search_content)) {
             onIntent(ReadBookIntent.TextActionSearchContent(text))
-        },
-        action(context.getString(R.string.browser)) {
+        })
+        add(action(context.getString(R.string.browser)) {
             runCatching {
                 val intent = if (text.isAbsUrl()) {
                     Intent(Intent.ACTION_VIEW).apply { data = Uri.parse(text) }
@@ -235,9 +320,9 @@ internal fun buildMenuActions(
                 }
                 context.startActivity(intent)
             }.onFailure { context.toastOnUi(it.localizedMessage ?: "ERROR") }
-        },
-        action(context.getString(R.string.share)) { context.share(text) },
-    )
+        })
+        add(action(context.getString(R.string.share)) { context.share(text) })
+    }
     val dynamic = runCatching {
         val probe = Intent(Intent.ACTION_PROCESS_TEXT).setType("text/plain")
         val filterSet = textSelectMenuFilter.split(",").filter { it.isNotEmpty() }.toSet()

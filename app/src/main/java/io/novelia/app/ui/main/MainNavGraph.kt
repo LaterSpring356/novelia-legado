@@ -29,7 +29,6 @@ import androidx.navigation3.ui.LocalNavAnimatedContentScope
 import androidx.navigation3.ui.NavDisplay
 import io.novelia.app.data.appDb
 import io.novelia.app.data.repository.pickPreferredRecentBook
-import io.novelia.app.help.config.AppConfig
 import io.novelia.app.ui.about.AboutEffect
 import io.novelia.app.ui.about.AboutScreen
 import io.novelia.app.ui.about.AboutViewModel
@@ -100,7 +99,6 @@ import io.novelia.app.utils.SelectImageContract
 import io.novelia.app.utils.launch
 import io.novelia.app.utils.startActivityForBook
 import io.novelia.app.utils.toastOnUi
-import io.novelia.app.utils.toggleSystemBar
 import io.novelia.app.utils.openUrl
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers.IO
@@ -126,6 +124,7 @@ import io.novelia.app.ui.main.novelia.rank.NoveliaRankViewModel
 fun MainActivity.mainEntryProvider(
     backStack: MutableList<NavKey>,
     useRail: Boolean,
+    panesEnabled: Boolean,
     onNavigationRailWidthChanged: (androidx.compose.ui.unit.Dp) -> Unit,
     sharedTransitionScope: SharedTransitionScope,
     mainViewModel: MainViewModel,
@@ -508,12 +507,16 @@ fun MainActivity.mainEntryProvider(
         val readerSessionViewModel = koinViewModel<ReaderSessionViewModel>(
             key = "ReaderSession:${route.bookUrl ?: "last-read"}"
         )
+        lateinit var controllerRef: ReadBookController
         val controller = remember(readBookViewModel, readerSessionViewModel) {
             ReadBookController(
                 this@mainEntryProvider,
                 readBookViewModel,
                 readerSessionViewModel,
-            )
+                canControlSystemBars = {
+                    activeReadBookInputHandler === controllerRef
+                },
+            ).also { controllerRef = it }
         }
         val navBackStack by navRouteTracker.backStack.collectAsStateWithLifecycle()
         val currentRoute = navBackStack.lastOrNull()
@@ -578,6 +581,7 @@ fun MainActivity.mainEntryProvider(
             readerSessionViewModel = readerSessionViewModel,
             host = controller,
             controller = controller,
+            isTopRoute = currentRoute == route,
             onEffectsReady = { effectsReady.complete(Unit) },
             onOpenAiChat = { context ->
                 onNavigateToRoute(MainRouteAiChat(context.bookUrl, context.bookName, context.bookAuthor,
@@ -650,12 +654,10 @@ fun MainActivity.mainEntryProvider(
         )
 
         DisposableEffect(controller, lifecycleOwner, route) {
-            activeReadBookInputHandler = controller
+            registerReadBookHost(route, controller)
             onOpenActiveReadAloudControls = {
                 readBookViewModel.onIntent(ReadBookIntent.ReadAloudAction)
             }
-            activeReadBookRoute = route
-            MainActivity.hasActiveReadBookRoute = true
             controller.onClose = { onNavigateBack() }
             controller.onStartContentLoadFinish = {
                 if (!readAloudEntryHandled.value && (route.readAloud || route.showReadAloudControls)) {
@@ -682,16 +684,12 @@ fun MainActivity.mainEntryProvider(
                 pauseReader()
                 readBookViewModel.onIntent(ReadBookIntent.OnDispose)
                 lifecycleOwner.lifecycle.removeObserver(lifecycleObserver)
-                if (activeReadBookInputHandler === controller) {
-                    activeReadBookInputHandler = null
+                unregisterReadBookHost(route, controller)
+                if (activeReadBookInputHandler == null) {
                     onOpenActiveReadAloudControls = null
                 }
-                if (activeReadBookRoute == route) {
-                    activeReadBookRoute = null
-                }
-                MainActivity.hasActiveReadBookRoute = false
                 controller.clearTts()
-                this@mainEntryProvider.toggleSystemBar(AppConfig.showStatusBar)
+                setupSystemBar()
             }
         }
 
@@ -752,17 +750,30 @@ fun MainActivity.mainEntryProvider(
         }
     }
 
-    entry<MainRouteSearch> { route ->
+    entry<MainRouteSearch>(
+        metadata = ListDetailSceneStrategy.listAndDetailPane() +
+            ListDetailSceneStrategy.containerPane() +
+            ListDetailSceneStrategy.dynamicPairKey()
+    ) { route ->
         val searchViewModel = koinViewModel<SearchViewModel>()
 
         LaunchedEffect(route, searchViewModel) {
             searchViewModel.onIntent(SearchIntent.Initialize(route))
         }
 
+        val searchIsTop = backStack.lastOrNull() == route
+        val searchOpenedInSplitPane =
+            panesEnabled && backStack.size >= 2 && searchIsTop
         SearchScreen(
             viewModel = searchViewModel,
+            autoFocusEnabled = searchIsTop,
+            autoFocusDelayMillis = if (searchOpenedInSplitPane) {
+                PANE_EXPAND_DURATION_MILLIS + 40L
+            } else {
+                0L
+            },
             onBack = {
-                onNavigateBack()
+                if (route in backStack) onNavigateBack()
             },
             onNavigateToTagDict = { initialTab ->
                 onNavigateToRoute(MainRouteSettingsTagDict(initialTab = initialTab))

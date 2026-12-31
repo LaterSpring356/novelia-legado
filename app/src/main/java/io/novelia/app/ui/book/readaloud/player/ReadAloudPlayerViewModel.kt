@@ -95,6 +95,7 @@ class ReadAloudPlayerViewModel(private val coordinator: ReadAloudPlayerCoordinat
                     wakeLock = prefs.readAloudWakeLock,
                     mediaControl = prefs.systemMediaControlCompatibilityChange,
                     mediaButtonPerNext = prefs.mediaButtonPerNext,
+                    readAloudLoudnessBalance = prefs.readAloudLoudnessBalance,
                     selectedEngine = selectedEngine,
                     configuredEngine = configuredEngine(it.engineSlot, it.perBookEngine),
                 )
@@ -181,6 +182,9 @@ class ReadAloudPlayerViewModel(private val coordinator: ReadAloudPlayerCoordinat
                 ReadAloud.upReadAloudClass()
             }
             is ReadAloudPlayerIntent.MediaButtonPerNext -> launchAction { coordinator.settings.setMediaButtonPerNext(intent.value) }
+            is ReadAloudPlayerIntent.LoudnessBalance -> launchAction {
+                coordinator.settings.setReadAloudLoudnessBalance(intent.value)
+            }
             ReadAloudPlayerIntent.OpenCache -> _effects.tryEmit(ReadAloudPlayerEffect.OpenCache)
             ReadAloudPlayerIntent.OpenVoiceEffect -> _effects.tryEmit(ReadAloudPlayerEffect.OpenVoiceEffect)
             ReadAloudPlayerIntent.OpenCastHub -> _effects.tryEmit(ReadAloudPlayerEffect.OpenCastHub)

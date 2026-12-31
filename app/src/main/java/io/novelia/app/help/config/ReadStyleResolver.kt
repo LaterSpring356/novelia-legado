@@ -153,12 +153,13 @@ object ReadStyleResolver {
  * 统一解析当前阅读配色模式（上游 9355ddbde1）：
  * 夜间优先于电纸书，确保电纸书模式下切换深色/夜间主题时阅读正文能跟随亮暗切换。
  */
+@Suppress("UNUSED_PARAMETER")
 internal fun resolveReadStyleMode(
     isEInkMode: Boolean,
     isNightTheme: Boolean,
-): ReadStyleResolver.ReadStyleMode = when {
-    isNightTheme -> ReadStyleResolver.ReadStyleMode.Night
-    isEInkMode -> ReadStyleResolver.ReadStyleMode.EInk
-    else -> ReadStyleResolver.ReadStyleMode.Day
+): ReadStyleResolver.ReadStyleMode = if (isNightTheme) {
+    ReadStyleResolver.ReadStyleMode.Night
+} else {
+    ReadStyleResolver.ReadStyleMode.Day
 }
 

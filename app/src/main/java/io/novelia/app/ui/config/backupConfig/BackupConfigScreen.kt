@@ -9,14 +9,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -24,8 +21,13 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.novelia.app.R
+import io.novelia.app.domain.model.RestoreMode
+import io.novelia.app.domain.model.RestorePreview
+import io.novelia.app.help.storage.BackupRestoreCategoryCatalog
 import io.novelia.app.help.storage.ImportOldData
+import io.novelia.app.help.storage.RestoreModeResolver
 import io.novelia.app.lib.permission.Permissions
 import io.novelia.app.lib.permission.PermissionsCompat
 import io.novelia.app.ui.theme.adaptiveContentPadding
@@ -40,8 +42,9 @@ import io.novelia.app.ui.widget.components.settingItem.SwitchSettingItem
 import io.novelia.app.ui.widget.components.topbar.GlassMediumFlexibleTopAppBar
 import io.novelia.app.ui.widget.components.topbar.GlassTopAppBarDefaults
 import io.novelia.app.utils.isContentScheme
+import io.novelia.app.utils.longToastOnUi
+import io.novelia.app.utils.toastOnUi
 import io.novelia.app.utils.takePersistablePermissionSafely
-import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -51,9 +54,7 @@ fun BackupConfigScreen(
     viewModel: BackupConfigViewModel = koinViewModel()
 ) {
     val context by rememberUpdatedState(LocalContext.current)
-    val scope = rememberCoroutineScope()
     val scrollBehavior = GlassTopAppBarDefaults.defaultScrollBehavior()
-    val snackbarHostState = remember { SnackbarHostState() }
 
     var showBackupIgnoreDialog by remember { mutableStateOf(false) }
     var showConfirmDialog by remember { mutableStateOf(false) }
@@ -65,6 +66,11 @@ fun BackupConfigScreen(
 
     var showLoadingDialog by remember { mutableStateOf(false) }
     var loadingText by remember { mutableStateOf("") }
+    var restorePreview by remember { mutableStateOf<RestorePreview?>(null) }
+    var restoreUri by remember { mutableStateOf<android.net.Uri?>(null) }
+    var selectedRestoreCategories by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var restoreMode by remember { mutableStateOf(RestoreMode.USE_BACKUP) }
+    val restoreResult by viewModel.restoreResult.collectAsStateWithLifecycle()
 
     val selectBackupPathLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocumentTree()
@@ -93,19 +99,15 @@ fun BackupConfigScreen(
             if (path.isNotEmpty()) {
                 startBackup(path, context, viewModel, {
                     showLoadingDialog = false
-                    scope.launch {
-                        snackbarHostState.showSnackbar(context.getString(R.string.backup_success))
-                    }
+                    context.toastOnUi(R.string.backup_success)
                 }, { error ->
                     showLoadingDialog = false
-                    scope.launch {
-                        snackbarHostState.showSnackbar(
-                            context.getString(
-                                R.string.backup_fail,
-                                error
-                            )
+                    context.longToastOnUi(
+                        context.getString(
+                            R.string.backup_fail,
+                            error
                         )
-                    }
+                    )
                 })
             }
         }
@@ -117,21 +119,29 @@ fun BackupConfigScreen(
         uri?.let {
             showLoadingDialog = true
             loadingText = context.getString(R.string.on_restore)
-            viewModel.restore(
+            viewModel.preview(
                 uri = uri,
-                onSuccess = {
+                onSuccess = { preview ->
                     showLoadingDialog = false
-                    scope.launch {
-                        snackbarHostState.showSnackbar(context.getString(R.string.restore_success))
-                    }
+                    restoreUri = uri
+                    restorePreview = preview
+                    restoreMode = RestoreMode.USE_BACKUP
+                    selectedRestoreCategories = RestoreModeResolver.selectDefaultRestoreCategories(
+                        categories = preview.categories,
+                        emptyCategories = preview.emptyCategories,
+                        missingCategories = preview.missingCategories,
+                        invalidCategories = preview.invalidCategories,
+                        ignoredCategories = preview.ignoredCategories,
+                        associatedResourceCategoryIds = BackupRestoreCategoryCatalog.associatedResourceCategoryIds,
+                        resourceDependencies = BackupRestoreCategoryCatalog.resourceDependenciesByCategory,
+                        mode = restoreMode,
+                    )
                 },
                 onError = { error ->
                     showLoadingDialog = false
-                    scope.launch {
-                        snackbarHostState.showSnackbar(
-                            context.getString(R.string.restore_fail_with_error, error)
-                        )
-                    }
+                    context.longToastOnUi(
+                        context.getString(R.string.restore_fail_with_error, error)
+                    )
                 }
             )
         }
@@ -147,11 +157,6 @@ fun BackupConfigScreen(
 
     AppScaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-        snackbarHost = {
-            SnackbarHost(
-                hostState = snackbarHostState
-            )
-        },
         topBar = {
             GlassMediumFlexibleTopAppBar(
                 title = stringResource(R.string.backup_restore),
@@ -182,7 +187,7 @@ fun BackupConfigScreen(
                         title = stringResource(R.string.backup),
                         description = stringResource(R.string.backup_summary),
                         onClick = {
-                            executeBackup(context, viewModel, scope, snackbarHostState, {
+                            executeBackup(context, viewModel, {
                                 showLoadingDialog = false
                             }, { showLoadingDialog = true; loadingText = it })
                         }
@@ -292,6 +297,71 @@ fun BackupConfigScreen(
     )
 
 
+    fun performRestore() {
+        val uri = restoreUri ?: return
+        showLoadingDialog = true
+        loadingText = context.getString(R.string.on_restore)
+        viewModel.restore(
+            uri = uri,
+            selectedCategories = selectedRestoreCategories,
+            mode = restoreMode,
+            onSuccess = { result ->
+                showLoadingDialog = false
+                restorePreview = null
+                restoreUri = null
+                viewModel.onRestoreFinished(result)
+            },
+            onError = { error ->
+                showLoadingDialog = false
+                context.longToastOnUi(
+                    context.getString(R.string.restore_fail_with_error, error)
+                )
+            }
+        )
+    }
+
+    RestorePreviewDialog(
+        show = restorePreview != null,
+        preview = restorePreview,
+        selectedCategories = selectedRestoreCategories,
+        mode = restoreMode,
+        onSelectedCategoriesChange = { selectedRestoreCategories = it },
+        onModeChange = { newMode ->
+            restoreMode = newMode
+            restorePreview?.let { preview ->
+                selectedRestoreCategories = RestoreModeResolver.selectDefaultRestoreCategories(
+                    categories = preview.categories,
+                    emptyCategories = preview.emptyCategories,
+                    missingCategories = preview.missingCategories,
+                    invalidCategories = preview.invalidCategories,
+                    ignoredCategories = preview.ignoredCategories,
+                    associatedResourceCategoryIds = BackupRestoreCategoryCatalog.associatedResourceCategoryIds,
+                    resourceDependencies = BackupRestoreCategoryCatalog.resourceDependenciesByCategory,
+                    mode = newMode,
+                )
+            }
+        },
+        onConfirm = {
+            if (restoreMode == RestoreMode.CLEAR_THEN_RESTORE) {
+                confirmDialogTitle = context.getString(R.string.restore_clear_confirm_title)
+                confirmDialogText = context.getString(R.string.restore_clear_confirm_message)
+                onConfirmAction = { performRestore() }
+                showConfirmDialog = true
+            } else {
+                performRestore()
+            }
+        },
+        onDismiss = {
+            restorePreview = null
+            restoreUri = null
+        },
+    )
+
+    RestoreResultDialog(
+        result = restoreResult,
+        onDismiss = { viewModel.clearRestoreResult() },
+    )
+
     AppAlertDialog(
         show = showLoadingDialog,
         onDismissRequest = { showLoadingDialog = false },
@@ -333,8 +403,6 @@ private fun startBackup(
 private fun executeBackup(
     context: Context,
     viewModel: BackupConfigViewModel,
-    scope: kotlinx.coroutines.CoroutineScope,
-    snackbarHostState: SnackbarHostState,
     hideLoading: () -> Unit,
     showLoading: (String) -> Unit
 ) {
@@ -347,28 +415,20 @@ private fun executeBackup(
             .onGranted {
                 startBackup(backupPath, context, viewModel, {
                     hideLoading()
-                    scope.launch {
-                        snackbarHostState.showSnackbar(context.getString(R.string.backup_success))
-                    }
+                    context.toastOnUi(R.string.backup_success)
                 }, { error ->
                     hideLoading()
-                    scope.launch {
-                        snackbarHostState.showSnackbar(context.getString(R.string.backup_fail, error))
-                    }
+                    context.longToastOnUi(context.getString(R.string.backup_fail, error))
                 })
             }
             .request()
     } else {
         startBackup(backupPath, context, viewModel, {
             hideLoading()
-            scope.launch {
-                snackbarHostState.showSnackbar(context.getString(R.string.backup_success))
-            }
+            context.toastOnUi(R.string.backup_success)
         }, { error ->
             hideLoading()
-            scope.launch {
-                snackbarHostState.showSnackbar(context.getString(R.string.backup_fail, error))
-            }
+            context.longToastOnUi(context.getString(R.string.backup_fail, error))
         })
     }
 }

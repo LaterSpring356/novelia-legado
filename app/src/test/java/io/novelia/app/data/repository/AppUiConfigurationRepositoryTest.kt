@@ -55,4 +55,77 @@ class AppUiConfigurationRepositoryTest {
         runCurrent()
         assertEquals(false, repository.currentConfiguration.isDarkTheme)
     }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun `导航图标日夜字段完整映射到应用外壳配置`() = runTest {
+        val keys = listOf(
+            PreferKey.navIconHome,
+            PreferKey.navIconBookshelf,
+            PreferKey.navIconExplore,
+            PreferKey.navIconRank,
+            PreferKey.navIconForum,
+            PreferKey.navIconRss,
+            PreferKey.navIconMy,
+            PreferKey.navIconHomeSelected,
+            PreferKey.navIconBookshelfSelected,
+            PreferKey.navIconExploreSelected,
+            PreferKey.navIconRssSelected,
+            PreferKey.navIconMySelected,
+            PreferKey.navIconHomeNight,
+            PreferKey.navIconBookshelfNight,
+            PreferKey.navIconExploreNight,
+            PreferKey.navIconRankNight,
+            PreferKey.navIconForumNight,
+            PreferKey.navIconRssNight,
+            PreferKey.navIconMyNight,
+            PreferKey.navIconHomeNightSelected,
+            PreferKey.navIconBookshelfNightSelected,
+            PreferKey.navIconExploreNightSelected,
+            PreferKey.navIconRssNightSelected,
+            PreferKey.navIconMyNightSelected,
+        )
+        val preferences = mutablePreferencesOf(
+            *keys.map { key ->
+                stringPreferencesKey(key) to "path-$key"
+            }.toTypedArray(),
+        )
+        val repository = AppUiConfigurationRepository(
+            MutableStateFlow<Preferences>(preferences),
+            backgroundScope,
+        )
+        runCurrent()
+
+        val shell = repository.currentConfiguration.appShell
+        assertEquals("path-${PreferKey.navIconHome}", shell.navIconHome)
+        assertEquals("path-${PreferKey.navIconBookshelf}", shell.navIconBookshelf)
+        assertEquals("path-${PreferKey.navIconExplore}", shell.navIconExplore)
+        assertEquals("path-${PreferKey.navIconRank}", shell.navIconRank)
+        assertEquals("path-${PreferKey.navIconForum}", shell.navIconForum)
+        assertEquals("path-${PreferKey.navIconRss}", shell.navIconRss)
+        assertEquals("path-${PreferKey.navIconMy}", shell.navIconMy)
+        assertEquals("path-${PreferKey.navIconHomeSelected}", shell.navIconHomeSelected)
+        assertEquals("path-${PreferKey.navIconBookshelfSelected}", shell.navIconBookshelfSelected)
+        assertEquals("path-${PreferKey.navIconExploreSelected}", shell.navIconExploreSelected)
+        assertEquals("path-${PreferKey.navIconRssSelected}", shell.navIconRssSelected)
+        assertEquals("path-${PreferKey.navIconMySelected}", shell.navIconMySelected)
+        assertEquals("path-${PreferKey.navIconHomeNight}", shell.navIconHomeNight)
+        assertEquals("path-${PreferKey.navIconBookshelfNight}", shell.navIconBookshelfNight)
+        assertEquals("path-${PreferKey.navIconExploreNight}", shell.navIconExploreNight)
+        assertEquals("path-${PreferKey.navIconRankNight}", shell.navIconRankNight)
+        assertEquals("path-${PreferKey.navIconForumNight}", shell.navIconForumNight)
+        assertEquals("path-${PreferKey.navIconRssNight}", shell.navIconRssNight)
+        assertEquals("path-${PreferKey.navIconMyNight}", shell.navIconMyNight)
+        assertEquals("path-${PreferKey.navIconHomeNightSelected}", shell.navIconHomeNightSelected)
+        assertEquals(
+            "path-${PreferKey.navIconBookshelfNightSelected}",
+            shell.navIconBookshelfNightSelected,
+        )
+        assertEquals(
+            "path-${PreferKey.navIconExploreNightSelected}",
+            shell.navIconExploreNightSelected,
+        )
+        assertEquals("path-${PreferKey.navIconRssNightSelected}", shell.navIconRssNightSelected)
+        assertEquals("path-${PreferKey.navIconMyNightSelected}", shell.navIconMyNightSelected)
+    }
 }

@@ -29,6 +29,33 @@ object ThemeImportExport {
         .disableHtmlEscaping()
         .create()
 
+    private val navIconSetters: Map<String, (String) -> Unit> = mapOf(
+        "navIconHome" to { ThemeConfig.navIconHome = it },
+        "navIconBookshelf" to { ThemeConfig.navIconBookshelf = it },
+        "navIconExplore" to { ThemeConfig.navIconExplore = it },
+        "navIconRank" to { ThemeConfig.navIconRank = it },
+        "navIconForum" to { ThemeConfig.navIconForum = it },
+        "navIconRss" to { ThemeConfig.navIconRss = it },
+        "navIconMy" to { ThemeConfig.navIconMy = it },
+        "navIconHomeSelected" to { ThemeConfig.navIconHomeSelected = it },
+        "navIconBookshelfSelected" to { ThemeConfig.navIconBookshelfSelected = it },
+        "navIconExploreSelected" to { ThemeConfig.navIconExploreSelected = it },
+        "navIconRssSelected" to { ThemeConfig.navIconRssSelected = it },
+        "navIconMySelected" to { ThemeConfig.navIconMySelected = it },
+        "navIconHomeNight" to { ThemeConfig.navIconHomeNight = it },
+        "navIconBookshelfNight" to { ThemeConfig.navIconBookshelfNight = it },
+        "navIconExploreNight" to { ThemeConfig.navIconExploreNight = it },
+        "navIconRankNight" to { ThemeConfig.navIconRankNight = it },
+        "navIconForumNight" to { ThemeConfig.navIconForumNight = it },
+        "navIconRssNight" to { ThemeConfig.navIconRssNight = it },
+        "navIconMyNight" to { ThemeConfig.navIconMyNight = it },
+        "navIconHomeNightSelected" to { ThemeConfig.navIconHomeNightSelected = it },
+        "navIconBookshelfNightSelected" to { ThemeConfig.navIconBookshelfNightSelected = it },
+        "navIconExploreNightSelected" to { ThemeConfig.navIconExploreNightSelected = it },
+        "navIconRssNightSelected" to { ThemeConfig.navIconRssNightSelected = it },
+        "navIconMyNightSelected" to { ThemeConfig.navIconMyNightSelected = it },
+    )
+
     private val _savedThemes = mutableListOf<SavedTheme>()
     val savedThemes: List<SavedTheme> get() = _savedThemes
 
@@ -210,8 +237,27 @@ object ThemeImportExport {
             navIconHome = ThemeConfig.navIconHome,
             navIconBookshelf = ThemeConfig.navIconBookshelf,
             navIconExplore = ThemeConfig.navIconExplore,
+            navIconRank = ThemeConfig.navIconRank,
+            navIconForum = ThemeConfig.navIconForum,
             navIconRss = ThemeConfig.navIconRss,
             navIconMy = ThemeConfig.navIconMy,
+            navIconHomeSelected = ThemeConfig.navIconHomeSelected,
+            navIconBookshelfSelected = ThemeConfig.navIconBookshelfSelected,
+            navIconExploreSelected = ThemeConfig.navIconExploreSelected,
+            navIconRssSelected = ThemeConfig.navIconRssSelected,
+            navIconMySelected = ThemeConfig.navIconMySelected,
+            navIconHomeNight = ThemeConfig.navIconHomeNight,
+            navIconBookshelfNight = ThemeConfig.navIconBookshelfNight,
+            navIconExploreNight = ThemeConfig.navIconExploreNight,
+            navIconRankNight = ThemeConfig.navIconRankNight,
+            navIconForumNight = ThemeConfig.navIconForumNight,
+            navIconRssNight = ThemeConfig.navIconRssNight,
+            navIconMyNight = ThemeConfig.navIconMyNight,
+            navIconHomeNightSelected = ThemeConfig.navIconHomeNightSelected,
+            navIconBookshelfNightSelected = ThemeConfig.navIconBookshelfNightSelected,
+            navIconExploreNightSelected = ThemeConfig.navIconExploreNightSelected,
+            navIconRssNightSelected = ThemeConfig.navIconRssNightSelected,
+            navIconMyNightSelected = ThemeConfig.navIconMyNightSelected,
 
             // Miuix 设置
             useMiuixMonet = ThemeConfig.useMiuixMonet,
@@ -256,8 +302,27 @@ object ThemeImportExport {
             "navIconHome" to ThemeConfig.navIconHome,
             "navIconBookshelf" to ThemeConfig.navIconBookshelf,
             "navIconExplore" to ThemeConfig.navIconExplore,
+            "navIconRank" to ThemeConfig.navIconRank,
+            "navIconForum" to ThemeConfig.navIconForum,
             "navIconRss" to ThemeConfig.navIconRss,
             "navIconMy" to ThemeConfig.navIconMy,
+            "navIconHomeSelected" to ThemeConfig.navIconHomeSelected,
+            "navIconBookshelfSelected" to ThemeConfig.navIconBookshelfSelected,
+            "navIconExploreSelected" to ThemeConfig.navIconExploreSelected,
+            "navIconRssSelected" to ThemeConfig.navIconRssSelected,
+            "navIconMySelected" to ThemeConfig.navIconMySelected,
+            "navIconHomeNight" to ThemeConfig.navIconHomeNight,
+            "navIconBookshelfNight" to ThemeConfig.navIconBookshelfNight,
+            "navIconExploreNight" to ThemeConfig.navIconExploreNight,
+            "navIconRankNight" to ThemeConfig.navIconRankNight,
+            "navIconForumNight" to ThemeConfig.navIconForumNight,
+            "navIconRssNight" to ThemeConfig.navIconRssNight,
+            "navIconMyNight" to ThemeConfig.navIconMyNight,
+            "navIconHomeNightSelected" to ThemeConfig.navIconHomeNightSelected,
+            "navIconBookshelfNightSelected" to ThemeConfig.navIconBookshelfNightSelected,
+            "navIconExploreNightSelected" to ThemeConfig.navIconExploreNightSelected,
+            "navIconRssNightSelected" to ThemeConfig.navIconRssNightSelected,
+            "navIconMyNightSelected" to ThemeConfig.navIconMyNightSelected,
             "appFontPath" to ThemeConfig.appFontPath
         )
 
@@ -396,8 +461,27 @@ object ThemeImportExport {
         ThemeConfig.navIconHome = data.navIconHome
         ThemeConfig.navIconBookshelf = data.navIconBookshelf
         ThemeConfig.navIconExplore = data.navIconExplore
+        ThemeConfig.navIconRank = data.navIconRank
+        ThemeConfig.navIconForum = data.navIconForum
         ThemeConfig.navIconRss = data.navIconRss
         ThemeConfig.navIconMy = data.navIconMy
+        ThemeConfig.navIconHomeSelected = data.navIconHomeSelected
+        ThemeConfig.navIconBookshelfSelected = data.navIconBookshelfSelected
+        ThemeConfig.navIconExploreSelected = data.navIconExploreSelected
+        ThemeConfig.navIconRssSelected = data.navIconRssSelected
+        ThemeConfig.navIconMySelected = data.navIconMySelected
+        ThemeConfig.navIconHomeNight = data.navIconHomeNight
+        ThemeConfig.navIconBookshelfNight = data.navIconBookshelfNight
+        ThemeConfig.navIconExploreNight = data.navIconExploreNight
+        ThemeConfig.navIconRankNight = data.navIconRankNight
+        ThemeConfig.navIconForumNight = data.navIconForumNight
+        ThemeConfig.navIconRssNight = data.navIconRssNight
+        ThemeConfig.navIconMyNight = data.navIconMyNight
+        ThemeConfig.navIconHomeNightSelected = data.navIconHomeNightSelected
+        ThemeConfig.navIconBookshelfNightSelected = data.navIconBookshelfNightSelected
+        ThemeConfig.navIconExploreNightSelected = data.navIconExploreNightSelected
+        ThemeConfig.navIconRssNightSelected = data.navIconRssNightSelected
+        ThemeConfig.navIconMyNightSelected = data.navIconMyNightSelected
 
         // Miuix 设置
         ThemeConfig.useMiuixMonet = data.useMiuixMonet
@@ -473,14 +557,10 @@ object ThemeImportExport {
                 destFile?.let { file ->
                     FileOutputStream(file).use { it.write(bytes) }
                     val path = file.absolutePath
+                    navIconSetters[key]?.invoke(path)
                     when {
                         key == "bgImageLight" -> ThemeConfig.bgImageLight = path
                         key == "bgImageDark" -> ThemeConfig.bgImageDark = path
-                        key == "navIconHome" -> ThemeConfig.navIconHome = path
-                        key == "navIconBookshelf" -> ThemeConfig.navIconBookshelf = path
-                        key == "navIconExplore" -> ThemeConfig.navIconExplore = path
-                        key == "navIconRss" -> ThemeConfig.navIconRss = path
-                        key == "navIconMy" -> ThemeConfig.navIconMy = path
                         key == "appFontPath" -> ThemeConfig.appFontPath = path
                         key.startsWith("coverDefaultImage") -> {
                             // 判断是日间还是夜间封面
@@ -651,8 +731,27 @@ data class ThemeExportData(
     val navIconHome: String = "",
     val navIconBookshelf: String = "",
     val navIconExplore: String = "",
+    val navIconRank: String = "",
+    val navIconForum: String = "",
     val navIconRss: String = "",
     val navIconMy: String = "",
+    val navIconHomeSelected: String = "",
+    val navIconBookshelfSelected: String = "",
+    val navIconExploreSelected: String = "",
+    val navIconRssSelected: String = "",
+    val navIconMySelected: String = "",
+    val navIconHomeNight: String = "",
+    val navIconBookshelfNight: String = "",
+    val navIconExploreNight: String = "",
+    val navIconRankNight: String = "",
+    val navIconForumNight: String = "",
+    val navIconRssNight: String = "",
+    val navIconMyNight: String = "",
+    val navIconHomeNightSelected: String = "",
+    val navIconBookshelfNightSelected: String = "",
+    val navIconExploreNightSelected: String = "",
+    val navIconRssNightSelected: String = "",
+    val navIconMyNightSelected: String = "",
 
     // Miuix 设置
     val useMiuixMonet: Boolean = false,

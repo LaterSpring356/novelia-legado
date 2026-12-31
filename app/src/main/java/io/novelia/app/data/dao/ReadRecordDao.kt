@@ -89,6 +89,12 @@ interface ReadRecordDao {
     @Query("delete from readRecord")
     fun clear()
 
+    @Query("DELETE FROM readRecordDetail")
+    fun clearDetails()
+
+    @Query("DELETE FROM readRecordSession")
+    fun clearSessions()
+
     @Query("delete from readRecord where bookName = :bookName and bookAuthor = :bookAuthor")
     fun deleteByName(bookName: String, bookAuthor: String)
 

@@ -63,8 +63,12 @@ data class ReadAloudPlayerUiState(
     val wakeLock: Boolean = false,
     val mediaControl: Boolean = true,
     val mediaButtonPerNext: Boolean = false,
+    val readAloudLoudnessBalance: Boolean = false,
     val activeSheet: ReadAloudPlayerSheet? = null,
 )
+
+val ReadAloudPlayerUiState.supportsLoudnessBalance: Boolean
+    get() = selectedEngine?.toLongOrNull() != null
 
 sealed interface ReadAloudPlayerSheet {
     data object Speed : ReadAloudPlayerSheet
@@ -95,6 +99,7 @@ sealed interface ReadAloudPlayerIntent {
     data class WakeLock(val value: Boolean) : ReadAloudPlayerIntent
     data class MediaControl(val value: Boolean) : ReadAloudPlayerIntent
     data class MediaButtonPerNext(val value: Boolean) : ReadAloudPlayerIntent
+    data class LoudnessBalance(val value: Boolean) : ReadAloudPlayerIntent
     data object OpenCache : ReadAloudPlayerIntent
     data object OpenVoiceEffect : ReadAloudPlayerIntent
     data object OpenCastHub : ReadAloudPlayerIntent

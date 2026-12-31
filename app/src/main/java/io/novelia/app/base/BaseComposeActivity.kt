@@ -13,6 +13,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -26,12 +27,12 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.novelia.app.constant.EventBus
 import io.novelia.app.constant.Theme
-import io.novelia.app.help.config.AppConfig
 import io.novelia.app.help.config.ThemeConfigStore
 import io.novelia.app.ui.book.read.eyeProtectionColorFilter
 import io.novelia.app.ui.book.read.rememberEyeProtectionActive
 import io.novelia.app.ui.config.themeConfig.ThemeConfig
 import io.novelia.app.domain.gateway.AppUiConfigurationGateway
+import io.novelia.app.domain.model.settings.AppUiConfiguration
 import io.novelia.app.ui.theme.AppTheme
 import io.novelia.app.ui.theme.ComposeEngine
 import io.novelia.app.ui.theme.LegadoTheme
@@ -39,14 +40,13 @@ import io.novelia.app.ui.theme.rememberOpaqueColorScheme
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import io.novelia.app.utils.applyAppSystemBars
 import io.novelia.app.utils.disableAutoFill
 import io.novelia.app.utils.fullScreen
 import io.novelia.app.utils.isNightMode
 import io.novelia.app.utils.observeEvent
-import io.novelia.app.utils.setStatusBarColorAuto
 import io.novelia.app.utils.sysConfiguration
 import io.novelia.app.utils.themeColor
-import io.novelia.app.utils.toggleSystemBar
 import io.novelia.app.utils.windowSize
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -60,6 +60,8 @@ abstract class BaseComposeActivity(
 ) : AppCompatActivity(), KoinComponent {
 
     private val appUiConfigurationGateway by inject<AppUiConfigurationGateway>()
+    private var lastUiConfiguration: AppUiConfiguration? = null
+    private var latestSystemDarkTheme: Boolean? = null
 
     @Composable
     protected abstract fun Content()
@@ -69,7 +71,8 @@ abstract class BaseComposeActivity(
         AppContextWrapper.applyLocaleAndFont(this)
 
         super.onCreate(savedInstanceState)
-        appUiConfigurationGateway.synchronizeSystemDarkTheme(sysConfiguration.isNightMode)
+        synchronizeSystemDarkTheme()
+        lastUiConfiguration = appUiConfigurationGateway.currentConfiguration
         // Compose consumes IME insets; ViewRoot must not pan the window as well.
         @Suppress("DEPRECATION")
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
@@ -83,6 +86,17 @@ abstract class BaseComposeActivity(
         setContent {
             val uiConfiguration by appUiConfigurationGateway.configuration
                 .collectAsStateWithLifecycle(appUiConfigurationGateway.currentConfiguration)
+            SideEffect {
+                if (lastUiConfiguration != uiConfiguration) {
+                    lastUiConfiguration = uiConfiguration
+                    if (latestSystemDarkTheme == uiConfiguration.isSystemDarkTheme) {
+                        latestSystemDarkTheme = null
+                    }
+                }
+            }
+            LaunchedEffect(uiConfiguration.isDarkTheme, uiConfiguration.appShell.showStatusBar) {
+                setupSystemBar()
+            }
             AppTheme(configuration = uiConfiguration) {
                 SyncWindowBackground()
                 // 护眼模式全局生效（上游 c4f19d5ce / 223651583 / 854f91ad7）：
@@ -141,14 +155,15 @@ abstract class BaseComposeActivity(
 
     override fun onStart() {
         // 息屏或退到后台时可能错过配置回调，在 Compose 恢复收集前校准系统模式。
-        appUiConfigurationGateway.synchronizeSystemDarkTheme(sysConfiguration.isNightMode)
+        synchronizeSystemDarkTheme()
         super.onStart()
+        setupSystemBar()
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         // manifest 声明 uiMode 后深浅色切换不再 recreate，需先把新的系统深浅
         // 同步进 AppUiConfiguration，让 Compose 树即时换色。
-        appUiConfigurationGateway.synchronizeSystemDarkTheme(sysConfiguration.isNightMode)
+        synchronizeSystemDarkTheme()
         super.onConfigurationChanged(newConfig)
         // 系统在窗口尺寸变化（小窗/分屏/全屏切换）时会重建 Activity 的 resources 配置，
         // onCreate 里写入的字体缩放被重置，需要重新应用。manifest 声明 uiMode 后，
@@ -162,18 +177,29 @@ abstract class BaseComposeActivity(
         }
     }
 
+    private fun synchronizeSystemDarkTheme() {
+        val nextSystemDark = sysConfiguration.isNightMode
+        latestSystemDarkTheme = nextSystemDark
+        appUiConfigurationGateway.synchronizeSystemDarkTheme(nextSystemDark)
+        if (appUiConfigurationGateway.currentConfiguration.isSystemDarkTheme == nextSystemDark) {
+            latestSystemDarkTheme = null
+        }
+    }
+
+    protected fun isAppDarkTheme(): Boolean = resolveComposeAppDarkTheme(
+        configuration = appUiConfigurationGateway.currentConfiguration,
+        latestSystemDarkTheme = latestSystemDarkTheme,
+    )
+
     open fun setupSystemBar() {
         WindowCompat.setDecorFitsSystemWindows(window, false)
 
         if (fullScreen) fullScreen()
 
-        setStatusBarColorAuto(
-            themeColor(com.google.android.material.R.attr.colorSurface),
-            true,
-            fullScreen
+        applyAppSystemBars(
+            isLightBar = !isAppDarkTheme(),
+            showSystemBars = appUiConfigurationGateway.currentConfiguration.appShell.showStatusBar,
         )
-
-        toggleSystemBar(AppConfig.showStatusBar)
         requestSystemBarInsetsAfterVisibilityChange()
     }
 
@@ -304,3 +330,9 @@ internal fun windowBackgroundColor(): Color {
     }
 }
 
+internal fun resolveComposeAppDarkTheme(
+    configuration: AppUiConfiguration,
+    latestSystemDarkTheme: Boolean?,
+): Boolean = configuration
+    .copy(isSystemDarkTheme = latestSystemDarkTheme ?: configuration.isSystemDarkTheme)
+    .isDarkTheme

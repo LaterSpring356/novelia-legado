@@ -50,6 +50,16 @@ object ReadMenuConfig {
         ""
     )
 
+    var externalDictDirectLaunch by prefDelegate(
+        PreferKey.externalDictDirectLaunch,
+        false
+    )
+
+    var externalDictApp by prefDelegate(
+        PreferKey.externalDictApp,
+        ""
+    )
+
     var showReadTitleAddition by prefDelegate(
         PreferKey.showReadTitleAddition,
         true

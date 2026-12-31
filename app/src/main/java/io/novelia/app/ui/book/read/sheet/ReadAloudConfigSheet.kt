@@ -128,6 +128,20 @@ fun ReadAloudConfigSheet(
                     onIntent(ReadBookIntent.SetReadAloudStreamAudio(it))
                 },
             )
+            val supportsLoudnessBalance = state.supportsReadAloudLoudnessBalance
+            TinySwitchSettingItem(
+                title = stringResource(R.string.read_aloud_loudness_balance),
+                description = if (supportsLoudnessBalance) {
+                    stringResource(R.string.read_aloud_loudness_balance_summary)
+                } else {
+                    stringResource(R.string.read_aloud_loudness_balance_unavailable)
+                },
+                enabled = supportsLoudnessBalance,
+                checked = supportsLoudnessBalance && state.readAloudLoudnessBalance,
+                onCheckedChange = {
+                    onIntent(ReadBookIntent.SetReadAloudLoudnessBalance(it))
+                },
+            )
             TinyClickableSettingItem(
                 title = stringResource(R.string.tts_read_language),
                 description = ttsReadLanguageDescription(state),

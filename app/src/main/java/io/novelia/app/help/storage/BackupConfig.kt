@@ -61,80 +61,12 @@ object BackupConfig {
         PreferKey.audioPlayWakeLock
     )
 
-    //阅读配置
-    private val readPrefKeys = arrayOf(
-        PreferKey.readStyleSelect,
-        PreferKey.comicStyleSelect,
-        PreferKey.shareLayout,
-        PreferKey.hideStatusBar,
-        PreferKey.hideNavigationBar,
-        PreferKey.autoReadSpeed,
-        PreferKey.clickActionTL,
-        PreferKey.clickActionTC,
-        PreferKey.clickActionTR,
-        PreferKey.clickActionML,
-        PreferKey.clickActionMC,
-        PreferKey.clickActionMR,
-        PreferKey.clickActionBL,
-        PreferKey.clickActionBC,
-        PreferKey.clickActionBR,
-        PreferKey.titleBarButtons,
-        PreferKey.bottomBarButtons,
-        PreferKey.titleBarActions,
-        PreferKey.moreActionsConfig
-    )
-
-    private val themePrefKeys = arrayOf(
-        PreferKey.cPrimary,
-        PreferKey.cNPrimary,
-        PreferKey.bgImage,
-        PreferKey.bgImageBlurring,
-        PreferKey.bgImageN,
-        PreferKey.bgImageNBlurring,
-        PreferKey.themeColor,
-        PreferKey.secondaryThemeColor,
-        PreferKey.themeColorNight,
-        PreferKey.secondaryThemeColorNight,
-        PreferKey.paletteStyle,
-        PreferKey.materialVersion,
-        PreferKey.composeEngine,
-        PreferKey.customContrast,
-        PreferKey.customMode,
-        PreferKey.useMiuixMonet,
-        PreferKey.containerOpacity,
-        PreferKey.topBarOpacity,
-        PreferKey.bottomBarOpacity,
-        PreferKey.enableBlur,
-        PreferKey.enableProgressiveBlur,
-        PreferKey.topBarBlurRadius,
-        PreferKey.bottomBarBlurRadius,
-        PreferKey.topBarBlurAlpha,
-        PreferKey.bottomBarBlurAlpha,
-        PreferKey.bottomBarLensRadius,
-        PreferKey.useFlexibleTopAppBar,
-        PreferKey.cBackground,
-        PreferKey.cBBackground,
-        PreferKey.cNBackground,
-        PreferKey.cNBBackground,
-        PreferKey.enableDeepPersonalization,
-        PreferKey.primaryTextColor,
-        PreferKey.secondaryTextColor,
-        PreferKey.themeBackgroundColor,
-        PreferKey.labelContainerColor,
-        PreferKey.primaryTextColorNight,
-        PreferKey.secondaryTextColorNight,
-        PreferKey.themeBackgroundColorNight,
-        PreferKey.labelContainerColorNight
-    )
-
-    private val coverPrefKeys = arrayOf(
-        PreferKey.useDefaultCover,
-        PreferKey.loadCoverOnlyWifi,
-        PreferKey.coverShowName,
-        PreferKey.coverShowAuthor,
-        PreferKey.coverShowNameN,
-        PreferKey.coverShowAuthorN
-    )
+    fun isRestoreCategoryIgnored(category: String): Boolean = when (category) {
+        BackupConfigCategories.read -> ignoreReadConfig
+        BackupConfigCategories.theme -> ignoreThemeConfig
+        BackupConfigCategories.cover -> ignoreCoverConfig
+        else -> false
+    }
 
     private val bookshelfTagPrefKeys = setOf(
         PreferKey.bookshelfShowTag,
@@ -147,9 +79,9 @@ object BackupConfig {
         if (ignorePrefKeys.contains(key)) return false
         if (isBackup) return true
         return when {
-            ignoreReadConfig && readPrefKeys.contains(key) -> false
-            ignoreThemeConfig && themePrefKeys.contains(key) -> false
-            ignoreCoverConfig && coverPrefKeys.contains(key) -> false
+            ignoreReadConfig && BackupConfigCategories.readPrefKeys.contains(key) -> false
+            ignoreThemeConfig && BackupConfigCategories.themePrefKeys.contains(key) -> false
+            ignoreCoverConfig && BackupConfigCategories.coverPrefKeys.contains(key) -> false
             PreferKey.themeMode == key && ignoreThemeMode -> false
             PreferKey.bookshelfLayout == key && ignoreBookshelfLayout -> false
             ignoreBookshelfLayout && key in bookshelfTagPrefKeys -> false

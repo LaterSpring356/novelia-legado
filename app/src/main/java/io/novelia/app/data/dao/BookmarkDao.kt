@@ -82,4 +82,7 @@ interface BookmarkDao {
     @Delete
     fun delete(vararg bookmark: Bookmark)
 
+    @Query("DELETE FROM bookmarks")
+    fun deleteAll()
+
 }

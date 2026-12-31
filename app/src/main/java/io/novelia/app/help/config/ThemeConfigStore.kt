@@ -109,6 +109,14 @@ object ThemeConfigStore {
         ).joinToString(":")
     }
 
+    fun clearConfigs() {
+        File(configFilePath).delete()
+        configList.clear()
+    }
+    fun reloadConfigs() {
+        configList.clear()
+        configList.addAll(getConfigs() ?: DefaultData.themeConfigs)
+    }
     fun upConfig() {
         getConfigs()?.forEach { config ->
             addConfig(config)

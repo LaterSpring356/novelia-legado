@@ -307,10 +307,11 @@ class TocViewModel(
     ) { originalChapters, downloadCtx, config, cachedTitles ->
         val book = bookState.value ?: return@combine emptyList()
 
+        val normalizedChapters = originalChapters.normalizeFlatTocLevels()
         val processedChapters = if (config.isReverse) {
-            originalChapters.reverseTocHierarchy()
+            normalizedChapters.reverseTocHierarchy()
         } else {
-            originalChapters
+            normalizedChapters
         }
 
         val replaceRules = if (config.useReplace && book.getUseReplaceRule()) {
@@ -381,17 +382,16 @@ class TocViewModel(
 
     override fun filterData(data: List<TocDomainItem>, key: String): List<TocDomainItem> {
         val collapsed = _collapsedVolumes.value
-        val isSearch = key.isNotBlank()
-
-        val visibleItems = if (isSearch) data else filterCollapsedToc(data, collapsed)
-
-        return visibleItems.filter { item ->
-            !isSearch ||
-                item.displayTitle.contains(key, true) ||
-                item.chapter.tag?.contains(key, true) == true ||
-                item.chapter.getVariable(NoveliaBookMirror.VAR_CHAPTER_TITLE_ZH)
-                    .contains(key, true) ||
-                item.chapter.isVolume
+        return if (key.isBlank()) {
+            filterCollapsedToc(data, collapsed)
+        } else {
+            val searched = filterSearchedToc(data, key) { item, query ->
+                item.displayTitle.contains(query, true) ||
+                    item.chapter.tag?.contains(query, true) == true ||
+                    item.chapter.getVariable(NoveliaBookMirror.VAR_CHAPTER_TITLE_ZH)
+                        .contains(query, true)
+            }
+            filterCollapsedToc(searched, collapsed)
         }
     }
 

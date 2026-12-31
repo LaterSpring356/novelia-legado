@@ -7,11 +7,13 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.updateTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -27,12 +29,19 @@ import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.NavEntry
@@ -45,9 +54,13 @@ import androidx.navigation3.scene.SceneStrategy
 import androidx.navigation3.scene.SceneStrategyScope
 import androidx.navigation3.ui.NavDisplay
 import io.novelia.app.ui.theme.LegadoTheme
+import io.novelia.app.ui.widget.components.LocalTopBarInMotion
+import kotlinx.coroutines.delay
+import kotlin.math.roundToInt
 
 /** 位于列表栏内时，宿主页面应隐藏自己的侧栏，把宽度留给列表内容。 */
 internal val LocalInListPane = staticCompositionLocalOf { false }
+internal val LocalMainPaneWidthAnimating = staticCompositionLocalOf { false }
 
 /** 当前左栏内容是否正作为预测返回的底层预览组合。 */
 
@@ -82,10 +95,14 @@ private val ListPaneWidth = 360.dp
 
 private val MinDetailPaneWidth = 360.dp
 
-/** Keep list-detail motion on the same clock as NavDisplay page transitions. */
-private const val PaneSlideMillis = 480
-private const val PaneContentFadeMillis = 360
-private const val PaneExitFadeMillis = 480
+/** 双栏展开/收起的专用动效时长，避免平板分栏沿用整页转场的拖沓时长。 */
+internal const val PANE_EXPAND_DURATION_MILLIS = 260
+internal const val PANE_COLLAPSE_DURATION_MILLIS = 220
+private const val PANE_CONTENT_FADE_MILLIS = 180
+
+/** 左栏宽度动画结束后，给书架卡片的边界动画留出收尾时间。 */
+private const val PANE_BOUNDS_SETTLE_MILLIS = 200
+internal val PaneEasing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
 
 /**
  * 把栈顶的详情目的地与它下面的列表目的地合成一个列表-详情双栏场景。
@@ -142,6 +159,19 @@ internal class ListDetailSceneStrategy(
             return null
         }
         val pair = listDetailEntries(entries)
+        if (entries.size in 1..2 &&
+            entries.first().metadata[ContainerPaneKey] != null &&
+            entries.first().metadata[DetailPaneKey] == null &&
+            (entries.size == 1 || pair?.second?.metadata?.get(DynamicPairKey) != null)
+        ) {
+            val layout = environment()?.paneLayout(isContainer = true)
+            if (layout != null && !layout.usesHinge) {
+                if (isTopRegion) {
+                    topPairKey = pair?.let { it.first.contentKey to it.second.contentKey }
+                }
+                return HomeSearchScene(entries, layout)
+            }
+        }
         if (pair == null) {
             if (isTopRegion) topPairKey = null
             return null
@@ -185,6 +215,12 @@ internal class ListDetailSceneStrategy(
         internal val ContainerPaneKey = object : NavMetadataKey<Unit> {}
         internal val PromotePaneKey = object : NavMetadataKey<Unit> {}
         internal val ContainerChildPaneKey = object : NavMetadataKey<Unit> {}
+
+        internal val DynamicPairKey = object : NavMetadataKey<Unit> {}
+
+        /** 让该详情页作为右栏时使用独立的场景 key，返回时可播放收拢转场。 */
+        internal fun dynamicPairKey(): Map<String, Any> =
+            metadata { put(DynamicPairKey, Unit) }
 
         /** 列表栏候选 —— 「点一项进详情」的目的地，例如探索书单。 */
         internal fun listPane(): Map<String, Any> = metadata { put(ListPaneKey, Unit) }
@@ -352,6 +388,95 @@ internal fun paneArrival(
     else -> PaneArrival.Replace
 }
 
+internal data class HomeSearchScene(
+    override val entries: List<NavEntry<NavKey>>,
+    private val layout: MainPaneLayout,
+) : Scene<NavKey> {
+    override val key = entries.first().contentKey
+    override val previousEntries = entries.dropLast(1)
+
+    override val content: @Composable () -> Unit = {
+        val search = entries.getOrNull(1)
+        val transition = updateTransition(search, label = "homeSearchPane")
+        val expansion by transition.animateFloat(
+            transitionSpec = {
+                tween(
+                    if (targetState == null) PANE_COLLAPSE_DURATION_MILLIS else PANE_EXPAND_DURATION_MILLIS,
+                    easing = PaneEasing,
+                )
+            },
+            label = "homeSearchWidth",
+        ) { if (it == null) 0f else 1f }
+        val changing = transition.isRunning || transition.currentState != transition.targetState
+        var settling by remember { mutableStateOf(false) }
+        LaunchedEffect(changing) {
+            if (changing) {
+                settling = true
+            } else if (settling) {
+                val scale = coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f
+                delay((PANE_BOUNDS_SETTLE_MILLIS * scale).toLong())
+                settling = false
+            }
+        }
+        val widthAnimating = changing || settling
+        Box(
+            Modifier
+                .fillMaxSize()
+                .clipToBounds()
+                .background(LegadoTheme.colorScheme.background)
+        ) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .layout { measurable, constraints ->
+                        val full = constraints.maxWidth
+                        val compact = layout.listBounds.right.dp.roundToPx().coerceAtMost(full)
+                        val width = full - ((full - compact) * expansion.coerceIn(0f, 1f)).roundToInt()
+                        val placeable = measurable.measure(Constraints.fixed(width, constraints.maxHeight))
+                        layout(full, constraints.maxHeight) { placeable.place(0, 0) }
+                    }
+                    .clipToBounds()
+            ) {
+                CompositionLocalProvider(
+                    LocalInListPane provides (search != null),
+                    LocalMainPaneWidthAnimating provides widthAnimating,
+                    LocalTopBarInMotion provides widthAnimating,
+                ) {
+                    entries.first().Content()
+                }
+            }
+            val bounds = layout.detailBounds
+            transition.AnimatedContent(
+                modifier = Modifier
+                    .absoluteOffset(bounds.left.dp, bounds.top.dp)
+                    .width(bounds.width.dp)
+                    .height(bounds.height.dp)
+                    .clipToBounds()
+                    .consumeWindowInsets(mainAdaptiveInsets)
+                    .graphicsLayer {
+                        translationX = (size.width * (1f - expansion.coerceIn(0f, 1f)))
+                            .roundToInt()
+                            .toFloat()
+                    },
+                contentKey = { it?.contentKey },
+                transitionSpec = {
+                    (fadeIn(
+                        animationSpec = tween(PANE_EXPAND_DURATION_MILLIS, easing = PaneEasing),
+                        initialAlpha = 0.72f,
+                    ) togetherWith fadeOut(
+                        animationSpec = tween(PANE_COLLAPSE_DURATION_MILLIS, easing = PaneEasing),
+                    )) using null
+                },
+            ) { entry ->
+                CompositionLocalProvider(
+                    LocalTopBarInMotion provides widthAnimating,
+                ) {
+                    entry?.Content()
+                }
+            }
+        }
+    }
+}
 internal data class ListDetailScene(
     private val listEntry: NavEntry<NavKey>,
     private val detailEntry: NavEntry<NavKey>,
@@ -365,7 +490,12 @@ internal data class ListDetailScene(
 ) : Scene<NavKey> {
 
     // 同级选择只更新右栏，保持 Scene 和左栏的组合身份；下钻才更换左栏身份。
-    override val key: Any = listEntry.contentKey
+    // 同级选择只更新右栏，保持 Scene 和左栏的组合身份；搜索这类动态详情使用独立 key。
+    override val key: Any = if (detailEntry.metadata[ListDetailSceneStrategy.DynamicPairKey] != null) {
+        listEntry.contentKey to detailEntry.contentKey
+    } else {
+        listEntry.contentKey
+    }
 
     /**
      * 两个目的地都由本场景消费：NavDisplay 据此给它们各自的条目生命周期与 ViewModelStore，
@@ -386,7 +516,7 @@ internal data class ListDetailScene(
                     expansion.snapTo(0f)
                     expansion.animateTo(
                         1f,
-                        tween(PaneSlideMillis, easing = FastOutSlowInEasing),
+                        tween(PANE_EXPAND_DURATION_MILLIS, easing = PaneEasing),
                     )
                 }
 
@@ -395,7 +525,7 @@ internal data class ListDetailScene(
                 // 返回时收回：右栏滑出、左栏重新占满，下层已恢复成单栏的同一页面。
                 else -> expansion.animateTo(
                     0f,
-                    tween(PaneSlideMillis, easing = FastOutSlowInEasing),
+                    tween(PANE_COLLAPSE_DURATION_MILLIS, easing = PaneEasing),
                 )
             }
         }
@@ -403,6 +533,9 @@ internal data class ListDetailScene(
         val predictiveBackProgress =
             LocalSplitBackPreviewState.current?.progressFraction?.coerceIn(0f, 1f) ?: 0f
         val detailBackMotion = splitDetailBackMotion(predictiveBackProgress)
+        val widthAnimating = predictiveBackProgress > 0f ||
+            (expanded && progress < 1f) ||
+            (!expanded && progress > 0f)
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
@@ -434,7 +567,11 @@ internal data class ListDetailScene(
                     .clipToBounds()
                     .consumeWindowInsets(paneInsets)
             ) {
-                CompositionLocalProvider(LocalInListPane provides true) {
+                CompositionLocalProvider(
+                    LocalInListPane provides true,
+                    LocalMainPaneWidthAnimating provides widthAnimating,
+                    LocalTopBarInMotion provides widthAnimating,
+                ) {
                     // 换左栏内容（下钻时上一级挪到左边）用一次淡入淡出过渡，而不是整屏重播展开。
                     AnimatedContent(
                         targetState = listEntry,
@@ -463,6 +600,7 @@ internal data class ListDetailScene(
             ) {
                 CompositionLocalProvider(
                     LocalDetailPaneBounds provides detailPaneBoundsOf(paneLayout, visibleProgress),
+                    LocalTopBarInMotion provides widthAnimating,
                 ) {
                     AnimatedContent(
                         targetState = detailEntry,
@@ -478,20 +616,33 @@ internal data class ListDetailScene(
 
 /** 窗格内容互换时的过渡：只做淡入淡出，几何形态由展开进度单独负责。 */
 private val PaneContentTransition =
-    fadeIn(tween(PaneContentFadeMillis, easing = LinearOutSlowInEasing)) togetherWith
-            fadeOut(tween(PaneContentFadeMillis, easing = LinearOutSlowInEasing))
+    fadeIn(tween(PANE_CONTENT_FADE_MILLIS, easing = PaneEasing)) togetherWith
+        fadeOut(tween(PANE_CONTENT_FADE_MILLIS, easing = PaneEasing))
 
 private val PaneSceneMetadata = metadata {
     put(NavDisplay.TransitionKey) { EnterTransition.None togetherWith ExitTransition.None }
     put(NavDisplay.PopTransitionKey) {
         if (targetState is ListDetailScene || (initialState as? ListDetailScene)?.layout?.usesHinge == true) {
             EnterTransition.None togetherWith ExitTransition.None
-        } else EnterTransition.None togetherWith fadeOut(tween(PaneExitFadeMillis))
+        } else if (targetState.entries.size == 2 &&
+            targetState.entries.last().metadata[ListDetailSceneStrategy.DynamicPairKey] != null
+        ) {
+            EnterTransition.None togetherWith slideOutHorizontally(
+                tween(PANE_COLLAPSE_DURATION_MILLIS, easing = PaneEasing),
+            ) { it }
+        } else {
+            EnterTransition.None togetherWith fadeOut(
+                tween(PANE_COLLAPSE_DURATION_MILLIS, easing = PaneEasing),
+                targetAlpha = 1f,
+            )
+        }
     }
     put(NavDisplay.PredictivePopTransitionKey) { _ ->
         // Upstream keeps Split geometry fixed during the gesture: no page-scale/crop. The detail
         // pane and its top bar only fade in place, then the normal pop retracts the panes.
-        EnterTransition.None togetherWith fadeOut(tween(PaneSlideMillis))
+        EnterTransition.None togetherWith fadeOut(
+            tween(PANE_COLLAPSE_DURATION_MILLIS, easing = PaneEasing)
+        )
     }
 }
 

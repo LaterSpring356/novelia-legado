@@ -5,9 +5,12 @@ import android.net.Uri
 import androidx.core.content.edit
 import androidx.core.net.toUri
 import androidx.documentfile.provider.DocumentFile
+import io.novelia.app.BuildConfig
 import io.novelia.app.constant.AppLog
 import io.novelia.app.constant.PreferKey
 import io.novelia.app.data.appDb
+import io.novelia.app.domain.model.BackupRestoreProgress
+import io.novelia.app.domain.model.BackupRestoreStage
 import io.novelia.app.exception.NoStackTraceException
 import io.novelia.app.help.DirectLinkUpload
 import io.novelia.app.help.config.AppConfig
@@ -64,6 +67,7 @@ object Backup {
 
     internal val backupFileNames by lazy {
         listOf(
+            BACKUP_MANIFEST_FILE_NAME,
             "bookshelf.json",
             "bookmark.json",
             "bookGroup.json",
@@ -83,9 +87,16 @@ object Backup {
             ReadBookConfig.shareConfigFileName,
             ThemeConfigStore.configFileName,
             BookCover.configFileName,
+            BackupConfigPayloadCodec.readConfigPayloadFileName,
+            BackupConfigPayloadCodec.themeConfigPayloadFileName,
+            BackupConfigPayloadCodec.coverConfigPayloadFileName,
+            BackupConfigPayloadCodec.settingsPayloadFileName,
             "config.xml"
         )
     }
+
+    internal val backupPayloadFileNames: List<String>
+        get() = backupFileNames.filterNot { it == BACKUP_MANIFEST_FILE_NAME }
 
     private fun getNowZipFileName(): String {
         val backupDate = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
@@ -103,7 +114,7 @@ object Backup {
             Coroutine.async {
                 BackupRestoreLock.withLock {
                     if (shouldBackup()) {
-                        backup(context, AppConfig.backupPath)
+                        backup(context, AppConfig.backupPath, UUID.randomUUID().toString())
                     }
                 }
             }.onError {
@@ -112,18 +123,44 @@ object Backup {
         }
     }
 
+    private fun emitProgress(
+        operationId: String,
+        stage: BackupRestoreStage,
+        current: Int = 0,
+        total: Int = 0,
+        failures: Int = 0,
+    ) {
+        BackupRestoreProgressBus.emit(
+            BackupRestoreProgress(
+                operationId = operationId,
+                stage = stage,
+                current = current,
+                total = total,
+                failures = failures,
+            ),
+        )
+    }
+
     suspend fun backupLocked(context: Context, path: String?) {
-        BackupRestoreLock.withLock {
-            withContext(IO) {
-                backup(context, path)
+        val operationId = UUID.randomUUID().toString()
+        emitProgress(operationId, BackupRestoreStage.PREPARE)
+        try {
+            BackupRestoreLock.withLock {
+                withContext(IO) {
+                    backup(context, path, operationId)
+                }
             }
+            emitProgress(operationId, BackupRestoreStage.COMPLETE, current = 1, total = 1)
+        } catch (e: Exception) {
+            emitProgress(operationId, BackupRestoreStage.PREPARE, failures = 1)
+            throw e
         }
     }
 
-    private suspend fun backup(context: Context, path: String?) {
+    private suspend fun backup(context: Context, path: String?, operationId: String) {
         LogUtils.d(TAG, "开始备份 path:$path")
         try {
-            writeBackup(context, path)
+            writeBackup(context, path, operationId)
             currentCoroutineContext().ensureActive()
             LocalConfig.lastBackup = System.currentTimeMillis()
         } finally {
@@ -131,7 +168,8 @@ object Backup {
         }
     }
 
-    private suspend fun writeBackup(context: Context, path: String?) {
+    private suspend fun writeBackup(context: Context, path: String?, operationId: String) {
+        emitProgress(operationId, BackupRestoreStage.EXPORT_DATABASE)
         FileUtils.delete(backupPath)
         writeListToJson(appDb.bookDao.all, "bookshelf.json", backupPath)
         writeListToJson(appDb.bookmarkDao.all, "bookmark.json", backupPath)
@@ -148,6 +186,7 @@ object Backup {
         writeListToJson(appDb.keyboardAssistsDao.all, "keyboardAssists.json", backupPath)
         writeListToJson(appDb.dictRuleDao.all, "dictRule.json", backupPath)
         currentCoroutineContext().ensureActive()
+        emitProgress(operationId, BackupRestoreStage.EXPORT_DATABASE, current = 1, total = 1)
         GSON.toJson(ReadBookConfig.configList).let {
             FileUtils.createFileIfNotExist(backupPath + File.separator + ReadBookConfig.configFileName)
                 .writeText(it)
@@ -190,7 +229,22 @@ object Backup {
         FileUtils.createFileIfNotExist(backupPath + File.separator + "config.xml")
             .writeText(xmlBuilder.toString())
 
+        val backupConfigValues = configMap.filterKeys { BackupConfig.keyIsNotIgnore(it, true) }
+        val splitConfigValues = BackupConfigPayloadCodec.split(backupConfigValues) {
+            BackupConfigCategories.configCategoryForKey(it)
+        }
+        BackupConfigPayloadCodec.preferenceFileByCategory.forEach { (category, fileName) ->
+            val encoded = BackupConfigPayloadCodec.encode(splitConfigValues[category].orEmpty())
+            File(backupPath, fileName).writeText(encoded.json.orEmpty())
+            if (encoded.unsupportedKeys.isNotEmpty()) {
+                AppLog.put("备份配置包含不受支持的值：${encoded.unsupportedKeys.joinToString()}")
+            }
+        }
+
         currentCoroutineContext().ensureActive()
+        val manifest = BackupManifestScanner.buildManifest(File(backupPath), BuildConfig.VERSION_NAME)
+        File(backupPath, BACKUP_MANIFEST_FILE_NAME).writeText(BackupManifestCodec.toJson(manifest))
+        emitProgress(operationId, BackupRestoreStage.GENERATE_MANIFEST, current = 1, total = 1)
         val zipFileName = getNowZipFileName()
         val paths = backupFileNames.map { File(backupPath, it).absolutePath }
         FileUtils.delete(zipFilePath)
@@ -203,7 +257,9 @@ object Backup {
         ZipFile(zipFilePath).use { zip ->
             check(zip.getEntry("config.xml") != null) { "备份压缩包缺少配置文件" }
         }
+        emitProgress(operationId, BackupRestoreStage.GENERATE_ZIP, current = 1, total = 1)
         currentCoroutineContext().ensureActive()
+        emitProgress(operationId, BackupRestoreStage.WRITE_LOCAL)
         when {
             path.isNullOrBlank() -> {
                 copyBackup(context.externalFiles, backupFileName)

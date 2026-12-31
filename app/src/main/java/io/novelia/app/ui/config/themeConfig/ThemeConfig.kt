@@ -281,6 +281,40 @@ object ThemeConfig {
 
     var navIconMy by prefDelegate(PreferKey.navIconMy, "")
 
+    var navIconHomeSelected by prefDelegate(PreferKey.navIconHomeSelected, "")
+
+    var navIconBookshelfSelected by prefDelegate(PreferKey.navIconBookshelfSelected, "")
+
+    var navIconExploreSelected by prefDelegate(PreferKey.navIconExploreSelected, "")
+
+    var navIconRssSelected by prefDelegate(PreferKey.navIconRssSelected, "")
+
+    var navIconMySelected by prefDelegate(PreferKey.navIconMySelected, "")
+
+    var navIconHomeNight by prefDelegate(PreferKey.navIconHomeNight, "")
+
+    var navIconBookshelfNight by prefDelegate(PreferKey.navIconBookshelfNight, "")
+
+    var navIconExploreNight by prefDelegate(PreferKey.navIconExploreNight, "")
+
+    var navIconRankNight by prefDelegate(PreferKey.navIconRankNight, "")
+
+    var navIconForumNight by prefDelegate(PreferKey.navIconForumNight, "")
+
+    var navIconRssNight by prefDelegate(PreferKey.navIconRssNight, "")
+
+    var navIconMyNight by prefDelegate(PreferKey.navIconMyNight, "")
+
+    var navIconHomeNightSelected by prefDelegate(PreferKey.navIconHomeNightSelected, "")
+
+    var navIconBookshelfNightSelected by prefDelegate(PreferKey.navIconBookshelfNightSelected, "")
+
+    var navIconExploreNightSelected by prefDelegate(PreferKey.navIconExploreNightSelected, "")
+
+    var navIconRssNightSelected by prefDelegate(PreferKey.navIconRssNightSelected, "")
+
+    var navIconMyNightSelected by prefDelegate(PreferKey.navIconMyNightSelected, "")
+
     // Eye Protection
     var eyeProtectionEnabled by prefDelegate(PreferKey.eyeProtectionEnabled, false) {
         postEvent(PreferKey.eyeProtectionEnabled, it)
